@@ -1,0 +1,429 @@
+{
+  "entities": {
+    "SiteContent": {
+      "title": "SiteContent",
+      "description": "Editable website sections, hero media, narrative, dining, location, contact, and SEO configuration.",
+      "type": "object",
+      "properties": {
+        "sectionKey": {
+          "type": "string",
+          "enum": ["hero", "welcome", "about", "dining", "location", "contact", "seo"]
+        },
+        "published": {
+          "type": "boolean"
+        },
+        "data": {
+          "type": "object"
+        },
+        "updatedBy": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["sectionKey", "published", "data", "updatedAt"]
+    },
+    "Accommodation": {
+      "title": "Accommodation",
+      "description": "Camp accommodation suites and tents managed by camp leadership.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 140
+        },
+        "subtitle": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "description": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 4000
+        },
+        "capacityAdults": {
+          "type": "integer"
+        },
+        "capacityChildren": {
+          "type": "integer"
+        },
+        "priceDisplay": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "currency": {
+          "type": "string",
+          "maxLength": 12
+        },
+        "facilities": {
+          "type": "array"
+        },
+        "amenities": {
+          "type": "array"
+        },
+        "imageUrls": {
+          "type": "array"
+        },
+        "featured": {
+          "type": "boolean"
+        },
+        "published": {
+          "type": "boolean"
+        },
+        "sortOrder": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["name", "description", "capacityAdults", "capacityChildren", "published", "createdAt", "updatedAt"]
+    },
+    "Experience": {
+      "title": "Experience",
+      "description": "Wildlife and safari experiences subject to management confirmation.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 140
+        },
+        "category": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "summary": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 3000
+        },
+        "duration": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "bestTime": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "imageUrl": {
+          "type": "string",
+          "maxLength": 2048
+        },
+        "verifiedByManagement": {
+          "type": "boolean"
+        },
+        "published": {
+          "type": "boolean"
+        },
+        "sortOrder": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["title", "category", "description", "verifiedByManagement", "published", "createdAt", "updatedAt"]
+    },
+    "GalleryItem": {
+      "title": "GalleryItem",
+      "description": "Curated camp and wildlife photographs or videos.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 140
+        },
+        "caption": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "category": {
+          "type": "string",
+          "enum": ["Wildlife", "Accommodation", "Camp Environment", "Safari Experiences", "Dining", "Landscapes", "General Gallery"]
+        },
+        "mediaType": {
+          "type": "string",
+          "enum": ["image", "video"]
+        },
+        "url": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2048
+        },
+        "altText": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "targetSection": {
+          "type": "string",
+          "enum": [
+            "gallery",
+            "hero-primary",
+            "hero-secondary",
+            "hero-video",
+            "welcome",
+            "accommodation",
+            "experiences",
+            "dining-hero",
+            "dining-secondary",
+            "about-hero",
+            "about-editorial",
+            "content"
+          ]
+        },
+        "storagePath": {
+          "type": "string",
+          "maxLength": 512
+        },
+        "fileName": {
+          "type": "string",
+          "maxLength": 255
+        },
+        "mimeType": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "fileSize": {
+          "type": "integer"
+        },
+        "aspectRatio": {
+          "type": "string",
+          "enum": ["landscape", "portrait", "square"]
+        },
+        "floatingFeatured": {
+          "type": "boolean"
+        },
+        "published": {
+          "type": "boolean"
+        },
+        "sortOrder": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["title", "category", "mediaType", "url", "published", "createdAt", "updatedAt"]
+    },
+    "BookingEnquiry": {
+      "title": "BookingEnquiry",
+      "description": "Guest stay enquiry awaiting camp management availability review.",
+      "type": "object",
+      "properties": {
+        "guestName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "email": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 160
+        },
+        "telephone": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 40
+        },
+        "arrivalDate": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "maxLength": 10
+        },
+        "departureDate": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "maxLength": 10
+        },
+        "adults": {
+          "type": "integer"
+        },
+        "children": {
+          "type": "integer"
+        },
+        "accommodationPreference": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "specialRequests": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "status": {
+          "type": "string",
+          "enum": ["new", "reviewing", "responded", "archived"]
+        },
+        "internalNotes": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["guestName", "email", "telephone", "arrivalDate", "departureDate", "adults", "children", "status", "createdAt", "updatedAt"]
+    },
+    "StaffInvite": {
+      "title": "StaffInvite",
+      "description": "Owner-issued staff authorization and role assignment by email.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 160
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "role": {
+          "type": "string",
+          "enum": ["OWNER", "WEBSITE_ADMIN", "BOOKING_MANAGER", "GALLERY_MANAGER"]
+        },
+        "permissions": {
+          "type": "object"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "claimed", "suspended", "revoked"]
+        },
+        "invitedBy": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "claimedByUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "claimedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "revokedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "expiresAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["email", "role", "permissions", "status", "createdAt", "updatedAt"]
+    },
+    "StaffAccount": {
+      "title": "StaffAccount",
+      "description": "Verified staff profile bound to Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "role": {
+          "type": "string",
+          "enum": ["OWNER", "WEBSITE_ADMIN", "BOOKING_MANAGER", "GALLERY_MANAGER"]
+        },
+        "permissions": {
+          "type": "object"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "suspended"]
+        },
+        "inviteId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "authVersion": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "role", "permissions", "status", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/siteContent/{sectionId}": {
+      "schema": { "$ref": "#/entities/SiteContent" },
+      "description": "CMS sections for hero, welcome, about, dining, location, contact, and SEO."
+    },
+    "/accommodations/{accommodationId}": {
+      "schema": { "$ref": "#/entities/Accommodation" },
+      "description": "Managed luxury tented suites and residences."
+    },
+    "/experiences/{experienceId}": {
+      "schema": { "$ref": "#/entities/Experience" },
+      "description": "Safari and wildlife activities confirmed by management."
+    },
+    "/gallery/{mediaId}": {
+      "schema": { "$ref": "#/entities/GalleryItem" },
+      "description": "Categorized photographs and videos for the camp gallery and floating showcase."
+    },
+    "/enquiries/{enquiryId}": {
+      "schema": { "$ref": "#/entities/BookingEnquiry" },
+      "description": "Confidential guest booking enquiries isolated to authorized staff."
+    },
+    "/staffInvites/{inviteId}": {
+      "schema": { "$ref": "#/entities/StaffInvite" },
+      "description": "Owner-managed email invitations and role/permission assignments."
+    },
+    "/staff/{uid}": {
+      "schema": { "$ref": "#/entities/StaffAccount" },
+      "description": "Active and suspended staff accounts keyed by Auth UID."
+    }
+  }
+}

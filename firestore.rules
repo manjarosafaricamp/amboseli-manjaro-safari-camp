@@ -1,0 +1,510 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Health check document for connection validation
+    match /test/connection {
+      allow get: if true;
+    }
+
+    // -------------------------------------------------------------------------
+    // Core Helpers
+    // -------------------------------------------------------------------------
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isBootstrappedOwner() {
+      return isSignedIn()
+        && request.auth.token.email is string
+        && request.auth.token.email.lower() == 'manjarowildlife@gmail.com';
+    }
+
+    function staffPath() {
+      return /databases/$(database)/documents/staff/$(request.auth.uid);
+    }
+
+    function hasStaffDoc() {
+      return isSignedIn() && exists(staffPath());
+    }
+
+    function staffData() {
+      return get(staffPath()).data;
+    }
+
+    function isActiveStaff() {
+      return isBootstrappedOwner() || (hasStaffDoc() && staffData().status == 'active');
+    }
+
+    function isOwner() {
+      return isBootstrappedOwner() || (isActiveStaff() && staffData().role == 'OWNER');
+    }
+
+    function canManageContent() {
+      return isOwner() || (
+        isActiveStaff() &&
+        staffData().role != 'GALLERY_MANAGER' &&
+        staffData().permissions is map &&
+        staffData().permissions.canEditContent == true
+      );
+    }
+
+    function canManageSeo() {
+      return isOwner() || (
+        isActiveStaff() &&
+        staffData().role != 'GALLERY_MANAGER' &&
+        staffData().permissions is map &&
+        staffData().permissions.canManageSeo == true
+      );
+    }
+
+    function canManageMedia() {
+      return isOwner() || (
+        isActiveStaff() &&
+        staffData().permissions is map &&
+        staffData().permissions.canManageMedia == true
+      );
+    }
+
+    function canManageBookings() {
+      return isOwner() || (
+        isActiveStaff() &&
+        staffData().role != 'GALLERY_MANAGER' &&
+        staffData().permissions is map &&
+        staffData().permissions.canManageBookings == true
+      );
+    }
+
+    function isValidPermissionsMap(perms) {
+      return perms is map
+        && perms.keys().hasAll(['canEditContent', 'canManageMedia', 'canManageBookings', 'canManageSeo', 'canManageStaff'])
+        && perms.keys().hasOnly(['canEditContent', 'canManageMedia', 'canManageBookings', 'canManageSeo', 'canManageStaff'])
+        && perms.canEditContent is bool
+        && perms.canManageMedia is bool
+        && perms.canManageBookings is bool
+        && perms.canManageSeo is bool
+        && perms.canManageStaff is bool;
+    }
+
+    function isValidRole(role) {
+      return role in ['OWNER', 'WEBSITE_ADMIN', 'BOOKING_MANAGER', 'GALLERY_MANAGER'];
+    }
+
+    function isValidRolePermissions(role, perms) {
+      return isValidPermissionsMap(perms)
+        && (role == 'OWNER' || perms.canManageStaff == false)
+        && (
+          role != 'GALLERY_MANAGER' || (
+            perms.canEditContent == false &&
+            perms.canManageBookings == false &&
+            perms.canManageSeo == false &&
+            perms.canManageStaff == false
+          )
+        );
+    }
+
+    function isValidMediaUrl(url) {
+      return url is string
+        && url.size() >= 1
+        && url.size() <= 2048
+        && !url.matches('.*\\.\\..*')
+        && (
+          url.matches('^https://[^\\s<>"\']+$') ||
+          url.matches('^/src/assets/[^\\s<>"\']+$')
+        );
+    }
+
+    function isValidOptionalMediaUrl(url) {
+      return url is string && (url == '' || isValidMediaUrl(url));
+    }
+
+    function isValidOptionalHttpsUrl(url) {
+      return url is string
+        && (
+          url == '' || (
+            url.size() <= 2048 &&
+            !url.matches('.*\\.\\..*') &&
+            url.matches('^https://[^\\s<>"\']+$')
+          )
+        );
+    }
+
+    function isValidImageUrlList(urls) {
+      return urls is list
+        && urls.size() <= 12
+        && (urls.size() < 1 || isValidMediaUrl(urls[0]))
+        && (urls.size() < 2 || isValidMediaUrl(urls[1]))
+        && (urls.size() < 3 || isValidMediaUrl(urls[2]))
+        && (urls.size() < 4 || isValidMediaUrl(urls[3]))
+        && (urls.size() < 5 || isValidMediaUrl(urls[4]))
+        && (urls.size() < 6 || isValidMediaUrl(urls[5]))
+        && (urls.size() < 7 || isValidMediaUrl(urls[6]))
+        && (urls.size() < 8 || isValidMediaUrl(urls[7]))
+        && (urls.size() < 9 || isValidMediaUrl(urls[8]))
+        && (urls.size() < 10 || isValidMediaUrl(urls[9]))
+        && (urls.size() < 11 || isValidMediaUrl(urls[10]))
+        && (urls.size() < 12 || isValidMediaUrl(urls[11]));
+    }
+
+    // -------------------------------------------------------------------------
+    // Entity Validation Blueprints
+    // -------------------------------------------------------------------------
+    function isValidSiteContentData(sectionKey, d) {
+      return d is map
+        && d.keys().size() <= 30
+        && (sectionKey != 'hero' || (
+          (!('videoUrl' in d) || isValidOptionalMediaUrl(d.videoUrl))
+          && (!('fallbackImageUrl' in d) || isValidOptionalMediaUrl(d.fallbackImageUrl))
+          && (!('secondaryImageUrl' in d) || isValidOptionalMediaUrl(d.secondaryImageUrl))
+        ))
+        && (sectionKey != 'welcome' || (
+          (!('imageUrl' in d) || isValidOptionalMediaUrl(d.imageUrl))
+        ))
+        && (sectionKey != 'about' || (
+          (!('heroImageUrl' in d) || isValidOptionalMediaUrl(d.heroImageUrl))
+          && (!('editorialImageUrl' in d) || isValidOptionalMediaUrl(d.editorialImageUrl))
+        ))
+        && (sectionKey != 'dining' || (
+          (!('heroImageUrl' in d) || isValidOptionalMediaUrl(d.heroImageUrl))
+          && (!('secondaryImageUrl' in d) || isValidOptionalMediaUrl(d.secondaryImageUrl))
+        ))
+        && (sectionKey != 'seo' || (
+          (!('canonicalUrl' in d) || isValidOptionalHttpsUrl(d.canonicalUrl))
+        ))
+        && (sectionKey != 'contact' || (
+          (!('officialEmail' in d) || (d.officialEmail is string && (d.officialEmail == '' || (d.officialEmail.size() <= 160 && d.officialEmail.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$')))))
+          && (!('officialPhone' in d) || (d.officialPhone is string && d.officialPhone.size() <= 40))
+          && (!('whatsappNumber' in d) || (d.whatsappNumber is string && d.whatsappNumber.size() <= 40))
+        ))
+        && (sectionKey != 'location' || (
+          (!('latitude' in d) || d.latitude == null || (d.latitude is number && d.latitude >= -90 && d.latitude <= 90))
+          && (!('longitude' in d) || d.longitude == null || (d.longitude is number && d.longitude >= -180 && d.longitude <= 180))
+        ));
+    }
+
+    function isValidSiteContent(data) {
+      return data.keys().hasAll(['sectionKey', 'published', 'data', 'updatedAt'])
+        && data.keys().hasOnly(['sectionKey', 'published', 'data', 'updatedBy', 'updatedAt'])
+        && data.sectionKey in ['hero', 'welcome', 'about', 'dining', 'location', 'contact', 'seo']
+        && data.published is bool
+        && isValidSiteContentData(data.sectionKey, data.data)
+        && (!('updatedBy' in data) || (data.updatedBy is string && data.updatedBy.size() <= 128))
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAccommodation(data) {
+      return data.keys().hasAll(['name', 'description', 'capacityAdults', 'capacityChildren', 'published', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['name', 'subtitle', 'description', 'capacityAdults', 'capacityChildren', 'priceDisplay', 'currency', 'facilities', 'amenities', 'imageUrls', 'featured', 'published', 'sortOrder', 'createdAt', 'updatedAt'])
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 140
+        && (!('subtitle' in data) || (data.subtitle is string && data.subtitle.size() <= 200))
+        && data.description is string && data.description.size() >= 10 && data.description.size() <= 4000
+        && data.capacityAdults is int && data.capacityAdults >= 1 && data.capacityAdults <= 20
+        && data.capacityChildren is int && data.capacityChildren >= 0 && data.capacityChildren <= 20
+        && (!('priceDisplay' in data) || (data.priceDisplay is string && data.priceDisplay.size() <= 120))
+        && (!('currency' in data) || (data.currency is string && data.currency.size() <= 12))
+        && (!('facilities' in data) || (data.facilities is list && data.facilities.size() <= 30 && (data.facilities.size() == 0 || (data.facilities[0] is string && data.facilities[0].size() <= 100))))
+        && (!('amenities' in data) || (data.amenities is list && data.amenities.size() <= 30 && (data.amenities.size() == 0 || (data.amenities[0] is string && data.amenities[0].size() <= 100))))
+        && (!('imageUrls' in data) || isValidImageUrlList(data.imageUrls))
+        && (!('featured' in data) || data.featured is bool)
+        && data.published is bool
+        && (!('sortOrder' in data) || (data.sortOrder is int && data.sortOrder >= 0 && data.sortOrder <= 1000))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidExperience(data) {
+      return data.keys().hasAll(['title', 'category', 'description', 'verifiedByManagement', 'published', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['title', 'category', 'summary', 'description', 'duration', 'bestTime', 'imageUrl', 'verifiedByManagement', 'published', 'sortOrder', 'createdAt', 'updatedAt'])
+        && data.title is string && data.title.size() >= 2 && data.title.size() <= 140
+        && data.category is string && data.category.size() >= 2 && data.category.size() <= 80
+        && (!('summary' in data) || (data.summary is string && data.summary.size() <= 400))
+        && data.description is string && data.description.size() >= 10 && data.description.size() <= 3000
+        && (!('duration' in data) || (data.duration is string && data.duration.size() <= 80))
+        && (!('bestTime' in data) || (data.bestTime is string && data.bestTime.size() <= 80))
+        && (!('imageUrl' in data) || isValidOptionalMediaUrl(data.imageUrl))
+        && data.verifiedByManagement is bool
+        && data.published is bool
+        && (!('sortOrder' in data) || (data.sortOrder is int && data.sortOrder >= 0 && data.sortOrder <= 1000))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidGalleryItem(data) {
+      return data.keys().hasAll(['title', 'category', 'mediaType', 'url', 'published', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['title', 'caption', 'altText', 'targetSection', 'category', 'mediaType', 'url', 'storagePath', 'fileName', 'mimeType', 'fileSize', 'aspectRatio', 'floatingFeatured', 'published', 'sortOrder', 'createdAt', 'updatedAt'])
+        && data.title is string && data.title.size() >= 2 && data.title.size() <= 140
+        && (!('caption' in data) || (data.caption is string && data.caption.size() <= 500))
+        && (!('altText' in data) || (data.altText is string && data.altText.size() <= 240))
+        && (!('targetSection' in data) || data.targetSection in ['gallery', 'hero-primary', 'hero-secondary', 'hero-video', 'welcome', 'accommodation', 'experiences', 'dining-hero', 'dining-secondary', 'about-hero', 'about-editorial', 'content'])
+        && data.category in ['Wildlife', 'Accommodation', 'Camp Environment', 'Safari Experiences', 'Dining', 'Landscapes', 'General Gallery']
+        && data.mediaType in ['image', 'video']
+        && isValidMediaUrl(data.url)
+        && (!('storagePath' in data) || (data.storagePath is string && data.storagePath.size() <= 512))
+        && (!('fileName' in data) || (data.fileName is string && data.fileName.size() <= 255))
+        && (!('mimeType' in data) || (data.mimeType is string && data.mimeType.size() <= 100))
+        && (!('fileSize' in data) || (data.fileSize is int && data.fileSize >= 0 && data.fileSize <= 104857600))
+        && (!('aspectRatio' in data) || data.aspectRatio in ['landscape', 'portrait', 'square'])
+        && (!('floatingFeatured' in data) || data.floatingFeatured is bool)
+        && data.published is bool
+        && (!('sortOrder' in data) || (data.sortOrder is int && data.sortOrder >= 0 && data.sortOrder <= 1000))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidEnquiry(data) {
+      return data.keys().hasAll(['guestName', 'email', 'telephone', 'arrivalDate', 'departureDate', 'adults', 'children', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['guestName', 'email', 'telephone', 'arrivalDate', 'departureDate', 'adults', 'children', 'accommodationPreference', 'specialRequests', 'status', 'internalNotes', 'createdAt', 'updatedAt'])
+        && data.guestName is string && data.guestName.size() >= 2 && data.guestName.size() <= 120
+        && data.email is string && data.email.size() >= 5 && data.email.size() <= 160 && data.email.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$')
+        && data.telephone is string && data.telephone.size() >= 5 && data.telephone.size() <= 40
+        && data.arrivalDate is string && data.arrivalDate.size() == 10 && data.arrivalDate.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && data.departureDate is string && data.departureDate.size() == 10 && data.departureDate.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && data.adults is int && data.adults >= 1 && data.adults <= 30
+        && data.children is int && data.children >= 0 && data.children <= 30
+        && (!('accommodationPreference' in data) || (data.accommodationPreference is string && data.accommodationPreference.size() <= 160))
+        && (!('specialRequests' in data) || (data.specialRequests is string && data.specialRequests.size() <= 2000))
+        && data.status in ['new', 'reviewing', 'responded', 'archived']
+        && (!('internalNotes' in data) || (data.internalNotes is string && data.internalNotes.size() <= 2000))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStaffInvite(data) {
+      return data.keys().hasAll(['email', 'role', 'permissions', 'status', 'expiresAt', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['email', 'displayName', 'role', 'permissions', 'status', 'invitedBy', 'claimedByUid', 'claimedAt', 'revokedAt', 'expiresAt', 'createdAt', 'updatedAt'])
+        && data.email is string && data.email.size() >= 5 && data.email.size() <= 160 && data.email == data.email.lower() && data.email.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$')
+        && (!('displayName' in data) || (data.displayName is string && data.displayName.size() <= 120))
+        && isValidRole(data.role)
+        && isValidRolePermissions(data.role, data.permissions)
+        && data.status in ['active', 'claimed', 'suspended', 'revoked']
+        && (!('invitedBy' in data) || (data.invitedBy is string && data.invitedBy.size() <= 128))
+        && (!('claimedByUid' in data) || isValidId(data.claimedByUid))
+        && (!('claimedAt' in data) || data.claimedAt is timestamp)
+        && (!('revokedAt' in data) || data.revokedAt is timestamp)
+        && data.expiresAt is timestamp
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStaffAccount(data) {
+      return data.keys().hasAll(['uid', 'email', 'role', 'permissions', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'role', 'permissions', 'status', 'inviteId', 'authVersion', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 5 && data.email.size() <= 160 && data.email == data.email.lower()
+        && (!('displayName' in data) || (data.displayName is string && data.displayName.size() <= 120))
+        && isValidRole(data.role)
+        && isValidRolePermissions(data.role, data.permissions)
+        && data.status in ['active', 'suspended']
+        && (!('inviteId' in data) || isValidId(data.inviteId))
+        && (!('authVersion' in data) || (data.authVersion is int && data.authVersion >= 1 && data.authVersion <= 1000000))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // -------------------------------------------------------------------------
+    // Collection Rules
+    // -------------------------------------------------------------------------
+    match /siteContent/{sectionId} {
+      allow get: if isValidId(sectionId) && (existing().published == true || isActiveStaff());
+      allow list: if existing().published == true || isActiveStaff();
+      allow create: if isValidId(sectionId)
+        && (sectionId == 'seo' ? canManageSeo() : canManageContent())
+        && isValidSiteContent(incoming())
+        && incoming().sectionKey == sectionId
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(sectionId)
+        && (sectionId == 'seo' ? canManageSeo() : canManageContent())
+        && isValidSiteContent(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['published', 'data', 'updatedBy', 'updatedAt'])
+        && incoming().sectionKey == existing().sectionKey
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(sectionId) && isOwner();
+    }
+
+    match /accommodations/{accommodationId} {
+      allow get: if isValidId(accommodationId) && (existing().published == true || isActiveStaff());
+      allow list: if existing().published == true || isActiveStaff();
+      allow create: if isValidId(accommodationId)
+        && canManageContent()
+        && isValidAccommodation(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(accommodationId)
+        && canManageContent()
+        && isValidAccommodation(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'subtitle', 'description', 'capacityAdults', 'capacityChildren', 'priceDisplay', 'currency', 'facilities', 'amenities', 'imageUrls', 'featured', 'published', 'sortOrder', 'updatedAt'])
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(accommodationId) && canManageContent();
+    }
+
+    match /experiences/{experienceId} {
+      allow get: if isValidId(experienceId) && (existing().published == true || isActiveStaff());
+      allow list: if existing().published == true || isActiveStaff();
+      allow create: if isValidId(experienceId)
+        && canManageContent()
+        && isValidExperience(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(experienceId)
+        && canManageContent()
+        && isValidExperience(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'category', 'summary', 'description', 'duration', 'bestTime', 'imageUrl', 'verifiedByManagement', 'published', 'sortOrder', 'updatedAt'])
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(experienceId) && canManageContent();
+    }
+
+    match /gallery/{mediaId} {
+      allow get: if isValidId(mediaId) && (existing().published == true || isActiveStaff());
+      allow list: if existing().published == true || isActiveStaff();
+      allow create: if isValidId(mediaId)
+        && canManageMedia()
+        && isValidGalleryItem(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(mediaId)
+        && canManageMedia()
+        && isValidGalleryItem(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'caption', 'altText', 'targetSection', 'category', 'mediaType', 'url', 'storagePath', 'fileName', 'mimeType', 'fileSize', 'aspectRatio', 'floatingFeatured', 'published', 'sortOrder', 'updatedAt'])
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(mediaId) && canManageMedia();
+    }
+
+    match /enquiries/{enquiryId} {
+      allow get: if isValidId(enquiryId) && canManageBookings();
+      allow list: if canManageBookings();
+      allow create: if isValidId(enquiryId)
+        && isValidEnquiry(incoming())
+        && incoming().status == 'new'
+        && (!('internalNotes' in incoming()) || incoming().internalNotes == '')
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(enquiryId)
+        && canManageBookings()
+        && isValidEnquiry(incoming())
+        && (existing().status != 'archived' || isOwner())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'internalNotes', 'updatedAt'])
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(enquiryId) && isOwner();
+    }
+
+    match /staffInvites/{inviteId} {
+      allow get: if isValidId(inviteId) && (
+        isBootstrappedOwner() ||
+        isOwner() ||
+        (isSignedIn() && request.auth.token.email is string && existing().email == request.auth.token.email.lower())
+      );
+      allow list: if isBootstrappedOwner() || isOwner() || (
+        isSignedIn() && request.auth.token.email is string && existing().email == request.auth.token.email.lower()
+      );
+      allow create: if isValidId(inviteId)
+        && isBootstrappedOwner()
+        && isValidStaffInvite(incoming())
+        && incoming().status == 'active'
+        && incoming().expiresAt > request.time
+        && incoming().expiresAt <= request.time + duration.value(8, 'd')
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(inviteId)
+        && isValidStaffInvite(incoming())
+        && (
+          (
+            isBootstrappedOwner()
+            && (
+              existing().status != 'claimed' ||
+              (
+                incoming().status == 'revoked' &&
+                incoming().diff(existing()).affectedKeys().hasOnly(['status', 'revokedAt', 'updatedAt'])
+              )
+            )
+            && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'role', 'permissions', 'status', 'revokedAt', 'updatedAt'])
+            && incoming().email == existing().email
+            && incoming().expiresAt == existing().expiresAt
+            && incoming().createdAt == existing().createdAt
+            && incoming().updatedAt == request.time
+          ) ||
+          (
+            // Single-use atomic claim by the invited verified user
+            isSignedIn()
+            && request.auth.token.email is string
+            && existing().email == request.auth.token.email.lower()
+            && existing().status == 'active'
+            && !('claimedByUid' in existing())
+            && request.time < existing().expiresAt
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'claimedByUid', 'claimedAt', 'updatedAt'])
+            && incoming().status == 'claimed'
+            && incoming().claimedByUid == request.auth.uid
+            && incoming().claimedAt == request.time
+            && incoming().updatedAt == request.time
+            && getAfter(/databases/$(database)/documents/staff/$(request.auth.uid)).data.inviteId == inviteId
+          )
+        );
+      allow delete: if isValidId(inviteId) && isBootstrappedOwner();
+    }
+
+    match /staff/{uid} {
+      allow get: if isValidId(uid) && (isBootstrappedOwner() || isOwner() || (isSignedIn() && request.auth.uid == uid));
+      allow list: if isBootstrappedOwner() || isOwner();
+      allow create: if isValidId(uid)
+        && isValidStaffAccount(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          isBootstrappedOwner() ||
+          (
+            isSignedIn()
+            && incoming().uid == request.auth.uid
+            && request.auth.token.email is string
+            && incoming().email == request.auth.token.email.lower()
+            && 'inviteId' in incoming()
+            && exists(/databases/$(database)/documents/staffInvites/$(incoming().inviteId))
+            && get(/databases/$(database)/documents/staffInvites/$(incoming().inviteId)).data.email == request.auth.token.email.lower()
+            && get(/databases/$(database)/documents/staffInvites/$(incoming().inviteId)).data.status == 'active'
+            && !('claimedByUid' in get(/databases/$(database)/documents/staffInvites/$(incoming().inviteId)).data)
+            && ('expiresAt' in get(/databases/$(database)/documents/staffInvites/$(incoming().inviteId)).data)
+            && request.time < get(/databases/$(database)/documents/staffInvites/$(incoming().inviteId)).data.expiresAt
+            && incoming().role == get(/databases/$(database)/documents/staffInvites/$(incoming().inviteId)).data.role
+            && incoming().permissions == get(/databases/$(database)/documents/staffInvites/$(incoming().inviteId)).data.permissions
+            && incoming().status == 'active'
+            && getAfter(/databases/$(database)/documents/staffInvites/$(incoming().inviteId)).data.status == 'claimed'
+            && getAfter(/databases/$(database)/documents/staffInvites/$(incoming().inviteId)).data.claimedByUid == request.auth.uid
+          )
+        );
+      allow update: if isValidId(uid)
+        && isBootstrappedOwner()
+        && isValidStaffAccount(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'role', 'permissions', 'status', 'authVersion', 'updatedAt'])
+        && incoming().uid == existing().uid
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          existing().email != 'manjarowildlife@gmail.com' ||
+          (incoming().role == 'OWNER' && incoming().status == 'active' && incoming().permissions.canManageStaff == true)
+        );
+      allow delete: if isValidId(uid)
+        && isBootstrappedOwner()
+        && existing().email != 'manjarowildlife@gmail.com';
+    }
+  }
+}

@@ -1,0 +1,441 @@
+import React, { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { CheckCircle2, Mail, MessageCircle, Phone } from 'lucide-react';
+import { useCampData } from '../contexts/CampDataContext';
+import { AmboseliMap } from '../components/AmboseliMap';
+import { buildWhatsAppUrl } from '../lib/whatsapp';
+import { VALIDATION_LIMITS } from '../types/cms';
+
+export const ContactPage: React.FC = () => {
+  const { contact, location, accommodations, submitEnquiry } = useCampData();
+  const [searchParams] = useSearchParams();
+  const initialSuite = searchParams.get('suite') || '';
+
+  const publishedSuites = accommodations.filter((a) => a.published);
+
+  const [guestName, setGuestName] = useState('');
+  const [email, setEmail] = useState('');
+  const [telephone, setTelephone] = useState('');
+  const [arrivalDate, setArrivalDate] = useState('');
+  const [departureDate, setDepartureDate] = useState('');
+  const [adults, setAdults] = useState(2);
+  const [children, setChildren] = useState(0);
+  const [accommodationPreference, setAccommodationPreference] = useState(initialSuite);
+  const [specialRequests, setSpecialRequests] = useState('');
+
+  const [submitting, setSubmitting] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [submittedRef, setSubmittedRef] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (initialSuite) {
+      setAccommodationPreference(initialSuite);
+    }
+  }, [initialSuite]);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMsg(null);
+
+    if (guestName.trim().length < 2) {
+      setErrorMsg('Please enter your full name.');
+      return;
+    }
+    if (!VALIDATION_LIMITS.EMAIL_REGEX.test(email.trim())) {
+      setErrorMsg('Please enter a valid email address.');
+      return;
+    }
+    if (telephone.trim().length < 5) {
+      setErrorMsg('Please enter a valid telephone or WhatsApp number.');
+      return;
+    }
+    if (!VALIDATION_LIMITS.DATE_REGEX.test(arrivalDate) || !VALIDATION_LIMITS.DATE_REGEX.test(departureDate)) {
+      setErrorMsg('Please select both arrival and departure dates.');
+      return;
+    }
+    if (departureDate <= arrivalDate) {
+      setErrorMsg('Departure date must be after your arrival date.');
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const refId = await submitEnquiry({
+        guestName,
+        email,
+        telephone,
+        arrivalDate,
+        departureDate,
+        adults: Number(adults) || 1,
+        children: Number(children) || 0,
+        accommodationPreference: accommodationPreference || 'Management Recommendation',
+        specialRequests,
+      });
+      setSubmittedRef(refId);
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error
+          ? 'Unable to submit enquiry right now. Please try again or email us directly.'
+          : 'Submission failed.'
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const whatsappHref = buildWhatsAppUrl(contact.whatsappNumber);
+
+  return (
+    <div className="pt-20 bg-[#F6F3EC] text-[#1D201D]">
+      <section className="py-16 md:py-24 border-b border-[#1D201D]/10">
+        <div className="max-w-[1440px] mx-auto px-6 md:px-12">
+          <p className="text-xs tracking-[0.22em] uppercase text-[#6C523B] mb-4">
+            Contact &amp; Booking · Amboseli, Kenya
+          </p>
+          <h1 className="font-serif text-4xl md:text-6xl text-[#1B3328] max-w-3xl leading-[1.08] text-balance mb-5">
+            Make a Booking Enquiry
+          </h1>
+          <p className="text-base md:text-lg text-[#1D201D]/75 max-w-2xl leading-relaxed">
+            {contact.responseNote}
+          </p>
+          {whatsappHref && (
+            <div className="mt-8">
+              <a
+                href={whatsappHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2.5 px-7 py-3.5 bg-[#1B3328] text-[#F6F3EC] text-xs font-semibold tracking-[0.18em] uppercase hover:bg-[#11211A] transition-colors"
+              >
+                <MessageCircle className="w-4 h-4 text-[#C5A267]" aria-hidden="true" />
+                <span>Chat with Camp on WhatsApp</span>
+              </a>
+            </div>
+          )}
+        </div>
+      </section>
+
+      <section className="py-16 md:py-24">
+        <div className="max-w-[1440px] mx-auto px-6 md:px-12 grid grid-cols-1 lg:grid-cols-12 gap-14">
+          {/* Left: Official Contact Channels & Map */}
+          <div className="lg:col-span-5 space-y-10">
+            <div className="bg-white border border-[#1D201D]/10 p-8 space-y-6">
+              <h2 className="font-serif text-2xl text-[#1B3328]">Direct Camp Channels</h2>
+
+              <div className="space-y-5 text-sm">
+                <div className="flex items-start gap-3 pb-4 border-b border-[#1D201D]/10">
+                  <Mail className="w-4 h-4 text-[#6C523B] mt-1 shrink-0" />
+                  <div>
+                    <p className="text-xs tracking-[0.14em] uppercase text-[#6C523B] mb-1">
+                      Official Email
+                    </p>
+                    <a
+                      href={`mailto:${contact.officialEmail}`}
+                      className="text-[#1B3328] font-medium hover:underline"
+                    >
+                      {contact.officialEmail}
+                    </a>
+                  </div>
+                </div>
+
+                {contact.officialPhone && (
+                  <div className="flex items-start gap-3 pb-4 border-b border-[#1D201D]/10">
+                    <Phone className="w-4 h-4 text-[#6C523B] mt-1 shrink-0" />
+                    <div>
+                      <p className="text-xs tracking-[0.14em] uppercase text-[#6C523B] mb-1">
+                        Telephone
+                      </p>
+                      <a
+                        href={`tel:${contact.officialPhone}`}
+                        className="text-[#1B3328] font-medium hover:underline"
+                      >
+                        {contact.officialPhone}
+                      </a>
+                    </div>
+                  </div>
+                )}
+
+                {whatsappHref && (
+                  <div className="flex items-start gap-3 pb-4 border-b border-[#1D201D]/10">
+                    <MessageCircle className="w-4 h-4 text-[#6C523B] mt-1 shrink-0" />
+                    <div className="space-y-2">
+                      <p className="text-xs tracking-[0.14em] uppercase text-[#6C523B]">
+                        WhatsApp Reservations
+                      </p>
+                      <a
+                        href={whatsappHref}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-2 text-[#1B3328] font-medium hover:underline"
+                      >
+                        <span>{contact.whatsappNumber}</span>
+                      </a>
+                    </div>
+                  </div>
+                )}
+
+                <div>
+                  <p className="text-xs tracking-[0.14em] uppercase text-[#6C523B] mb-1">
+                    Desk Hours
+                  </p>
+                  <p className="text-[#1D201D]/80">{contact.reservationHours}</p>
+                </div>
+              </div>
+            </div>
+
+            <AmboseliMap location={location} heightClass="h-[340px]" />
+          </div>
+
+          {/* Right: Booking Enquiry Form */}
+          <div className="lg:col-span-7">
+            <div className="bg-white border border-[#1D201D]/10 p-8 md:p-12">
+              {submittedRef ? (
+                <div className="py-8">
+                  <CheckCircle2 className="w-10 h-10 text-[#1B3328] mb-5 stroke-[1.5]" />
+                  <p className="text-xs tracking-[0.2em] uppercase text-[#6C523B] mb-2">
+                    Enquiry Received · Pending Availability Review
+                  </p>
+                  <h2 className="font-serif text-3xl md:text-4xl text-[#1B3328] mb-4">
+                    Thank You, {guestName}
+                  </h2>
+                  <p className="text-sm md:text-base text-[#1D201D]/80 leading-relaxed mb-6">
+                    Your booking enquiry has been recorded and forwarded to the Amboseli Manjaro
+                    Safari Camp reservations team. Please note that submitting an enquiry is a
+                    request for availability and rate confirmation — it is not a confirmed booking
+                    until our management team responds in writing.
+                  </p>
+                  <div className="bg-[#F6F3EC] border border-[#1D201D]/10 p-5 text-xs space-y-1.5 mb-8 font-mono tabular-nums">
+                    <p>Enquiry Reference: {submittedRef}</p>
+                    <p>
+                      Dates: {arrivalDate} to {departureDate}
+                    </p>
+                    <p>
+                      Party: {adults} Adults, {children} Children
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSubmittedRef(null);
+                      setSpecialRequests('');
+                    }}
+                    className="px-6 py-3 border border-[#1B3328] text-xs tracking-[0.16em] uppercase text-[#1B3328] hover:bg-[#1B3328] hover:text-[#F6F3EC] transition-colors cursor-pointer"
+                  >
+                    Submit Another Enquiry
+                  </button>
+                </div>
+              ) : (
+                <form onSubmit={handleSubmit} className="space-y-6">
+                  <div className="pb-4 border-b border-[#1D201D]/10">
+                    <h2 className="font-serif text-3xl text-[#1B3328] mb-1">
+                      Stay Enquiry Form
+                    </h2>
+                    <p className="text-xs text-[#6C523B]">
+                      Enquiries are reviewed personally by camp management prior to reservation confirmation.
+                    </p>
+                  </div>
+
+                  {errorMsg && (
+                    <div
+                      role="alert"
+                      className="p-4 bg-red-50 border border-red-200 text-red-900 text-sm"
+                    >
+                      {errorMsg}
+                    </div>
+                  )}
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div>
+                      <label
+                        htmlFor="guestName"
+                        className="block text-xs tracking-[0.14em] uppercase text-[#6C523B] mb-2"
+                      >
+                        Guest Name *
+                      </label>
+                      <input
+                        id="guestName"
+                        type="text"
+                        required
+                        maxLength={120}
+                        value={guestName}
+                        onChange={(e) => setGuestName(e.target.value)}
+                        placeholder="Full name"
+                        className="w-full px-4 py-3 bg-[#F6F3EC] border border-[#1D201D]/15 text-sm focus:outline-none focus:border-[#1B3328]"
+                      />
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor="guestEmail"
+                        className="block text-xs tracking-[0.14em] uppercase text-[#6C523B] mb-2"
+                      >
+                        Email Address *
+                      </label>
+                      <input
+                        id="guestEmail"
+                        type="email"
+                        required
+                        maxLength={160}
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        placeholder="you@example.com"
+                        className="w-full px-4 py-3 bg-[#F6F3EC] border border-[#1D201D]/15 text-sm focus:outline-none focus:border-[#1B3328]"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div>
+                      <label
+                        htmlFor="telephone"
+                        className="block text-xs tracking-[0.14em] uppercase text-[#6C523B] mb-2"
+                      >
+                        Telephone / WhatsApp *
+                      </label>
+                      <input
+                        id="telephone"
+                        type="tel"
+                        required
+                        maxLength={40}
+                        value={telephone}
+                        onChange={(e) => setTelephone(e.target.value)}
+                        placeholder="+254 ..."
+                        className="w-full px-4 py-3 bg-[#F6F3EC] border border-[#1D201D]/15 text-sm focus:outline-none focus:border-[#1B3328]"
+                      />
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor="accommodationPreference"
+                        className="block text-xs tracking-[0.14em] uppercase text-[#6C523B] mb-2"
+                      >
+                        Accommodation Preference
+                      </label>
+                      <select
+                        id="accommodationPreference"
+                        value={accommodationPreference}
+                        onChange={(e) => setAccommodationPreference(e.target.value)}
+                        className="w-full px-4 py-3 bg-[#F6F3EC] border border-[#1D201D]/15 text-sm focus:outline-none focus:border-[#1B3328]"
+                      >
+                        <option value="">Flexible / Management Recommendation</option>
+                        {publishedSuites.map((suite) => (
+                          <option key={suite.id} value={suite.name}>
+                            {suite.name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-6">
+                    <div>
+                      <label
+                        htmlFor="arrivalDate"
+                        className="block text-xs tracking-[0.14em] uppercase text-[#6C523B] mb-2"
+                      >
+                        Arrival Date *
+                      </label>
+                      <input
+                        id="arrivalDate"
+                        type="date"
+                        required
+                        value={arrivalDate}
+                        onChange={(e) => setArrivalDate(e.target.value)}
+                        className="w-full px-4 py-3 bg-[#F6F3EC] border border-[#1D201D]/15 text-sm focus:outline-none focus:border-[#1B3328]"
+                      />
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor="departureDate"
+                        className="block text-xs tracking-[0.14em] uppercase text-[#6C523B] mb-2"
+                      >
+                        Departure Date *
+                      </label>
+                      <input
+                        id="departureDate"
+                        type="date"
+                        required
+                        value={departureDate}
+                        onChange={(e) => setDepartureDate(e.target.value)}
+                        className="w-full px-4 py-3 bg-[#F6F3EC] border border-[#1D201D]/15 text-sm focus:outline-none focus:border-[#1B3328]"
+                      />
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor="adults"
+                        className="block text-xs tracking-[0.14em] uppercase text-[#6C523B] mb-2"
+                      >
+                        Adults *
+                      </label>
+                      <input
+                        id="adults"
+                        type="number"
+                        min={1}
+                        max={30}
+                        required
+                        value={adults}
+                        onChange={(e) => setAdults(Number(e.target.value))}
+                        className="w-full px-4 py-3 bg-[#F6F3EC] border border-[#1D201D]/15 text-sm tabular-nums focus:outline-none focus:border-[#1B3328]"
+                      />
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor="children"
+                        className="block text-xs tracking-[0.14em] uppercase text-[#6C523B] mb-2"
+                      >
+                        Children
+                      </label>
+                      <input
+                        id="children"
+                        type="number"
+                        min={0}
+                        max={30}
+                        value={children}
+                        onChange={(e) => setChildren(Number(e.target.value))}
+                        className="w-full px-4 py-3 bg-[#F6F3EC] border border-[#1D201D]/15 text-sm tabular-nums focus:outline-none focus:border-[#1B3328]"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="specialRequests"
+                      className="block text-xs tracking-[0.14em] uppercase text-[#6C523B] mb-2"
+                    >
+                      Special Requests &amp; Itinerary Notes
+                    </label>
+                    <textarea
+                      id="specialRequests"
+                      rows={4}
+                      maxLength={2000}
+                      value={specialRequests}
+                      onChange={(e) => setSpecialRequests(e.target.value)}
+                      placeholder="Dietary notes, private safari interests, transfer requests, or celebration details..."
+                      className="w-full px-4 py-3 bg-[#F6F3EC] border border-[#1D201D]/15 text-sm focus:outline-none focus:border-[#1B3328]"
+                    />
+                  </div>
+
+                  <div className="pt-2 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <p className="text-xs text-[#1D201D]/60 max-w-sm">
+                      Submission requests an availability check and does not guarantee or finalize a
+                      booking.
+                    </p>
+                    <button
+                      type="submit"
+                      disabled={submitting}
+                      className="px-8 py-4 bg-[#1B3328] text-[#F6F3EC] text-xs font-semibold tracking-[0.18em] uppercase hover:bg-[#11211A] disabled:opacity-60 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                    >
+                      {submitting ? 'Sending Enquiry...' : 'Submit Booking Enquiry'}
+                    </button>
+                  </div>
+                </form>
+              )}
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  );
+};

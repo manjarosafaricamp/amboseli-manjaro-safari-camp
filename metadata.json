@@ -1,0 +1,6 @@
+{
+  "name": "Amboseli Manjaro Safari Camp",
+  "description": "Luxury safari camp in Amboseli, Kenya. Where Luxury Meets the Wild.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
