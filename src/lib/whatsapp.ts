@@ -21,7 +21,7 @@ export function formatWhatsAppDigits(rawNumber: string | undefined | null): stri
 
 export function buildWhatsAppUrl(
   rawNumber: string | undefined | null,
-  message = 'Hello Amboseli Manjaro Safari Camp, I would like to enquire about a stay in Amboseli.'
+  message = 'Hello Amboseli Manjaro, I would like to enquire about a stay.'
 ): string {
   const digits = formatWhatsAppDigits(rawNumber);
   if (!digits) return '';

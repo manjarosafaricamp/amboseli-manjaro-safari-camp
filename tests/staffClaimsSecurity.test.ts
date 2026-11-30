@@ -10,6 +10,7 @@ import {
   type CampCustomClaims,
   type StaffAuthDeps,
 } from '../server/staffAuthService.ts';
+import { isAdminIamOrCredentialError } from '../server/firebaseAdmin.ts';
 
 process.env.MANJARO_DISABLE_LISTEN = '1';
 
@@ -747,6 +748,76 @@ async function runTests() {
     console.log('✓ Live default Express server rejects unauthenticated caller with HTTP 401');
   } finally {
     await new Promise<void>((resolve) => liveServer.close(() => resolve()));
+  }
+
+  // 9. Identity Toolkit disabled-API / Starter Tier IAM errors never trigger HTTP 500 or server error logs
+  {
+    const identityToolkitErr = Object.assign(
+      new Error(
+        '//console.developers.google.com/apis/api/identitytoolkit.googleapis.com/overview?project=761501035441 then retry. If you enabled this API recently, wait a few minutes for the action to propagate to our systems and retry.'
+      ),
+      { code: 'auth/internal-error' }
+    );
+    assert.equal(isAdminIamOrCredentialError(identityToolkitErr), true);
+
+    const starterEnv = createInMemoryFirebaseEnv();
+    starterEnv.registerUser('owner_uid', PRIMARY_OWNER_EMAIL, true, 'Primary Owner');
+
+    const iamBlockedDeps: StaffAuthDeps = {
+      auth: {
+        async verifyIdToken(token: string, checkRevoked?: boolean) {
+          if (checkRevoked) {
+            throw identityToolkitErr;
+          }
+          return starterEnv.deps.auth.verifyIdToken(token, false);
+        },
+        async setCustomUserClaims() {
+          throw identityToolkitErr;
+        },
+        async revokeRefreshTokens() {
+          throw identityToolkitErr;
+        },
+      },
+      db: starterEnv.deps.db,
+    };
+
+    const iamApp = createApp(iamBlockedDeps);
+    const iamServer = await new Promise<import('node:http').Server>((resolve) => {
+      const s = iamApp.listen(0, '127.0.0.1', () => resolve(s));
+    });
+    const iamPort = (iamServer.address() as AddressInfo).port;
+    const origConsoleError = console.error;
+    const capturedConsoleErrors: string[] = [];
+    console.error = (...args: unknown[]) => {
+      capturedConsoleErrors.push(args.map((a) => String(a)).join(' '));
+    };
+
+    try {
+      const verifyRes = await postJson(
+        `http://127.0.0.1:${iamPort}`,
+        '/api/staff/verify-session',
+        {},
+        starterEnv.mintToken('owner_uid')
+      );
+      assert.equal(verifyRes.status, 200);
+      assert.equal(verifyRes.data.authorized, false);
+      assert.equal(verifyRes.data.code, 'ADMIN_IAM_REQUIRED');
+
+      // Invite endpoint with IAM error on setCustomUserClaims / sync-claims returns 503 ADMIN_IAM_REQUIRED without console.error
+      const syncRes = await postJson(
+        `http://127.0.0.1:${iamPort}`,
+        '/api/staff/sync-claims',
+        { uid: 'owner_uid' },
+        starterEnv.mintToken('owner_uid')
+      );
+      assert.equal(syncRes.status, 503);
+      assert.equal(syncRes.data.code, 'ADMIN_IAM_REQUIRED');
+      assert.equal(capturedConsoleErrors.length, 0);
+      console.log('✓ Identity Toolkit / Starter Tier IAM errors degrade gracefully to ADMIN_IAM_REQUIRED with zero 500s or console.error');
+    } finally {
+      console.error = origConsoleError;
+      await new Promise<void>((resolve) => iamServer.close(() => resolve()));
+    }
   }
 
   console.log('All staff custom claims security tests passed.');

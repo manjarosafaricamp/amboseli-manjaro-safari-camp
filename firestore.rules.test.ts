@@ -1235,6 +1235,80 @@ async function runFirestoreRulesTests() {
     }
     await assertSucceeds(deleteDoc(doc(ownerDb, 'staffInvites', 'inv_valid_bm')));
     console.log('✓ 11. Owner staff updates & atomic staff deletion + invite revocation verified');
+
+    // -------------------------------------------------------------------------
+    // 12. Site Drafts Isolation, Wildlife Collection RBAC, & Expanded Site Keys
+    // -------------------------------------------------------------------------
+    await assertSucceeds(
+      setDoc(doc(webAdminDb, 'siteContent', 'whoWeAre'), {
+        sectionKey: 'whoWeAre',
+        published: true,
+        data: {
+          heading: 'WHO WE ARE',
+          body: "Amboseli Manjaro is a game lodge and camping site inside Amboseli National Park, just 3 km from the park's main gate.",
+          imageUrl: 'https://cdn.example.com/who-we-are.jpg',
+        },
+        updatedAt: serverTimestamp(),
+      })
+    );
+    await assertSucceeds(getDoc(doc(anonDb, 'siteContent', 'whoWeAre')));
+
+    // Draft writes succeed for staff, stay completely invisible to anonymous public users
+    await assertSucceeds(
+      setDoc(doc(webAdminDb, 'siteDrafts', 'whyStay'), {
+        sectionKey: 'whyStay',
+        data: {
+          heading: 'WHY STAY AT AMBOSELI MANJARO? (Draft)',
+        },
+        updatedAt: serverTimestamp(),
+      })
+    );
+    await assertFails(getDoc(doc(anonDb, 'siteDrafts', 'whyStay')));
+    await assertFails(getDocs(collection(anonDb, 'siteDrafts')));
+    await assertFails(
+      setDoc(doc(galleryMgrDb, 'siteDrafts', 'whyStay'), {
+        sectionKey: 'whyStay',
+        data: { heading: 'Gallery manager hijack' },
+        updatedAt: serverTimestamp(),
+      })
+    );
+    await assertSucceeds(getDoc(doc(webAdminDb, 'siteDrafts', 'whyStay')));
+    await assertSucceeds(deleteDoc(doc(webAdminDb, 'siteDrafts', 'whyStay')));
+
+    // Wildlife collection: content managers can CRUD; public can only read published == true
+    await assertSucceeds(
+      setDoc(doc(webAdminDb, 'wildlife', 'w_genet'), {
+        name: 'Genet',
+        description: 'Spotted nocturnal visitor.',
+        imageUrl: 'https://cdn.example.com/genet.jpg',
+        published: true,
+        sortOrder: 2,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      })
+    );
+    await assertSucceeds(
+      setDoc(doc(webAdminDb, 'wildlife', 'w_draft_owl'), {
+        name: 'African barn owl',
+        description: 'Draft sighting entry.',
+        imageUrl: '',
+        published: false,
+        sortOrder: 5,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      })
+    );
+    await assertSucceeds(getDoc(doc(anonDb, 'wildlife', 'w_genet')));
+    await assertFails(getDoc(doc(anonDb, 'wildlife', 'w_draft_owl')));
+    await assertFails(getDocs(collection(anonDb, 'wildlife')));
+    await assertSucceeds(
+      getDocs(query(collection(anonDb, 'wildlife'), where('published', '==', true)))
+    );
+    await assertFails(deleteDoc(doc(anonDb, 'wildlife', 'w_genet')));
+    await assertFails(deleteDoc(doc(galleryMgrDb, 'wildlife', 'w_genet')));
+    await assertSucceeds(deleteDoc(doc(webAdminDb, 'wildlife', 'w_genet')));
+    await assertSucceeds(deleteDoc(doc(webAdminDb, 'wildlife', 'w_draft_owl')));
+    console.log('✓ 12. Site drafts isolation, wildlife CRUD/RBAC, & expanded siteContent keys verified');
     console.log(
       `All Firestore security rules tests passed against emulated database "${TARGET_DATABASE_ID}".`
     );

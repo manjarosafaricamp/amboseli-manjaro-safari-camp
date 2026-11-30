@@ -89,13 +89,13 @@ export const ContactPage: React.FC = () => {
     <div className="pt-20 bg-[#F6F3EC] text-[#1D201D]">
       <section className="py-16 md:py-24 border-b border-[#1D201D]/10">
         <div className="max-w-[1440px] mx-auto px-6 md:px-12">
-          <p className="text-xs tracking-[0.22em] uppercase text-[#6C523B] mb-4">
-            Contact &amp; Booking · Amboseli, Kenya
+          <p className="text-xs font-medium tracking-[0.24em] uppercase text-[#6C523B] mb-4">
+            {contact.eyebrowLabel || 'AMBOSELI MANJARO · BOOKING & CONTACT'}
           </p>
-          <h1 className="font-serif text-4xl md:text-6xl text-[#1B3328] max-w-3xl leading-[1.08] text-balance mb-5">
-            Make a Booking Enquiry
+          <h1 className="font-serif font-normal text-4xl md:text-6xl text-[#1B3328] max-w-3xl leading-[1.06] tracking-[0.02em] text-balance mb-5">
+            {contact.pageHeadline || 'Make a Booking Enquiry'}
           </h1>
-          <p className="text-base md:text-lg text-[#1D201D]/75 max-w-2xl leading-relaxed">
+          <p className="text-base md:text-lg text-[#1D201D]/80 max-w-2xl leading-[1.7]">
             {contact.responseNote}
           </p>
           {whatsappHref && (
@@ -197,11 +197,10 @@ export const ContactPage: React.FC = () => {
                   <h2 className="font-serif text-3xl md:text-4xl text-[#1B3328] mb-4">
                     Thank You, {guestName}
                   </h2>
-                  <p className="text-sm md:text-base text-[#1D201D]/80 leading-relaxed mb-6">
-                    Your booking enquiry has been recorded and forwarded to the Amboseli Manjaro
-                    Safari Camp reservations team. Please note that submitting an enquiry is a
-                    request for availability and rate confirmation — it is not a confirmed booking
-                    until our management team responds in writing.
+                  <p className="text-sm md:text-base text-[#1D201D]/80 leading-[1.7] mb-6">
+                    Your booking enquiry has been recorded and sent to the Amboseli Manjaro team.
+                    Submitting an enquiry requests availability and rates — your stay is confirmed
+                    once our team replies in writing.
                   </p>
                   <div className="bg-[#F6F3EC] border border-[#1D201D]/10 p-5 text-xs space-y-1.5 mb-8 font-mono tabular-nums">
                     <p>Enquiry Reference: {submittedRef}</p>
@@ -227,10 +226,11 @@ export const ContactPage: React.FC = () => {
                 <form onSubmit={handleSubmit} className="space-y-6">
                   <div className="pb-4 border-b border-[#1D201D]/10">
                     <h2 className="font-serif text-3xl text-[#1B3328] mb-1">
-                      Stay Enquiry Form
+                      {contact.formTitle || 'Stay Enquiry Form'}
                     </h2>
                     <p className="text-xs text-[#6C523B]">
-                      Enquiries are reviewed personally by camp management prior to reservation confirmation.
+                      {contact.formSubtitle ||
+                        'Enquiries are reviewed personally by camp management prior to reservation confirmation.'}
                     </p>
                   </div>
 

@@ -42,12 +42,25 @@ import {
 import {
   CAMP_ASSETS,
   DEFAULT_ABOUT,
+  DEFAULT_CONTACT,
   DEFAULT_DINING,
+  DEFAULT_FOOTER,
   DEFAULT_HERO,
   DEFAULT_LOCATION,
+  DEFAULT_NAVIGATION,
+  DEFAULT_OUR_CAMP,
+  DEFAULT_PAGE_COPY,
+  DEFAULT_SEO,
+  DEFAULT_SPECIAL_WILDLIFE,
   DEFAULT_WELCOME,
+  DEFAULT_WHO_WE_ARE,
+  DEFAULT_WHY_STAY,
   isIllustrativeWildlifeAssetUrl,
 } from '../src/lib/defaults';
+import {
+  normalizeSectionData,
+  sanitizeSectionPayloadForWrite,
+} from '../src/lib/cmsNormalization';
 import { AccommodationItem, VALIDATION_LIMITS } from '../src/types/cms';
 
 // 1. Valid HTTPS image & starter asset URLs
@@ -264,8 +277,9 @@ import { AccommodationItem, VALIDATION_LIMITS } from '../src/types/cms';
 
 // 8. Brand hero defaults & illustrative wildlife asset classification
 {
-  assert.equal(DEFAULT_HERO.headline, 'Discover Luxury in the Heart of Amboseli');
-  assert.equal(DEFAULT_HERO.tagline, 'Where Luxury Meets the Wild.');
+  assert.equal(DEFAULT_HERO.headline, 'AMBOSELI MANJARO');
+  assert.equal(DEFAULT_HERO.subheadline, 'Inside Amboseli. Kilimanjaro in view.');
+  assert.equal(DEFAULT_HERO.tagline, 'INSIDE AMBOSELI NATIONAL PARK · 3 KM FROM THE PARK MAIN GATE');
   assert.equal(DEFAULT_HERO.desktopFocalX, 50);
   assert.equal(DEFAULT_HERO.desktopFocalY, 50);
   assert.equal(DEFAULT_HERO.mobileFocalX, 50);
@@ -343,20 +357,82 @@ import { AccommodationItem, VALIDATION_LIMITS } from '../src/types/cms';
   );
 }
 
-// 11. Site section Firestore rule key-count limit check (<= 30 keys per siteContent/{section})
+// 11. Site section Firestore rule key-count limit check (<= 40 keys per siteContent / siteDrafts section) & CMS schema normalization
 {
   for (const [name, obj] of [
     ['hero', DEFAULT_HERO],
     ['welcome', DEFAULT_WELCOME],
+    ['whoWeAre', DEFAULT_WHO_WE_ARE],
+    ['whyStay', DEFAULT_WHY_STAY],
     ['about', DEFAULT_ABOUT],
     ['dining', DEFAULT_DINING],
+    ['ourCamp', DEFAULT_OUR_CAMP],
     ['location', DEFAULT_LOCATION],
+    ['contact', DEFAULT_CONTACT],
+    ['navigation', DEFAULT_NAVIGATION],
+    ['footer', DEFAULT_FOOTER],
+    ['pageCopy', DEFAULT_PAGE_COPY],
+    ['seo', DEFAULT_SEO],
   ] as const) {
     assert.ok(
-      Object.keys(obj).length <= 30,
-      `Section "${name}" exceeds firestore.rules 30-key limit (${Object.keys(obj).length})`
+      Object.keys(obj).length <= 40,
+      `Section "${name}" exceeds firestore.rules 40-key limit (${Object.keys(obj).length})`
     );
   }
+
+  // Verify WHO WE ARE & WHY STAY homepage copy
+  assert.equal(DEFAULT_WHO_WE_ARE.heading, 'WHO WE ARE');
+  assert.equal(
+    DEFAULT_WHO_WE_ARE.body,
+    "Amboseli Manjaro is a game lodge and camping site inside Amboseli National Park, just 3 km from the park's main gate."
+  );
+  assert.equal(
+    DEFAULT_WHO_WE_ARE.supportingLine,
+    'A place within the park, with Kilimanjaro in view.'
+  );
+  assert.equal(DEFAULT_WHY_STAY.heading, 'WHY STAY AT AMBOSELI MANJARO?');
+  assert.equal(DEFAULT_WHY_STAY.attractions.length, 3);
+
+  // Verify Special Wildlife strict 5-species policy (no elephants, zebras, giraffes, lions, or monkeys)
+  assert.equal(DEFAULT_SPECIAL_WILDLIFE.length, 5);
+  assert.deepEqual(
+    DEFAULT_SPECIAL_WILDLIFE.map((w) => w.name),
+    [
+      'Slender mongoose (black-tailed mongoose)',
+      'Genet',
+      'Serval',
+      'African wildcat',
+      'African barn owl',
+    ]
+  );
+  for (const w of DEFAULT_SPECIAL_WILDLIFE) {
+    assert.equal(w.imageUrl, '', 'Default special wildlife should have empty imageUrl until owner uploads real species photos');
+    assert.doesNotMatch(
+      w.name.toLowerCase(),
+      /elephant|zebra|giraffe|lion|monkey/
+    );
+  }
+
+  // Verify normalizeSectionData & sanitizeSectionPayloadForWrite for new sections
+  const normalizedWho = normalizeSectionData('whoWeAre', { heading: 'WHO WE ARE (Updated)' });
+  assert.equal(normalizedWho.heading, 'WHO WE ARE (Updated)');
+  assert.equal(normalizedWho.supportingLine, DEFAULT_WHO_WE_ARE.supportingLine);
+
+  assert.throws(() =>
+    sanitizeSectionPayloadForWrite('whyStay', {
+      attractions: [
+        { id: 'bad', title: 'Bad', description: 'Bad', imageUrl: 'http://insecure.example.com/x.jpg' },
+      ],
+    })
+  );
+  const sanitizedNav = sanitizeSectionPayloadForWrite('navigation', {
+    brandWordmark: 'AMBOSELI MANJARO',
+    links: [
+      { label: 'About', to: '/about' },
+      { label: 'Unsafe', to: 'javascript:alert(1)' },
+    ],
+  });
+  assert.equal((sanitizedNav.links as Array<{ label: string }>).length, 1);
 }
 
 // 12. Room-specific photo isolation model check

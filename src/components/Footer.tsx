@@ -5,7 +5,7 @@ import { useCampData } from '../contexts/CampDataContext';
 import { buildWhatsAppUrl } from '../lib/whatsapp';
 
 export const Footer: React.FC = () => {
-  const { contact, location } = useCampData();
+  const { contact, location, footer } = useCampData();
   const whatsappHref = buildWhatsAppUrl(contact.whatsappNumber);
 
   return (
@@ -13,12 +13,17 @@ export const Footer: React.FC = () => {
       <div className="max-w-[1440px] mx-auto px-6 md:px-12 py-16 md:py-20">
         <div className="grid grid-cols-1 md:grid-cols-12 gap-12 pb-14 border-b border-[#E8E1D3]/10">
           <div className="md:col-span-5 space-y-4">
-            <p className="font-serif text-2xl md:text-3xl tracking-[0.05em] uppercase text-[#F6F3EC]">
-              Amboseli Manjaro Safari Camp
+            <p className="font-serif text-2xl md:text-3xl tracking-[0.08em] uppercase text-[#F6F3EC]">
+              {footer.brandTitle || 'AMBOSELI MANJARO'}
             </p>
             <p className="text-xs tracking-[0.2em] uppercase text-[#C5A267]">
-              Amboseli, Kenya · Where Luxury Meets the Wild.
+              {footer.brandSubtitle || 'Game Lodge & Camping Site'}
             </p>
+            {footer.secondaryBrand && (
+              <p className="text-xs tracking-[0.18em] uppercase text-[#E8E1D3]/70">
+                {footer.secondaryBrand}
+              </p>
+            )}
             <p className="text-sm text-[#E8E1D3]/75 max-w-md leading-relaxed pt-2">
               {location.regionDescription}
             </p>
@@ -26,45 +31,22 @@ export const Footer: React.FC = () => {
 
           <div className="md:col-span-3 space-y-3">
             <h3 className="text-xs tracking-[0.18em] uppercase text-[#C5A267] mb-4">
-              Explore
+              {footer.exploreHeading || 'Explore'}
             </h3>
             <ul className="space-y-2.5 text-sm text-[#E8E1D3]/80">
-              <li>
-                <Link to="/about" className="hover:text-[#F6F3EC] transition-colors">
-                  About Our Camp
-                </Link>
-              </li>
-              <li>
-                <Link to="/accommodation" className="hover:text-[#F6F3EC] transition-colors">
-                  Accommodation
-                </Link>
-              </li>
-              <li>
-                <Link to="/our-camp" className="hover:text-[#F6F3EC] transition-colors">
-                  Our Camp &amp; Experiences
-                </Link>
-              </li>
-              <li>
-                <Link to="/dining" className="hover:text-[#F6F3EC] transition-colors">
-                  Dining
-                </Link>
-              </li>
-              <li>
-                <Link to="/gallery" className="hover:text-[#F6F3EC] transition-colors">
-                  Photographic Gallery
-                </Link>
-              </li>
-              <li>
-                <Link to="/location" className="hover:text-[#F6F3EC] transition-colors">
-                  Location &amp; Travel
-                </Link>
-              </li>
+              {footer.exploreLinks.map((item) => (
+                <li key={`${item.to}-${item.label}`}>
+                  <Link to={item.to} className="hover:text-[#F6F3EC] transition-colors">
+                    {item.label}
+                  </Link>
+                </li>
+              ))}
             </ul>
           </div>
 
           <div className="md:col-span-4 space-y-3">
             <h3 className="text-xs tracking-[0.18em] uppercase text-[#C5A267] mb-4">
-              Reservations &amp; Enquiries
+              {footer.enquiriesHeading || 'Reservations & Enquiries'}
             </h3>
             <div className="space-y-2.5 text-sm text-[#E8E1D3]/80">
               <p>
@@ -122,16 +104,19 @@ export const Footer: React.FC = () => {
 
         <div className="pt-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs text-[#E8E1D3]/55">
           <p>
-            © {new Date().getFullYear()} Amboseli Manjaro Safari Camp · Amboseli, Kenya
+            © {new Date().getFullYear()}{' '}
+            {footer.copyrightNotice ||
+              'AMBOSELI MANJARO – Game Lodge & Camping Site · Manjaro Wildlife Eco Camp.'}
           </p>
           <div className="flex items-center gap-6">
-            <Link to="/location" className="hover:text-[#E8E1D3] transition-colors">
-              Amboseli Location
-            </Link>
-            <span aria-hidden="true">·</span>
-            <Link to="/contact" className="hover:text-[#E8E1D3] transition-colors">
-              Contact &amp; Booking
-            </Link>
+            {footer.bottomLinks.map((item, idx) => (
+              <React.Fragment key={`${item.to}-${item.label}`}>
+                {idx > 0 && <span aria-hidden="true">·</span>}
+                <Link to={item.to} className="hover:text-[#E8E1D3] transition-colors">
+                  {item.label}
+                </Link>
+              </React.Fragment>
+            ))}
           </div>
         </div>
       </div>

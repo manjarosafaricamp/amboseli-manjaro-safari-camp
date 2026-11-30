@@ -68,8 +68,8 @@ const MapCanvas: React.FC<{ location: LocationContent }> = ({ location }) => {
         onClick={() => setInfoOpen(true)}
         title={
           location.coordinatesVerified
-            ? 'Amboseli Manjaro Safari Camp'
-            : 'Amboseli Region Overview'
+            ? 'AMBOSELI MANJARO'
+            : 'Amboseli National Park'
         }
       >
         <Pin background="#1B3328" borderColor="#C5A267" glyphColor="#F6F3EC" scale={1.25} />
@@ -80,13 +80,13 @@ const MapCanvas: React.FC<{ location: LocationContent }> = ({ location }) => {
           <div className="p-1 text-[#1D201D]">
             <p className="font-serif text-base font-semibold text-[#1B3328]">
               {location.coordinatesVerified
-                ? 'Amboseli Manjaro Safari Camp'
-                : 'Amboseli Ecosystem, Kenya'}
+                ? 'AMBOSELI MANJARO'
+                : 'Amboseli National Park, Kenya'}
             </p>
             <p className="text-xs text-[#1D201D]/75 mt-1 leading-relaxed">
               {location.coordinatesVerified
                 ? location.verifiedAddress || location.regionName
-                : 'Amboseli Ecosystem, Kenya · Exact camp pin shared upon enquiry.'}
+                : 'Inside Amboseli National Park, just 3 km from the park gate.'}
             </p>
             {location.coordinatesVerified && (
               <a

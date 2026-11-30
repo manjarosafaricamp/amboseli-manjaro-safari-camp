@@ -1,17 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { Menu, X } from 'lucide-react';
-
-const NAV_LINKS = [
-  { to: '/about', label: 'About' },
-  { to: '/accommodation', label: 'Accommodation' },
-  { to: '/our-camp', label: 'Our Camp' },
-  { to: '/gallery', label: 'Gallery' },
-  { to: '/location', label: 'Location' },
-] as const;
+import { useCampData } from '../contexts/CampDataContext';
 
 export const Navbar: React.FC = () => {
   const { pathname } = useLocation();
+  const { navigation } = useCampData();
   const [scrolled, setScrolled] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
 
@@ -42,22 +36,22 @@ export const Navbar: React.FC = () => {
         {/* Zone 1: Single-line Brand Wordmark */}
         <Link
           to="/"
-          className="font-serif text-sm sm:text-base lg:text-[16px] xl:text-xl tracking-[0.05em] uppercase whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#C5A267]"
+          className="font-serif text-base sm:text-lg lg:text-xl tracking-[0.1em] uppercase whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#C5A267]"
         >
-          Amboseli Manjaro Safari Camp
+          {navigation.brandWordmark || 'AMBOSELI MANJARO'}
         </Link>
 
-        {/* Zone 2: 5 concise single-line nav links */}
+        {/* Zone 2: Concise single-line nav links */}
         <nav
           aria-label="Primary navigation"
           className="hidden lg:flex items-center gap-5 xl:gap-8 text-[12px] xl:text-[13px] tracking-[0.13em] uppercase"
         >
-          {NAV_LINKS.map((item) => {
+          {navigation.links.map((item) => {
             const active =
               pathname === item.to || (item.to === '/our-camp' && pathname === '/experiences');
             return (
               <Link
-                key={item.to}
+                key={`${item.to}-${item.label}`}
                 to={item.to}
                 className={`whitespace-nowrap shrink-0 py-1 border-b transition-colors duration-200 ${
                   active
@@ -76,14 +70,14 @@ export const Navbar: React.FC = () => {
         {/* Zone 3: Single Primary Action */}
         <div className="flex items-center gap-3 shrink-0">
           <Link
-            to="/contact"
+            to={navigation.ctaTo || '/contact'}
             className={`hidden sm:inline-flex items-center justify-center px-5 py-2.5 text-xs font-medium tracking-[0.16em] uppercase whitespace-nowrap shrink-0 transition-colors duration-200 ${
               overHero
                 ? 'bg-[#C5A267] text-[#11211A] hover:bg-[#D4B47D]'
                 : 'bg-[#1B3328] text-[#F6F3EC] hover:bg-[#11211A]'
             }`}
           >
-            Enquire
+            {navigation.ctaLabel || 'Enquire'}
           </Link>
 
           <button
@@ -104,24 +98,22 @@ export const Navbar: React.FC = () => {
           <nav aria-label="Mobile navigation" className="flex flex-col gap-1">
             {[
               { to: '/', label: 'Home' },
-              { to: '/about', label: 'About' },
-              { to: '/accommodation', label: 'Accommodation' },
-              { to: '/our-camp', label: 'Our Camp' },
+              ...navigation.links,
               { to: '/dining', label: 'Dining' },
-              { to: '/gallery', label: 'Gallery' },
-              { to: '/location', label: 'Location' },
-              { to: '/contact', label: 'Contact & Booking' },
-            ].map((item) => (
-              <Link
-                key={item.to}
-                to={item.to}
-                className={`py-3 text-sm tracking-[0.14em] uppercase border-b border-[#1D201D]/8 ${
-                  pathname === item.to ? 'text-[#1B3328] font-semibold' : 'text-[#1D201D]/80'
-                }`}
-              >
-                {item.label}
-              </Link>
-            ))}
+              { to: navigation.ctaTo || '/contact', label: navigation.ctaLabel || 'Contact & Booking' },
+            ]
+              .filter((item, idx, arr) => arr.findIndex((other) => other.to === item.to) === idx)
+              .map((item) => (
+                <Link
+                  key={item.to}
+                  to={item.to}
+                  className={`py-3 text-sm tracking-[0.14em] uppercase border-b border-[#1D201D]/8 ${
+                    pathname === item.to ? 'text-[#1B3328] font-semibold' : 'text-[#1D201D]/80'
+                  }`}
+                >
+                  {item.label}
+                </Link>
+              ))}
           </nav>
         </div>
       )}

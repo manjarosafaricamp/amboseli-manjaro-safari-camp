@@ -7,7 +7,7 @@ import { SafeImage } from '../components/SafeImage';
 import { PremiumPhotoGallery } from '../components/PremiumPhotoGallery';
 
 export const AccommodationPage: React.FC = () => {
-  const { accommodations, gallery } = useCampData();
+  const { accommodations, gallery, pageCopy } = useCampData();
 
   const publishedSuites = accommodations.filter((item) => item.published);
   const ownerCampFallback = useMemo(() => {
@@ -25,15 +25,15 @@ export const AccommodationPage: React.FC = () => {
     <div className="pt-20 bg-[#F6F3EC] text-[#1D201D]">
       <section className="py-16 md:py-24 border-b border-[#1D201D]/10">
         <div className="max-w-[1440px] mx-auto px-6 md:px-12">
-          <p className="text-xs tracking-[0.22em] uppercase text-[#6C523B] mb-4">
-            Accommodation in Amboseli
+          <p className="text-xs font-medium tracking-[0.24em] uppercase text-[#6C523B] mb-4">
+            {pageCopy.accommodationEyebrow || 'AMBOSELI MANJARO – GAME LODGE & CAMPING SITE'}
           </p>
-          <h1 className="font-serif text-4xl md:text-6xl text-[#1B3328] max-w-3xl leading-[1.08] text-balance mb-5">
-            Tented Suites &amp; Safari Accommodation
+          <h1 className="font-serif font-normal text-4xl md:text-6xl text-[#1B3328] max-w-3xl leading-[1.06] tracking-[0.02em] text-balance mb-5">
+            {pageCopy.accommodationHeadline || 'Lodge Rooms & Camping Site'}
           </h1>
-          <p className="text-base md:text-lg text-[#1D201D]/75 max-w-2xl leading-relaxed">
-            Spacious canvas residences designed for comfort, privacy, and sweeping views across the
-            Amboseli plains at Amboseli Manjaro Safari Camp.
+          <p className="text-base md:text-lg text-[#1D201D]/80 max-w-2xl leading-[1.7]">
+            {pageCopy.accommodationIntro ||
+              'Inside Amboseli National Park, 3 km from the park main gate, with Mount Kilimanjaro in full view from within the camp.'}
           </p>
         </div>
       </section>
@@ -45,23 +45,22 @@ export const AccommodationPage: React.FC = () => {
               <div className="lg:col-span-6 min-h-[360px] overflow-hidden">
                 <SafeImage
                   src={ownerCampFallback}
-                  alt="Amboseli Manjaro Safari Camp tented accommodation in Amboseli"
-                  fallbackTitle="Amboseli Manjaro Accommodation"
+                  alt="AMBOSELI MANJARO accommodation inside Amboseli National Park"
+                  fallbackTitle="AMBOSELI MANJARO Accommodation"
                   loading="eager"
                   className="w-full h-full object-cover"
                 />
               </div>
               <div className="lg:col-span-6 p-8 md:p-14 flex flex-col justify-center">
-                <p className="text-xs tracking-[0.2em] uppercase text-[#6C523B] mb-3">
-                  Amboseli Manjaro Safari Camp
+                <p className="text-xs font-medium tracking-[0.22em] uppercase text-[#6C523B] mb-3">
+                  AMBOSELI MANJARO
                 </p>
-                <h2 className="font-serif text-3xl md:text-4xl text-[#1B3328] mb-4">
-                  Canvas Suites Crafted for Quiet Comfort
+                <h2 className="font-serif font-normal text-3xl md:text-4xl text-[#1B3328] leading-[1.1] mb-4">
+                  {pageCopy.accommodationEmptyTitle || 'Game Lodge & Camping Site'}
                 </h2>
-                <p className="text-sm md:text-base text-[#1D201D]/75 leading-relaxed mb-8">
-                  Each tented suite features shaded private verandas, en-suite bathrooms, and
-                  serene comfort amid Amboseli’s natural calm. Contact our team for current suite
-                  availability, family configurations, and seasonal rates.
+                <p className="text-sm md:text-base text-[#1D201D]/80 leading-[1.7] mb-8">
+                  {pageCopy.accommodationEmptyBody ||
+                    'Stay inside Amboseli National Park, 3 km from the park main gate. Mount Kilimanjaro is in full view from within the camp, with evenings at the Viewing Deck. Contact us for current availability and rates.'}
                 </p>
                 <div>
                   <Link

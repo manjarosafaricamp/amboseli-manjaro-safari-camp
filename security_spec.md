@@ -7,6 +7,7 @@
 4. **Public Create Integrity**: Unauthenticated booking enquiry creation is locked to `status == 'new'`, empty `internalNotes`, valid YYYY-MM-DD dates, bounded strings, and server timestamps (`request.time`).
 5. **Suspension Revocation**: Setting a staff member's `status` to `'suspended'` immediately revokes all administrative read/write access across every protected collection.
 6. **Document ID Hardening**: Every single-document operation enforces `isValidId(id)` (`^[a-zA-Z0-9_\-]+$`, max 128 chars).
+7. **Draft Isolation**: Saved CMS drafts in `/siteDrafts/{sectionId}` and hidden `/wildlife/{wildlifeId}` entries (`published == false`) are strictly isolated from unauthenticated visitors until explicitly published.
 
 ## 2. Dirty Dozen Adversarial Payloads (Expected: PERMISSION_DENIED)
 1. **Privilege Escalation on Staff Create**: Signed-in non-owner tries `setDoc(doc(db, 'staff', myUid), { role: 'OWNER', status: 'active', ... })` without a matching `staffInvites` document.
@@ -20,4 +21,4 @@
 9. **Staff Self-Unsuspend**: Suspended staff tries `updateDoc(doc(db, 'staff', myUid), { status: 'active' })`.
 10. **Unverified Staff Invite Claim**: Signed-in user with `email_verified: false` tries to read `/staffInvites` or claim an invite.
 11. **Oversized String Exhaustion**: Public guest submits 50,000-character `specialRequests` payload to `/enquiries`.
-12. **Unpublished Draft Leak**: Unauthenticated visitor attempts `getDoc(doc(db, 'accommodations', 'draft_suite'))` where `published: false`.
+12. **Unpublished Draft Leak**: Unauthenticated visitor attempts `getDoc(doc(db, 'accommodations', 'draft_suite'))` where `published: false` or `getDoc(doc(db, 'siteDrafts', 'hero'))`.

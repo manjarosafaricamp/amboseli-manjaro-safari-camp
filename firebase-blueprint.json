@@ -7,7 +7,7 @@
       "properties": {
         "sectionKey": {
           "type": "string",
-          "enum": ["hero", "welcome", "about", "dining", "location", "contact", "seo"]
+          "enum": ["hero", "welcome", "whoWeAre", "whyStay", "about", "dining", "ourCamp", "location", "contact", "navigation", "footer", "pageCopy", "seo"]
         },
         "published": {
           "type": "boolean"
@@ -25,6 +25,72 @@
         }
       },
       "required": ["sectionKey", "published", "data", "updatedAt"]
+    },
+    "SiteDraft": {
+      "title": "SiteDraft",
+      "description": "Unpublished draft state of CMS website sections visible only to authorized staff for preview prior to publishing.",
+      "type": "object",
+      "properties": {
+        "sectionKey": {
+          "type": "string",
+          "enum": ["hero", "welcome", "whoWeAre", "whyStay", "about", "dining", "ourCamp", "location", "contact", "navigation", "footer", "pageCopy", "seo"]
+        },
+        "data": {
+          "type": "object"
+        },
+        "updatedBy": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["sectionKey", "data", "updatedAt"]
+    },
+    "Wildlife": {
+      "title": "Wildlife",
+      "description": "Individual special wildlife sightings around camp with editable descriptions, photos, captions, and visibility.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 140
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "imageUrl": {
+          "type": "string",
+          "maxLength": 2048
+        },
+        "altText": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "caption": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "published": {
+          "type": "boolean"
+        },
+        "sortOrder": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["name", "description", "published", "createdAt", "updatedAt"]
     },
     "Accommodation": {
       "title": "Accommodation",
@@ -399,7 +465,15 @@
   "firestore": {
     "/siteContent/{sectionId}": {
       "schema": { "$ref": "#/entities/SiteContent" },
-      "description": "CMS sections for hero, welcome, about, dining, location, contact, and SEO."
+      "description": "CMS sections for hero, whoWeAre, whyStay, welcome, about, dining, ourCamp, location, contact, navigation, footer, pageCopy, and SEO."
+    },
+    "/siteDrafts/{sectionId}": {
+      "schema": { "$ref": "#/entities/SiteDraft" },
+      "description": "Staff-only unpublished drafts of CMS sections prior to live publishing."
+    },
+    "/wildlife/{wildlifeId}": {
+      "schema": { "$ref": "#/entities/Wildlife" },
+      "description": "Special wildlife species around camp managed from the Admin Portal."
     },
     "/accommodations/{accommodationId}": {
       "schema": { "$ref": "#/entities/Accommodation" },

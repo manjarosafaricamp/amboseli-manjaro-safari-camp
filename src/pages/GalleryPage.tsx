@@ -8,7 +8,7 @@ import { LightboxModal } from '../components/LightboxModal';
 import { parseVideoSource } from '../lib/mediaUrls';
 
 export const GalleryPage: React.FC = () => {
-  const { gallery } = useCampData();
+  const { gallery, pageCopy } = useCampData();
   const [activeCategory, setActiveCategory] = useState<'All' | GalleryCategory>('All');
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
 
@@ -26,15 +26,14 @@ export const GalleryPage: React.FC = () => {
     <div className="pt-20 bg-[#F6F3EC] text-[#1D201D]">
       <section className="py-16 md:py-24 border-b border-[#1D201D]/10">
         <div className="max-w-[1440px] mx-auto px-6 md:px-12">
-          <p className="text-xs tracking-[0.22em] uppercase text-[#6C523B] mb-4">
-            Amboseli Manjaro Safari Camp · Amboseli, Kenya
+          <p className="text-xs font-medium tracking-[0.24em] uppercase text-[#6C523B] mb-4">
+            {pageCopy.galleryEyebrow}
           </p>
-          <h1 className="font-serif text-4xl md:text-6xl text-[#1B3328] max-w-3xl leading-[1.08] text-balance mb-6">
-            Photographic &amp; Motion Gallery
+          <h1 className="font-serif font-normal text-4xl md:text-6xl text-[#1B3328] max-w-3xl leading-[1.06] tracking-[0.02em] text-balance mb-6">
+            {pageCopy.galleryHeadline}
           </h1>
-          <p className="text-base md:text-lg text-[#1D201D]/75 max-w-2xl leading-relaxed mb-10">
-            Explore authentic camp photographs and motion moments across Amboseli Manjaro Safari Camp,
-            our accommodation suites, dining spaces, and the surrounding Amboseli region.
+          <p className="text-base md:text-lg text-[#1D201D]/80 max-w-2xl leading-[1.7] mb-10">
+            {pageCopy.galleryIntro}
           </p>
 
           {/* Interactive Category Filter Bar */}

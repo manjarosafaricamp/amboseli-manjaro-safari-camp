@@ -2,11 +2,18 @@ import {
   AboutContent,
   ContactContent,
   DiningContent,
+  FooterContent,
   GalleryItem,
   HeroContent,
   LocationContent,
+  NavigationContent,
+  OurCampContent,
+  PageCopyContent,
   SeoContent,
   WelcomeContent,
+  WhoWeAreContent,
+  WhyStayContent,
+  WildlifeItem,
 } from '../types/cms';
 
 export const CAMP_ASSETS = {
@@ -28,15 +35,20 @@ export function isIllustrativeWildlifeAssetUrl(url?: string | null): boolean {
   return STARTER_ILLUSTRATIVE_WILDLIFE_URLS.has(url.trim());
 }
 
+export const VIEWING_DECK_KILIMANJARO_URL =
+  'https://res.cloudinary.com/nzdlsobv/image/upload/v1795853404/manjaro-wildlife-eco-camp/content/t6lpvc1vrscxippxxdiz.jpg';
+
 export const DEFAULT_HERO: HeroContent = {
-  headline: 'Discover Luxury in the Heart of Amboseli',
-  subheadline:
-    'Experience exceptional safari hospitality, beautiful accommodation and the remarkable landscapes of Amboseli, Kenya, at Amboseli Manjaro Safari Camp.',
-  tagline: 'Where Luxury Meets the Wild.',
+  eyebrowLabel: 'GAME LODGE & CAMPING SITE',
+  headline: 'AMBOSELI MANJARO',
+  subheadline: 'Inside Amboseli. Kilimanjaro in view.',
+  tagline: 'INSIDE AMBOSELI NATIONAL PARK · 3 KM FROM THE PARK MAIN GATE',
   videoUrl: '',
   fallbackImageUrl: CAMP_ASSETS.luxuryTent,
   secondaryImageUrl: CAMP_ASSETS.heroElephants,
   imageUrls: [],
+  heroPhotoAltText: 'AMBOSELI MANJARO – Game Lodge & Camping Site inside Amboseli National Park',
+  heroPhotoCaption: '',
   desktopFocalX: 50,
   desktopFocalY: 50,
   mobileFocalX: 50,
@@ -44,108 +56,374 @@ export const DEFAULT_HERO: HeroContent = {
   heroPhotoLabel: '',
   primaryCtaLabel: 'Book Your Stay',
   secondaryCtaLabel: 'Explore Our Camp',
-  tertiaryCtaLabel: 'Discover Safari Experiences',
+  tertiaryCtaLabel: 'Wildlife & Experiences',
 };
 
+export const DEFAULT_WHO_WE_ARE: WhoWeAreContent = {
+  kicker: 'AMBOSELI MANJARO',
+  heading: 'WHO WE ARE',
+  body: "Amboseli Manjaro is a game lodge and camping site inside Amboseli National Park, just 3 km from the park's main gate.",
+  supportingLine: 'A place within the park, with Kilimanjaro in view.',
+  imageUrl: '',
+  imageAltText: 'Amboseli Manjaro game lodge and camping site inside Amboseli National Park',
+  imageCaption: '',
+  ctaLabel: 'About Manjaro Wildlife Eco Camp',
+  ctaTo: '/about',
+};
+
+export const DEFAULT_WHY_STAY: WhyStayContent = {
+  kicker: 'AMBOSELI MANJARO',
+  heading: 'WHY STAY AT AMBOSELI MANJARO?',
+  intro: '',
+  attractions: [
+    {
+      id: 'kilimanjaro-views',
+      title: 'KILIMANJARO VIEWS',
+      description: 'Clear views of Mount Kilimanjaro from within the camp.',
+      imageUrl: '',
+      imageAltText: 'Mount Kilimanjaro seen from within Amboseli Manjaro',
+      imageCaption: '',
+    },
+    {
+      id: 'evening-viewing-deck',
+      title: 'THE EVENING VIEWING DECK',
+      description: 'A place to watch the sunset with the mountain in view.',
+      imageUrl: VIEWING_DECK_KILIMANJARO_URL,
+      imageAltText: 'The Evening Viewing Deck at Amboseli Manjaro with Mount Kilimanjaro in view',
+      imageCaption: 'Evenings at the Viewing Deck',
+    },
+    {
+      id: 'wildlife-around-camp',
+      title: 'WILDLIFE AROUND THE CAMP',
+      description:
+        'Around 70% chance of spotting at least one of these less-seen animals during your stay.',
+      imageUrl: '',
+      imageAltText: 'Rare nocturnal and quiet wildlife habitat around Amboseli Manjaro camp grounds',
+      imageCaption: '',
+    },
+  ],
+  wildlifeKicker: 'SPECIAL SIGHTINGS AROUND CAMP',
+  wildlifeHeading: 'Less-Seen Wildlife Around Camp',
+  wildlifeIntro:
+    'Around 70% chance of spotting at least one of these special animals during your stay:',
+  wildlifeCtaLabel: 'Explore Our Camp',
+};
+
+export const DEFAULT_SPECIAL_WILDLIFE: WildlifeItem[] = [
+  {
+    id: 'starter-slender-mongoose',
+    name: 'Slender mongoose (black-tailed mongoose)',
+    description: 'Agile daytime hunter often seen moving quietly along camp clearings.',
+    imageUrl: '',
+    altText: 'Slender mongoose (black-tailed mongoose) around Amboseli Manjaro',
+    caption: '',
+    published: true,
+    sortOrder: 1,
+  },
+  {
+    id: 'starter-genet',
+    name: 'Genet',
+    description: 'Spotted nocturnal visitor glimpsed near acacia trees after dusk.',
+    imageUrl: '',
+    altText: 'Genet sighting around Amboseli Manjaro',
+    caption: '',
+    published: true,
+    sortOrder: 2,
+  },
+  {
+    id: 'starter-serval',
+    name: 'Serval',
+    description: 'Elusive wild cat active around tall grass at dawn and twilight.',
+    imageUrl: '',
+    altText: 'Serval cat around Amboseli Manjaro',
+    caption: '',
+    published: true,
+    sortOrder: 3,
+  },
+  {
+    id: 'starter-african-wildcat',
+    name: 'African wildcat',
+    description: 'Quiet dusk prowler along the natural park boundary around camp.',
+    imageUrl: '',
+    altText: 'African wildcat near Amboseli Manjaro',
+    caption: '',
+    published: true,
+    sortOrder: 4,
+  },
+  {
+    id: 'starter-african-barn-owl',
+    name: 'African barn owl',
+    description: 'Heard and spotted silently gliding overhead during clear Amboseli nights.',
+    imageUrl: '',
+    altText: 'African barn owl spotted at Amboseli Manjaro',
+    caption: '',
+    published: true,
+    sortOrder: 5,
+  },
+];
+
 export const DEFAULT_WELCOME: WelcomeContent = {
-  kicker: 'Amboseli, Kenya',
-  title: 'A Private Safari Sanctuary Where Luxury Meets the Wild',
-  body: 'Amboseli Manjaro Safari Camp is an intimate luxury safari camp in Amboseli, Kenya. Framed by acacia horizons and unhurried Kenyan hospitality, our camp welcomes discerning travellers seeking serene accommodation, genuine warmth, and effortless access to remarkable landscapes.',
-  highlightQuote:
-    'Thoughtful safari hospitality crafted to honour the quiet beauty of Amboseli.',
+  kicker: 'INSIDE AMBOSELI NATIONAL PARK · 3 KM FROM THE PARK MAIN GATE',
+  title: 'MOUNT KILIMANJARO, FROM THE CAMP',
+  body: 'Mount Kilimanjaro is in full view from within the camp.',
+  highlightQuote: 'Watch the sun set over Amboseli, with Mount Kilimanjaro in sight.',
+  ctaLabel: 'About Manjaro Wildlife Eco Camp',
   imageUrl: CAMP_ASSETS.luxuryTent,
+  imageAltText: 'AMBOSELI MANJARO camp view inside Amboseli National Park',
+  imageCaption: '',
   imageUrls: [],
 };
 
 export const DEFAULT_ABOUT: AboutContent = {
-  storyTitle: 'Amboseli Manjaro Safari Camp',
+  eyebrowLabel: 'AMBOSELI MANJARO – GAME LODGE & CAMPING SITE',
+  storyTitle: 'AMBOSELI MANJARO',
   storyBody:
-    'Set on quiet savannah plains in Amboseli, Kenya, Amboseli Manjaro Safari Camp offers refined safari hospitality, tranquil tented accommodation, and personal care beneath open African skies.',
+    'Game Lodge & Camping Site inside Amboseli National Park, 3 km from the park main gate. Home of Manjaro Wildlife Eco Camp hospitality, with Mount Kilimanjaro in full view.',
   storyConfigured: false,
-  philosophyTitle: 'Hospitality Philosophy',
-  philosophyBody:
-    'Where Luxury Meets the Wild is expressed through quiet attentiveness, generous privacy, warm Kenyan welcome, and deep respect for the surrounding landscape.',
-  wildlifeSectionTitle: 'Nature & Wildlife Encounter',
-  wildlifeSectionBody:
-    'Positioned within the greater Amboseli region, guests enjoy convenient access to classic safari drives, sweeping views toward Mount Kilimanjaro, and golden equatorial twilight.',
-  regionTitle: 'The Amboseli Region',
-  regionBody:
-    'In southern Kenya near the foothills of Kilimanjaro, Amboseli is celebrated for open savannah plains, iconic elephant herds, and unforgettable morning light.',
-  whyVisitTitle: 'Why Guests Choose Amboseli Manjaro Safari Camp',
+  pillarOneLabel: '01 · Mount Kilimanjaro',
+  philosophyTitle: 'MOUNT KILIMANJARO, FROM THE CAMP',
+  philosophyBody: 'Mount Kilimanjaro is in full view from within the camp.',
+  pillarTwoLabel: '02 · Viewing Deck',
+  wildlifeSectionTitle: 'EVENINGS AT THE VIEWING DECK',
+  wildlifeSectionBody: 'Watch the sun set over Amboseli, with Mount Kilimanjaro in sight.',
+  pillarThreeLabel: '03 · Location',
+  regionTitle: 'OUR LOCATION',
+  regionBody: 'Inside Amboseli National Park · 3 km from the park main gate.',
+  whyVisitEyebrow: 'MANJARO WILDLIFE ECO CAMP',
+  whyVisitTitle: 'Manjaro Wildlife Eco Camp in Amboseli',
   whyVisitPoints: [
-    'Refined safari accommodation set amid quiet Amboseli savannah landscapes',
-    'Attentive, personal hospitality from first enquiry through your departure',
-    'Authentic open-air dining and serene spaces crafted for relaxation',
-    'Convenient access to iconic Amboseli safari drives and Mount Kilimanjaro views',
+    'Inside Amboseli National Park · 3 km from the park main gate',
+    'Mount Kilimanjaro is in full view from within the camp',
+    'Evenings at the Viewing Deck: watch the sun set over Amboseli, with Mount Kilimanjaro in sight',
+    'Around 70% chance of spotting slender mongoose (black-tailed mongoose), genet, serval, African wildcat, and African barn owl around camp',
   ],
   heroImageUrl: CAMP_ASSETS.acaciaKilimanjaro,
+  heroImageAltText: 'Amboseli National Park landscape and Mount Kilimanjaro view from camp',
   editorialImageUrl: CAMP_ASSETS.luxuryTent,
+  editorialImageAltText: 'AMBOSELI MANJARO camp grounds',
   imageUrls: [],
 };
 
 export const DEFAULT_DINING: DiningContent = {
-  headline: 'Dining Under Open Kenyan Skies',
-  intro:
-    'Seasonal regional flavours, warm Kenyan hospitality, and relaxed open-air dining crafted at Amboseli Manjaro Safari Camp.',
-  environmentTitle: 'The Dining Environment',
+  eyebrowLabel: 'VIEWING DECK & DINING · AMBOSELI MANJARO',
+  headline: 'EVENINGS AT THE VIEWING DECK',
+  intro: 'Watch the sun set over Amboseli, with Mount Kilimanjaro in sight.',
+  environmentLabel: '01 · Atmosphere',
+  environmentTitle: 'EVENINGS AT THE VIEWING DECK',
   environmentDescription:
-    'From lantern-lit evening tables to tranquil morning breakfasts overlooking the Amboseli plains, dining spaces are arranged for comfort, warmth, and quiet atmosphere.',
-  mealInformationTitle: 'Available Meal Information',
+    'Watch the sun set over Amboseli, with Mount Kilimanjaro in sight. Fresh daily meals are prepared in camp for lodge and camping guests.',
+  mealInformationLabel: '02 · Cuisine & Meals',
+  mealInformationTitle: 'Camp Meals & Dietary Requests',
   mealInformation:
-    'Daily menus, fresh local produce, and individual dietary preferences are coordinated directly with our hospitality team prior to arrival.',
-  arrangementsTitle: 'Private & Bush Arrangements',
+    'Daily meals and any dietary requirements are arranged directly with our camp team before or during your stay.',
+  arrangementsLabel: '03 · Private Tables',
+  arrangementsTitle: 'Group & Private Arrangements',
   arrangementsNote:
-    'Private dining setups, sundowners, and tailored hospitality requests can be arranged directly through our reservations team.',
-  heroImageUrl: CAMP_ASSETS.bushDining,
+    'Custom meal times and group dining requests can be coordinated directly with camp management.',
+  heroImageUrl: VIEWING_DECK_KILIMANJARO_URL,
+  heroImageAltText: 'Viewing deck at Amboseli Manjaro with Mount Kilimanjaro in sight',
   secondaryImageUrl: CAMP_ASSETS.luxuryTent,
+  secondaryImageAltText: 'AMBOSELI MANJARO dining and camp grounds',
   imageUrls: [],
 };
 
+export const DEFAULT_OUR_CAMP: OurCampContent = {
+  eyebrowLabel: 'OUR CAMP · AMBOSELI MANJARO',
+  headline: 'Game Lodge, Camping Site & Wildlife',
+  intro:
+    'Inside Amboseli. Kilimanjaro in view. Inside Amboseli National Park · 3 km from the park main gate.',
+  highlightsEyebrow: 'AMBOSELI MANJARO',
+  highlightsHeadline: 'Inside Amboseli. Kilimanjaro in View.',
+  facilities: [
+    {
+      id: 'viewing-deck',
+      iconKey: 'eye',
+      title: 'EVENINGS AT THE VIEWING DECK',
+      description: 'Watch the sun set over Amboseli, with Mount Kilimanjaro in sight.',
+    },
+    {
+      id: 'kilimanjaro',
+      iconKey: 'mountain',
+      title: 'MOUNT KILIMANJARO, FROM THE CAMP',
+      description: 'Mount Kilimanjaro is in full view from within the camp.',
+    },
+    {
+      id: 'location',
+      iconKey: 'mapPin',
+      title: 'OUR LOCATION',
+      description: 'Inside Amboseli National Park · 3 km from the park main gate.',
+    },
+    {
+      id: 'lodge-camping',
+      iconKey: 'compass',
+      title: 'GAME LODGE & CAMPING SITE',
+      description:
+        'Amboseli Manjaro – Game Lodge & Camping Site, home of Manjaro Wildlife Eco Camp hospitality.',
+    },
+  ],
+  wildlifeEyebrow: 'WILDLIFE AROUND THE CAMP',
+  wildlifeHeadline: 'RARE WILDLIFE AROUND CAMP',
+  wildlifeIntro:
+    'Around 70% chance of spotting at least one of these less-seen animals during your stay:',
+};
+
 export const DEFAULT_LOCATION: LocationContent = {
-  regionName: 'Amboseli, Kajiado County, Kenya',
-  regionDescription:
-    'Situated within the greater Amboseli ecosystem in southern Kenya, framed by sweeping savannah plains and views toward Mount Kilimanjaro.',
+  eyebrowLabel: 'OUR LOCATION · AMBOSELI MANJARO',
+  regionName: 'Inside Amboseli National Park, Kenya',
+  regionDescription: 'Inside Amboseli National Park · 3 km from the park main gate.',
   verifiedAddress: '',
   latitude: -2.6527,
   longitude: 37.2606,
   coordinatesVerified: false,
   directionsText:
-    'Detailed access directions and transfer coordination from local airstrips or Nairobi are shared directly upon stay enquiry.',
+    'Amboseli Manjaro is inside Amboseli National Park, 3 km from the park main gate. Detailed gate and road directions are sent directly when you enquire.',
   nearbyAttractions: [
-    'Amboseli National Park savannah and wetland circuits',
-    'Observation Hill panoramic viewpoint',
-    'Mount Kilimanjaro northern slopes vistas',
-    'Seasonal Amboseli wildlife and birding habitats',
+    'Inside Amboseli National Park · 3 km from the park main gate',
+    'Mount Kilimanjaro is in full view from within the camp',
+    'Evenings at the Viewing Deck',
+    'Rare wildlife sightings around camp',
   ],
   travelInfo:
-    'Guests reach Amboseli via short scheduled flights from Nairobi Wilson Airport to Amboseli airstrip or via scenic road transfer from Nairobi.',
+    'Guests can reach Amboseli National Park by road from Nairobi or by scheduled flight to Amboseli airstrip. Contact our team for arrival details.',
+  homeImageUrl: CAMP_ASSETS.acaciaKilimanjaro,
+  homeImageAltText: 'Inside Amboseli National Park with Mount Kilimanjaro view',
+  homeImageCaption: 'Illustrative view toward Mount Kilimanjaro from Amboseli.',
   conservancyImageUrls: [],
   viewpointsImageUrls: [],
   facilitiesImageUrls: [],
 };
 
 export const DEFAULT_CONTACT: ContactContent = {
+  eyebrowLabel: 'AMBOSELI MANJARO · BOOKING & CONTACT',
+  pageHeadline: 'Make a Booking Enquiry',
+  formTitle: 'Stay Enquiry Form',
+  formSubtitle:
+    'Enquiries are reviewed personally by camp management prior to reservation confirmation.',
   officialPhone: '',
   whatsappNumber: '',
   officialEmail: 'manjarowildlife@gmail.com',
   reservationHours: 'Monday – Sunday · 07:00 – 20:00 EAT',
   responseNote:
-    'Send your preferred dates or message Amboseli Manjaro Safari Camp directly to check availability and plan your stay.',
+    'Send your travel dates or message Amboseli Manjaro directly to check lodge or camping availability.',
+};
+
+export const DEFAULT_NAVIGATION: NavigationContent = {
+  brandWordmark: 'AMBOSELI MANJARO',
+  links: [
+    { label: 'About', to: '/about' },
+    { label: 'Accommodation', to: '/accommodation' },
+    { label: 'Our Camp', to: '/our-camp' },
+    { label: 'Gallery', to: '/gallery' },
+    { label: 'Location', to: '/location' },
+  ],
+  ctaLabel: 'Enquire',
+  ctaTo: '/contact',
+};
+
+export const DEFAULT_FOOTER: FooterContent = {
+  brandTitle: 'AMBOSELI MANJARO',
+  brandSubtitle: 'Game Lodge & Camping Site',
+  secondaryBrand: 'Manjaro Wildlife Eco Camp',
+  exploreHeading: 'Explore',
+  enquiriesHeading: 'Reservations & Enquiries',
+  exploreLinks: [
+    { label: 'About Our Camp', to: '/about' },
+    { label: 'Accommodation', to: '/accommodation' },
+    { label: 'Our Camp & Experiences', to: '/our-camp' },
+    { label: 'Dining', to: '/dining' },
+    { label: 'Photographic Gallery', to: '/gallery' },
+    { label: 'Location & Travel', to: '/location' },
+  ],
+  bottomLinks: [
+    { label: 'Amboseli Location', to: '/location' },
+    { label: 'Contact & Booking', to: '/contact' },
+  ],
+  copyrightNotice: 'AMBOSELI MANJARO – Game Lodge & Camping Site · Manjaro Wildlife Eco Camp.',
+};
+
+export const DEFAULT_PAGE_COPY: PageCopyContent = {
+  homeAccommodationEyebrow: 'Accommodation',
+  homeAccommodationHeading: 'Game Lodge & Camping Site',
+  homeAccommodationEmptyTitle: 'Stay Inside Amboseli National Park',
+  homeAccommodationEmptyBody:
+    'Lodge rooms and camping grounds inside Amboseli National Park, just 3 km from the park gate, with direct views of Mount Kilimanjaro from within the camp.',
+  homeGalleryEyebrow: 'AMBOSELI MANJARO · GALLERY',
+  homeGalleryHeading: 'Photographs From Camp & Amboseli',
+  homeLocationEyebrow: 'OUR LOCATION',
+  homeLocationHeading: 'Inside Amboseli National Park',
+  homeCtaEyebrow: 'AMBOSELI MANJARO – GAME LODGE & CAMPING SITE',
+  homeCtaHeading: 'Plan Your Stay at Amboseli Manjaro',
+  homeCtaBody:
+    'Inside Amboseli National Park, 3 km from the park main gate. Send your preferred travel dates to enquire directly.',
+  homeCtaButtonLabel: 'Book Your Stay',
+  accommodationEyebrow: 'AMBOSELI MANJARO – GAME LODGE & CAMPING SITE',
+  accommodationHeadline: 'Lodge Rooms & Camping Site',
+  accommodationIntro:
+    'Inside Amboseli National Park, 3 km from the park main gate, with Mount Kilimanjaro in full view from within the camp.',
+  accommodationEmptyTitle: 'Game Lodge & Camping Site',
+  accommodationEmptyBody:
+    'Stay inside Amboseli National Park, 3 km from the park main gate. Mount Kilimanjaro is in full view from within the camp, with evenings at the Viewing Deck. Contact us for current availability and rates.',
+  galleryEyebrow: 'AMBOSELI MANJARO – GAME LODGE & CAMPING SITE',
+  galleryHeadline: 'Camp & Wildlife Gallery',
+  galleryIntro:
+    'Photographs and videos from Amboseli Manjaro and Manjaro Wildlife Eco Camp inside Amboseli National Park.',
 };
 
 export const DEFAULT_SEO: SeoContent = {
-  siteTitle: 'Amboseli Manjaro Safari Camp – Where Luxury Meets the Wild.',
+  siteTitle: 'AMBOSELI MANJARO – Game Lodge & Camping Site',
   metaDescription:
-    'Amboseli Manjaro Safari Camp offers refined safari accommodation and warm Kenyan hospitality in Amboseli, Kenya. Where Luxury Meets the Wild.',
-  ogTitle: 'Amboseli Manjaro Safari Camp – Where Luxury Meets the Wild.',
+    'AMBOSELI MANJARO – Game Lodge & Camping Site, home of Manjaro Wildlife Eco Camp inside Amboseli National Park, 3 km from the park main gate, with Mount Kilimanjaro in full view.',
+  ogTitle: 'AMBOSELI MANJARO – Game Lodge & Camping Site',
   ogDescription:
-    'Discover luxury in the heart of Amboseli with authentic camp hospitality, serene accommodation, and unforgettable Kenyan safari experiences.',
+    'Inside Amboseli. Kilimanjaro in view. Inside Amboseli National Park · 3 km from the park main gate.',
   keywords:
-    'Amboseli Manjaro Safari Camp, luxury safari camp Amboseli, Amboseli accommodation Kenya, Where Luxury Meets the Wild',
+    'Amboseli Manjaro, Manjaro Wildlife Eco Camp, Game Lodge and Camping Site, Amboseli National Park, Mount Kilimanjaro view',
   canonicalUrl: '',
   sitePublished: true,
   maintenanceMessage:
-    'Amboseli Manjaro Safari Camp is currently updating our website. Please contact our reservations team directly.',
+    'AMBOSELI MANJARO is currently updating its website. Please contact our team directly by email or WhatsApp.',
+  pageSeo: {
+    '/about': {
+      title: 'About | AMBOSELI MANJARO – Game Lodge & Camping Site',
+      description:
+        'AMBOSELI MANJARO – Game Lodge & Camping Site, home of Manjaro Wildlife Eco Camp inside Amboseli National Park, 3 km from the park main gate, with Mount Kilimanjaro in full view.',
+    },
+    '/accommodation': {
+      title: 'Accommodation | AMBOSELI MANJARO – Game Lodge & Camping Site',
+      description:
+        'Game Lodge & Camping Site inside Amboseli National Park, 3 km from the park main gate, with Mount Kilimanjaro in full view from within the camp.',
+    },
+    '/our-camp': {
+      title: 'Our Camp & Rare Wildlife | AMBOSELI MANJARO',
+      description:
+        'Evenings at the Viewing Deck, Mount Kilimanjaro in full view, and rare wildlife around camp at AMBOSELI MANJARO inside Amboseli National Park.',
+    },
+    '/experiences': {
+      title: 'Wildlife & Experiences | AMBOSELI MANJARO',
+      description:
+        'Around 70% chance of spotting rare wildlife around camp during your stay at AMBOSELI MANJARO, plus evenings at the Viewing Deck.',
+    },
+    '/dining': {
+      title: 'Viewing Deck & Dining | AMBOSELI MANJARO',
+      description:
+        'Evenings at the Viewing Deck at AMBOSELI MANJARO: watch the sun set over Amboseli, with Mount Kilimanjaro in sight.',
+    },
+    '/gallery': {
+      title: 'Gallery | AMBOSELI MANJARO – Amboseli National Park',
+      description:
+        'Photographs of AMBOSELI MANJARO – Game Lodge & Camping Site and Manjaro Wildlife Eco Camp inside Amboseli National Park.',
+    },
+    '/location': {
+      title: 'Our Location | AMBOSELI MANJARO – Inside Amboseli National Park',
+      description:
+        'Inside Amboseli National Park, 3 km from the park main gate. Travel information and directions for AMBOSELI MANJARO.',
+    },
+    '/contact': {
+      title: 'Contact & Booking | AMBOSELI MANJARO',
+      description:
+        'Book your stay or enquire directly with AMBOSELI MANJARO – Game Lodge & Camping Site inside Amboseli National Park.',
+    },
+  },
 };
 
 export const DEFAULT_GALLERY_ITEMS: GalleryItem[] = [

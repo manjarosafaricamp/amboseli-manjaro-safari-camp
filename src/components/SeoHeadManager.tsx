@@ -53,64 +53,82 @@ export const SeoHeadManager: React.FC = () => {
     const isAdmin = cleanPath.startsWith('/admin');
     const isKnownPublic = KNOWN_PUBLIC_ROUTES.has(cleanPath);
 
+    const pageOverrides = seo.pageSeo || {};
     const routeMetaMap: Record<string, RouteSeoMeta> = {
       '/': {
-        title: seo.siteTitle || 'Amboseli Manjaro Safari Camp – Where Luxury Meets the Wild.',
+        title: seo.siteTitle || 'AMBOSELI MANJARO – Game Lodge & Camping Site',
         description:
           seo.metaDescription ||
-          'Amboseli Manjaro Safari Camp offers refined safari accommodation and warm Kenyan hospitality in Amboseli, Kenya. Where Luxury Meets the Wild.',
+          'AMBOSELI MANJARO – Game Lodge & Camping Site, home of Manjaro Wildlife Eco Camp inside Amboseli National Park, 3 km from the park main gate, with Mount Kilimanjaro in full view.',
       },
       '/about': {
-        title: 'About Amboseli Manjaro Safari Camp | Amboseli, Kenya',
+        title:
+          pageOverrides['/about']?.title ||
+          'About | AMBOSELI MANJARO – Game Lodge & Camping Site',
         description:
-          'Discover Amboseli Manjaro Safari Camp, a luxury safari camp in Amboseli, Kenya offering tranquil accommodation, genuine Kenyan hospitality, and Kilimanjaro views.',
+          pageOverrides['/about']?.description ||
+          'AMBOSELI MANJARO – Game Lodge & Camping Site, home of Manjaro Wildlife Eco Camp inside Amboseli National Park, 3 km from the park main gate, with Mount Kilimanjaro in full view.',
       },
       '/accommodation': {
-        title: 'Luxury Accommodation in Amboseli | Amboseli Manjaro Safari Camp',
+        title:
+          pageOverrides['/accommodation']?.title ||
+          'Accommodation | AMBOSELI MANJARO – Game Lodge & Camping Site',
         description:
-          'Explore serene tented suites and safari accommodation at Amboseli Manjaro Safari Camp in Amboseli, Kenya.',
+          pageOverrides['/accommodation']?.description ||
+          'Game Lodge & Camping Site inside Amboseli National Park, 3 km from the park main gate, with Mount Kilimanjaro in full view from within the camp.',
       },
       '/our-camp': {
-        title: 'Our Camp, Facilities & Safari Experiences | Amboseli Manjaro Safari Camp',
+        title:
+          pageOverrides['/our-camp']?.title || 'Our Camp & Rare Wildlife | AMBOSELI MANJARO',
         description:
-          'Explore camp hospitality, bush dining, and safari experiences at Amboseli Manjaro Safari Camp in Amboseli, Kenya.',
+          pageOverrides['/our-camp']?.description ||
+          'Evenings at the Viewing Deck, Mount Kilimanjaro in full view, and rare wildlife around camp at AMBOSELI MANJARO inside Amboseli National Park.',
       },
       '/experiences': {
-        title: 'Safari Experiences & Camp Facilities | Amboseli Manjaro Safari Camp',
+        title:
+          pageOverrides['/experiences']?.title || 'Wildlife & Experiences | AMBOSELI MANJARO',
         description:
-          'Guided wildlife viewing, camp hospitality, and safari experiences in Amboseli, Kenya with Amboseli Manjaro Safari Camp.',
+          pageOverrides['/experiences']?.description ||
+          'Around 70% chance of spotting rare wildlife around camp during your stay at AMBOSELI MANJARO, plus evenings at the Viewing Deck.',
       },
       '/dining': {
-        title: 'Bush Dining & Hospitality | Amboseli Manjaro Safari Camp',
+        title: pageOverrides['/dining']?.title || 'Viewing Deck & Dining | AMBOSELI MANJARO',
         description:
-          'Fresh seasonal dining and warm Kenyan hospitality at Amboseli Manjaro Safari Camp in Amboseli, Kenya.',
+          pageOverrides['/dining']?.description ||
+          'Evenings at the Viewing Deck at AMBOSELI MANJARO: watch the sun set over Amboseli, with Mount Kilimanjaro in sight.',
       },
       '/gallery': {
-        title: 'Camp Gallery | Amboseli Manjaro Safari Camp – Amboseli, Kenya',
+        title:
+          pageOverrides['/gallery']?.title || 'Gallery | AMBOSELI MANJARO – Amboseli National Park',
         description:
-          'Explore authentic photographs of Amboseli Manjaro Safari Camp, our accommodation, dining, and Amboseli landscapes.',
+          pageOverrides['/gallery']?.description ||
+          'Photographs of AMBOSELI MANJARO – Game Lodge & Camping Site and Manjaro Wildlife Eco Camp inside Amboseli National Park.',
       },
       '/location': {
-        title: 'Location & Directions in Amboseli | Amboseli Manjaro Safari Camp',
+        title:
+          pageOverrides['/location']?.title ||
+          'Our Location | AMBOSELI MANJARO – Inside Amboseli National Park',
         description:
-          'Find directions, airstrip transfer details, and location map for Amboseli Manjaro Safari Camp in Amboseli, Kenya.',
+          pageOverrides['/location']?.description ||
+          'Inside Amboseli National Park, 3 km from the park main gate. Travel information and directions for AMBOSELI MANJARO.',
       },
       '/contact': {
-        title: 'Contact & Stay Enquiries | Amboseli Manjaro Safari Camp',
+        title: pageOverrides['/contact']?.title || 'Contact & Booking | AMBOSELI MANJARO',
         description:
-          'Book your stay or contact Amboseli Manjaro Safari Camp via WhatsApp, telephone, email, or online enquiry form.',
+          pageOverrides['/contact']?.description ||
+          'Book your stay or enquire directly with AMBOSELI MANJARO – Game Lodge & Camping Site inside Amboseli National Park.',
       },
     };
 
     const meta: RouteSeoMeta = isAdmin
       ? {
-          title: 'Management Portal | Amboseli Manjaro Safari Camp',
-          description: 'Private management portal for Amboseli Manjaro Safari Camp.',
+          title: 'Management Portal | AMBOSELI MANJARO',
+          description: 'Private management portal for AMBOSELI MANJARO.',
           noindex: true,
         }
       : routeMetaMap[cleanPath] || {
-          title: 'Page Not Found | Amboseli Manjaro Safari Camp',
-          description: 'Amboseli Manjaro Safari Camp in Amboseli, Kenya.',
+          title: 'Page Not Found | AMBOSELI MANJARO',
+          description: 'AMBOSELI MANJARO – Game Lodge & Camping Site inside Amboseli National Park.',
           noindex: true,
         };
 
@@ -139,7 +157,7 @@ export const SeoHeadManager: React.FC = () => {
       'name',
       'keywords',
       seo.keywords ||
-        'Amboseli Manjaro Safari Camp, luxury safari camp Amboseli, Amboseli accommodation Kenya, Where Luxury Meets the Wild'
+        'Amboseli Manjaro, Manjaro Wildlife Eco Camp, Game Lodge and Camping Site, Amboseli National Park, Mount Kilimanjaro view'
     );
     upsertMetaTag('name', 'robots', robotsValue);
     upsertMetaTag('property', 'og:title', cleanPath === '/' && seo.ogTitle ? seo.ogTitle : meta.title);
@@ -164,11 +182,11 @@ export const SeoHeadManager: React.FC = () => {
     const structuredData: Record<string, unknown> = {
       '@context': 'https://schema.org',
       '@type': 'LodgingBusiness',
-      name: 'Amboseli Manjaro Safari Camp',
+      name: 'AMBOSELI MANJARO',
       description:
         seo.metaDescription ||
-        'Amboseli Manjaro Safari Camp offers luxury safari accommodation and warm Kenyan hospitality in Amboseli, Kenya.',
-      slogan: hero.tagline || 'Where Luxury Meets the Wild.',
+        'Game Lodge & Camping Site, home of Manjaro Wildlife Eco Camp inside Amboseli National Park, 3 km from the park main gate, with Mount Kilimanjaro in full view.',
+      slogan: hero.subheadline || 'Inside Amboseli. Kilimanjaro in view.',
       url: origin ? `${origin}/` : undefined,
       image: absoluteOgImage || undefined,
       email: contact.officialEmail || undefined,

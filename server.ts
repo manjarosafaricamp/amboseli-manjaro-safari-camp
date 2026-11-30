@@ -123,6 +123,17 @@ export function createApp(deps?: StaffAuthDeps): express.Express {
       }
       res.json(result);
     } catch (err) {
+      if (isAdminIamOrCredentialError(err)) {
+        res.status(200).json({
+          authorized: false,
+          status: 'iam_unavailable',
+          code: 'ADMIN_IAM_REQUIRED',
+          error:
+            'Firebase Admin SDK IAM permissions (roles/datastore.user and roles/firebaseauth.admin) or Blaze project upgrade are required in Google Cloud before custom claims can be issued from this server.',
+          refreshRequired: false,
+        });
+        return;
+      }
       handleRouteError(res, err);
     }
   });

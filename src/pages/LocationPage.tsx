@@ -31,13 +31,13 @@ export const LocationPage: React.FC = () => {
     <div className="pt-20 bg-[#F6F3EC] text-[#1D201D]">
       <section className="py-16 md:py-24 border-b border-[#1D201D]/10">
         <div className="max-w-[1440px] mx-auto px-6 md:px-12">
-          <p className="text-xs tracking-[0.22em] uppercase text-[#6C523B] mb-4">
-            Location &amp; Arrival · Kenya
+          <p className="text-xs font-medium tracking-[0.24em] uppercase text-[#6C523B] mb-4">
+            {location.eyebrowLabel || 'OUR LOCATION · AMBOSELI MANJARO'}
           </p>
-          <h1 className="font-serif text-4xl md:text-6xl text-[#1B3328] max-w-3xl leading-[1.08] text-balance mb-5">
+          <h1 className="font-serif font-normal text-4xl md:text-6xl text-[#1B3328] max-w-3xl leading-[1.06] tracking-[0.02em] text-balance mb-5">
             {location.regionName}
           </h1>
-          <p className="text-base md:text-lg text-[#1D201D]/75 max-w-2xl leading-relaxed">
+          <p className="text-base md:text-lg text-[#1D201D]/80 max-w-2xl leading-[1.7]">
             {location.regionDescription}
           </p>
         </div>
@@ -53,7 +53,7 @@ export const LocationPage: React.FC = () => {
                 location.latitude !== null &&
                 location.longitude !== null
                   ? `Verified Coordinates: ${location.latitude.toFixed(5)}, ${location.longitude.toFixed(5)}`
-                  : 'General Amboseli region map · Exact camp coordinates shared upon stay enquiry'}
+                  : 'Amboseli National Park · Exact camp coordinates shared upon enquiry'}
               </span>
               {location.coordinatesVerified &&
                 location.latitude !== null &&
@@ -75,7 +75,7 @@ export const LocationPage: React.FC = () => {
             <div className="border-t border-[#1D201D]/15 pt-6">
               <div className="flex items-center gap-2 text-xs tracking-[0.18em] uppercase text-[#6C523B] mb-3">
                 <MapPin className="w-3.5 h-3.5" />
-                <span>Camp Location &amp; Access</span>
+                <span>OUR LOCATION</span>
               </div>
               {location.coordinatesVerified ? (
                 <div className="space-y-2 text-sm md:text-base text-[#1D201D]/80">
@@ -87,9 +87,9 @@ export const LocationPage: React.FC = () => {
                   )}
                 </div>
               ) : (
-                <p className="text-sm text-[#1D201D]/75 leading-relaxed">
-                  Located in the Amboseli ecosystem, Kenya. Exact camp pin and private access
-                  instructions are shared directly when you confirm your stay enquiry.
+                <p className="text-sm text-[#1D201D]/80 leading-[1.7]">
+                  Inside Amboseli National Park, 3 km from the park main gate. Exact camp pin and
+                  gate directions are shared directly when you enquire.
                 </p>
               )}
             </div>

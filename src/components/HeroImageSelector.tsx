@@ -560,13 +560,16 @@ export const HeroImageSelector: React.FC<HeroImageSelectorProps> = ({
                 />
                 <div className="relative z-10 h-full flex flex-col justify-end p-5 text-[#F6F3EC]">
                   <p className="text-[9px] tracking-[0.22em] uppercase text-[#C5A267] mb-1">
-                    {heroDraft.tagline || 'Where Luxury Meets the Wild.'}
+                    GAME LODGE &amp; CAMPING SITE
                   </p>
                   <p className="font-serif text-xl lg:text-2xl leading-tight mb-1.5 max-w-lg">
-                    {heroDraft.headline || 'Discover Luxury in the Heart of Amboseli'}
+                    {heroDraft.headline || 'AMBOSELI MANJARO'}
                   </p>
-                  <p className="text-[11px] text-[#E8DFCE]/90 line-clamp-2 max-w-md mb-3">
-                    {heroDraft.subheadline}
+                  <p className="text-[11px] text-[#E8DFCE]/90 line-clamp-2 max-w-md mb-1">
+                    {heroDraft.subheadline || 'Inside Amboseli. Kilimanjaro in view.'}
+                  </p>
+                  <p className="text-[9px] text-[#E8DFCE]/80 mb-3">
+                    {heroDraft.tagline || 'INSIDE AMBOSELI NATIONAL PARK · 3 KM FROM THE PARK MAIN GATE'}
                   </p>
                   <div className="flex flex-wrap gap-1.5">
                     <span className="px-3 py-1 bg-[#C5A267] text-[#11211A] text-[9px] uppercase tracking-[0.14em] font-semibold">
@@ -576,7 +579,7 @@ export const HeroImageSelector: React.FC<HeroImageSelectorProps> = ({
                       {heroDraft.secondaryCtaLabel || 'Explore Our Camp'}
                     </span>
                     <span className="px-3 py-1 border border-[#C5A267]/70 text-[#E8DFCE] text-[9px] uppercase tracking-[0.14em]">
-                      {heroDraft.tertiaryCtaLabel || 'Discover Safari Experiences'}
+                      {heroDraft.tertiaryCtaLabel || 'Wildlife & Experiences'}
                     </span>
                   </div>
                 </div>
@@ -624,13 +627,16 @@ export const HeroImageSelector: React.FC<HeroImageSelectorProps> = ({
                 />
                 <div className="relative z-10 h-full flex flex-col justify-end p-4 text-[#F6F3EC]">
                   <p className="text-[8px] tracking-[0.2em] uppercase text-[#C5A267] mb-1">
-                    {heroDraft.tagline || 'Where Luxury Meets the Wild.'}
+                    GAME LODGE &amp; CAMPING SITE
                   </p>
-                  <p className="font-serif text-base leading-tight mb-1.5">
-                    {heroDraft.headline || 'Discover Luxury in the Heart of Amboseli'}
+                  <p className="font-serif text-base leading-tight mb-1">
+                    {heroDraft.headline || 'AMBOSELI MANJARO'}
                   </p>
-                  <p className="text-[10px] text-[#E8DFCE]/90 line-clamp-2 mb-3">
-                    {heroDraft.subheadline}
+                  <p className="text-[10px] text-[#E8DFCE]/90 line-clamp-2 mb-1">
+                    {heroDraft.subheadline || 'Inside Amboseli. Kilimanjaro in view.'}
+                  </p>
+                  <p className="text-[8px] text-[#E8DFCE]/80 mb-3">
+                    {heroDraft.tagline || 'INSIDE AMBOSELI NATIONAL PARK · 3 KM FROM THE PARK MAIN GATE'}
                   </p>
                   <div className="flex flex-col gap-1.5">
                     <span className="px-2.5 py-1.5 bg-[#C5A267] text-[#11211A] text-[8px] uppercase tracking-[0.14em] font-semibold text-center">

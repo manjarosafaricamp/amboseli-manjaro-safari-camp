@@ -9,9 +9,15 @@ import { LightboxModal } from './LightboxModal';
 
 interface FloatingGallerySectionProps {
   items: GalleryItem[];
+  eyebrow?: string;
+  heading?: string;
 }
 
-export const FloatingGallerySection: React.FC<FloatingGallerySectionProps> = ({ items }) => {
+export const FloatingGallerySection: React.FC<FloatingGallerySectionProps> = ({
+  items,
+  eyebrow,
+  heading,
+}) => {
   const sectionRef = useRef<HTMLElement>(null);
   const prefersReducedMotion = useReducedMotion();
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
@@ -43,18 +49,18 @@ export const FloatingGallerySection: React.FC<FloatingGallerySectionProps> = ({ 
       <div className="max-w-[1440px] mx-auto px-6 md:px-12">
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-8 mb-16 md:mb-24">
           <div className="max-w-2xl">
-            <p className="text-xs tracking-[0.22em] uppercase text-[#C5A267] mb-4">
-              Amboseli Visual Monograph
+            <p className="text-xs tracking-[0.24em] uppercase text-[#C5A267] mb-4">
+              {eyebrow || 'AMBOSELI MANJARO · GALLERY'}
             </p>
-            <h2 className="font-serif text-3xl md:text-5xl text-[#F6F3EC] leading-[1.12] text-balance">
-              Moments Framed Between Savannah and Sky
+            <h2 className="font-serif text-3xl md:text-5xl text-[#F6F3EC] leading-[1.1] tracking-[0.015em] text-balance">
+              {heading || 'Photographs From Camp & Amboseli'}
             </h2>
           </div>
           <Link
             to="/gallery"
             className="inline-flex items-center gap-3 text-xs tracking-[0.18em] uppercase text-[#C5A267] hover:text-[#F6F3EC] transition-colors whitespace-nowrap shrink-0 group"
           >
-            <span>Enter Full Gallery</span>
+            <span>View Full Gallery</span>
             <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-1" />
           </Link>
         </div>

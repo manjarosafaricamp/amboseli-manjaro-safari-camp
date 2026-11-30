@@ -1,19 +1,25 @@
 import React, { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   BedDouble,
+  Binoculars,
+  Check,
   Compass,
+  Eye,
   FileEdit,
   Globe,
   Image as ImageIcon,
   Inbox,
   LayoutDashboard,
+  LayoutTemplate,
   LogOut,
   Users,
 } from 'lucide-react';
 import { useCampData } from '../../contexts/CampDataContext';
 import { AdminEnquiriesTab } from './AdminEnquiriesTab';
 import { AdminContentTab } from './AdminContentTab';
+import { AdminWildlifeTab } from './AdminWildlifeTab';
+import { AdminSiteChromeTab } from './AdminSiteChromeTab';
 import { AdminSuitesTab } from './AdminSuitesTab';
 import { AdminExperiencesTab } from './AdminExperiencesTab';
 import { AdminGalleryTab } from './AdminGalleryTab';
@@ -23,6 +29,8 @@ type AdminTab =
   | 'overview'
   | 'enquiries'
   | 'content'
+  | 'wildlife'
+  | 'chrome'
   | 'suites'
   | 'experiences'
   | 'gallery'
@@ -51,9 +59,17 @@ export const AdminPortal: React.FC = () => {
     enquiries,
     staffAccounts,
     seo,
+    wildlife,
+    draftSectionKeys,
+    setPreviewMode,
+    publishAllDrafts,
   } = useCampData();
 
+  const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState<AdminTab>('overview');
+  const [publishingAll, setPublishingAll] = useState(false);
+  const [portalNotice, setPortalNotice] = useState<string | null>(null);
+  const [portalError, setPortalError] = useState<string | null>(null);
 
   const navItems = useMemo(() => {
     const list: { id: AdminTab; label: string; icon: React.ReactNode; allowed: boolean }[] = [
@@ -71,8 +87,20 @@ export const AdminPortal: React.FC = () => {
       },
       {
         id: 'content',
-        label: 'Hero & Camp Content',
+        label: 'Hero, Who We Are & Copy',
         icon: <FileEdit className="w-4 h-4" />,
+        allowed: canManageContent,
+      },
+      {
+        id: 'wildlife',
+        label: 'Wildlife Sightings',
+        icon: <Binoculars className="w-4 h-4" />,
+        allowed: canManageContent,
+      },
+      {
+        id: 'chrome',
+        label: 'Nav, Footer & Headers',
+        icon: <LayoutTemplate className="w-4 h-4" />,
         allowed: canManageContent,
       },
       {
@@ -124,7 +152,7 @@ export const AdminPortal: React.FC = () => {
       <div className="min-h-screen bg-[#11211A] text-[#F6F3EC] flex items-center justify-center px-6 py-16">
         <div className="max-w-md w-full bg-[#1B3328] border border-[#C5A267]/30 p-8 md:p-10">
           <p className="text-xs tracking-[0.22em] uppercase text-[#C5A267] mb-3">
-            Amboseli Manjaro Safari Camp
+            AMBOSELI MANJARO
           </p>
           <h1 className="font-serif text-3xl md:text-4xl text-[#F6F3EC] mb-3">
             Camp Management Portal
@@ -176,7 +204,7 @@ export const AdminPortal: React.FC = () => {
           <p className="text-sm text-[#1D201D]/75 leading-relaxed mb-6">
             {isSuspended
               ? 'Your staff management access has been suspended by the camp owner.'
-              : `Signed in as ${user.email}. This account has not yet been invited to the Amboseli Manjaro Safari Camp management team.`}
+              : `Signed in as ${user.email}. This account has not yet been invited to the AMBOSELI MANJARO management team.`}
           </p>
           <div className="flex flex-wrap gap-4">
             <button
@@ -261,7 +289,7 @@ export const AdminPortal: React.FC = () => {
 
       {/* Main Content Area */}
       <div className="flex-1 min-w-0 flex flex-col">
-        <header className="bg-white border-b border-[#1D201D]/10 px-6 md:px-10 h-16 flex items-center justify-between gap-4">
+        <header className="bg-white border-b border-[#1D201D]/10 px-6 md:px-10 min-h-16 py-2 flex flex-wrap items-center justify-between gap-4">
           <div className="text-xs tracking-[0.12em] uppercase text-[#6C523B]">
             <span>Management Portal</span>
             <span aria-hidden="true" className="mx-2">
@@ -271,15 +299,74 @@ export const AdminPortal: React.FC = () => {
               {navItems.find((i) => i.id === activeTab)?.label || 'Overview'}
             </span>
           </div>
-          <div className="text-xs text-[#1D201D]/65 hidden sm:block">
-            Site Status:{' '}
-            <span className="font-medium text-[#1B3328]">
-              {seo.sitePublished ? 'Published' : 'Unpublished (Maintenance)'}
-            </span>
+
+          <div className="flex flex-wrap items-center gap-3">
+            {canManageContent && (
+              <button
+                type="button"
+                onClick={() => {
+                  setPreviewMode(true);
+                  navigate('/');
+                }}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-[#1B3328]/30 text-[#1B3328] text-[11px] uppercase tracking-wider hover:bg-[#EFEAE0] cursor-pointer"
+              >
+                <Eye className="w-3.5 h-3.5" />
+                <span>
+                  {draftSectionKeys.length > 0
+                    ? `Preview Drafts (${draftSectionKeys.length})`
+                    : 'Preview Website'}
+                </span>
+              </button>
+            )}
+
+            {canManageContent && draftSectionKeys.length > 0 && (
+              <button
+                type="button"
+                disabled={publishingAll}
+                onClick={async () => {
+                  setPublishingAll(true);
+                  setPortalError(null);
+                  setPortalNotice(null);
+                  try {
+                    const count = await publishAllDrafts();
+                    setPortalNotice(
+                      `Published ${count} saved draft section(s) live to the public website.`
+                    );
+                  } catch (err) {
+                    setPortalError(
+                      err instanceof Error ? err.message : 'Unable to publish pending drafts.'
+                    );
+                  } finally {
+                    setPublishingAll(false);
+                  }
+                }}
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-[#1B3328] text-[#F6F3EC] text-[11px] uppercase tracking-wider hover:bg-[#11211A] disabled:opacity-50 cursor-pointer"
+              >
+                <Check className="w-3.5 h-3.5" />
+                <span>{publishingAll ? 'Publishing...' : 'Publish All Drafts'}</span>
+              </button>
+            )}
+
+            <div className="text-xs text-[#1D201D]/65 hidden lg:block">
+              Site Status:{' '}
+              <span className="font-medium text-[#1B3328]">
+                {seo.sitePublished ? 'Published' : 'Unpublished (Maintenance)'}
+              </span>
+            </div>
           </div>
         </header>
 
         <main className="flex-1 p-6 md:p-10 max-w-[1200px] w-full">
+          {portalError && (
+            <div role="alert" className="mb-6 p-3.5 bg-red-50 border border-red-200 text-xs font-medium text-red-900">
+              {portalError}
+            </div>
+          )}
+          {portalNotice && (
+            <div role="status" className="mb-6 p-3.5 bg-[#1B3328]/10 border border-[#1B3328]/25 text-xs font-medium text-[#1B3328]">
+              {portalNotice}
+            </div>
+          )}
           {activeTab === 'overview' && (
             <div className="space-y-8">
               <div>
@@ -287,7 +374,7 @@ export const AdminPortal: React.FC = () => {
                   Camp Operations &amp; Content Overview
                 </h1>
                 <p className="text-sm text-[#1D201D]/70">
-                  Direct owner and staff administration for Amboseli Manjaro Safari Camp, Amboseli, Kenya.
+                  Direct owner and staff administration for AMBOSELI MANJARO – Game Lodge &amp; Camping Site (Manjaro Wildlife Eco Camp).
                 </p>
               </div>
 
@@ -320,13 +407,13 @@ export const AdminPortal: React.FC = () => {
 
                 <div className="bg-white border border-[#1D201D]/12 p-6">
                   <p className="text-xs uppercase tracking-wider text-[#6C523B] mb-2">
-                    Confirmed Activities
+                    Special Wildlife
                   </p>
                   <p className="font-mono text-3xl text-[#1B3328] tabular-nums">
-                    {verifiedExpCount}
+                    {wildlife.filter((w) => w.published).length}
                   </p>
                   <p className="text-xs text-[#1D201D]/60 mt-1 tabular-nums">
-                    {experiences.length} total drafts
+                    {wildlife.length} species ({verifiedExpCount} verified camp activities)
                   </p>
                 </div>
 
@@ -362,14 +449,28 @@ export const AdminPortal: React.FC = () => {
                         onClick={() => setActiveTab('content')}
                         className="px-5 py-2.5 border border-[#1B3328] text-[#1B3328] text-xs tracking-[0.14em] uppercase cursor-pointer"
                       >
-                        Homepage Hero Image &amp; Content
+                        Edit Hero, Who We Are &amp; Attractions
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab('wildlife')}
+                        className="px-5 py-2.5 border border-[#1D201D]/25 text-xs tracking-[0.14em] uppercase cursor-pointer"
+                      >
+                        Manage Wildlife Sightings
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab('chrome')}
+                        className="px-5 py-2.5 border border-[#1D201D]/25 text-xs tracking-[0.14em] uppercase cursor-pointer"
+                      >
+                        Navigation &amp; Footer
                       </button>
                       <button
                         type="button"
                         onClick={() => setActiveTab('suites')}
                         className="px-5 py-2.5 border border-[#1D201D]/25 text-xs tracking-[0.14em] uppercase cursor-pointer"
                       >
-                        Manage Suites
+                        Manage Accommodation
                       </button>
                     </>
                   )}
@@ -389,6 +490,8 @@ export const AdminPortal: React.FC = () => {
 
           {activeTab === 'enquiries' && canManageBookings && <AdminEnquiriesTab />}
           {activeTab === 'content' && canManageContent && <AdminContentTab />}
+          {activeTab === 'wildlife' && canManageContent && <AdminWildlifeTab />}
+          {activeTab === 'chrome' && canManageContent && <AdminSiteChromeTab />}
           {activeTab === 'suites' && canManageContent && <AdminSuitesTab />}
           {activeTab === 'experiences' && canManageContent && <AdminExperiencesTab />}
           {activeTab === 'gallery' && canManageMedia && <AdminGalleryTab />}

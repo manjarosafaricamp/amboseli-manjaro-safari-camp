@@ -166,15 +166,36 @@ service cloud.firestore {
     // -------------------------------------------------------------------------
     // Entity Validation Blueprints
     // -------------------------------------------------------------------------
+    function isValidSectionKey(sectionKey) {
+      return sectionKey in [
+        'hero',
+        'welcome',
+        'whoWeAre',
+        'whyStay',
+        'about',
+        'dining',
+        'ourCamp',
+        'location',
+        'contact',
+        'navigation',
+        'footer',
+        'pageCopy',
+        'seo'
+      ];
+    }
+
     function isValidSiteContentData(sectionKey, d) {
       return d is map
-        && d.keys().size() <= 30
+        && d.keys().size() <= 40
         && (sectionKey != 'hero' || (
           (!('videoUrl' in d) || isValidOptionalMediaUrl(d.videoUrl))
           && (!('fallbackImageUrl' in d) || isValidOptionalMediaUrl(d.fallbackImageUrl))
           && (!('secondaryImageUrl' in d) || isValidOptionalMediaUrl(d.secondaryImageUrl))
         ))
         && (sectionKey != 'welcome' || (
+          (!('imageUrl' in d) || isValidOptionalMediaUrl(d.imageUrl))
+        ))
+        && (sectionKey != 'whoWeAre' || (
           (!('imageUrl' in d) || isValidOptionalMediaUrl(d.imageUrl))
         ))
         && (sectionKey != 'about' || (
@@ -196,16 +217,40 @@ service cloud.firestore {
         && (sectionKey != 'location' || (
           (!('latitude' in d) || d.latitude == null || (d.latitude is number && d.latitude >= -90 && d.latitude <= 90))
           && (!('longitude' in d) || d.longitude == null || (d.longitude is number && d.longitude >= -180 && d.longitude <= 180))
+          && (!('homeImageUrl' in d) || isValidOptionalMediaUrl(d.homeImageUrl))
         ));
     }
 
     function isValidSiteContent(data) {
       return data.keys().hasAll(['sectionKey', 'published', 'data', 'updatedAt'])
         && data.keys().hasOnly(['sectionKey', 'published', 'data', 'updatedBy', 'updatedAt'])
-        && data.sectionKey in ['hero', 'welcome', 'about', 'dining', 'location', 'contact', 'seo']
+        && isValidSectionKey(data.sectionKey)
         && data.published is bool
         && isValidSiteContentData(data.sectionKey, data.data)
         && (!('updatedBy' in data) || (data.updatedBy is string && data.updatedBy.size() <= 128))
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSiteDraft(data) {
+      return data.keys().hasAll(['sectionKey', 'data', 'updatedAt'])
+        && data.keys().hasOnly(['sectionKey', 'data', 'updatedBy', 'updatedAt'])
+        && isValidSectionKey(data.sectionKey)
+        && isValidSiteContentData(data.sectionKey, data.data)
+        && (!('updatedBy' in data) || (data.updatedBy is string && data.updatedBy.size() <= 128))
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidWildlife(data) {
+      return data.keys().hasAll(['name', 'description', 'published', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['name', 'description', 'imageUrl', 'altText', 'caption', 'published', 'sortOrder', 'createdAt', 'updatedAt'])
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 140
+        && data.description is string && data.description.size() <= 2000
+        && (!('imageUrl' in data) || isValidOptionalMediaUrl(data.imageUrl))
+        && (!('altText' in data) || (data.altText is string && data.altText.size() <= 240))
+        && (!('caption' in data) || (data.caption is string && data.caption.size() <= 300))
+        && data.published is bool
+        && (!('sortOrder' in data) || (data.sortOrder is int && data.sortOrder >= 0 && data.sortOrder <= 1000))
+        && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
 
@@ -336,6 +381,40 @@ service cloud.firestore {
         && incoming().sectionKey == existing().sectionKey
         && incoming().updatedAt == request.time;
       allow delete: if isValidId(sectionId) && isOwner();
+    }
+
+    match /siteDrafts/{sectionId} {
+      allow get: if isValidId(sectionId) && isActiveStaff();
+      allow list: if isActiveStaff();
+      allow create: if isValidId(sectionId)
+        && (sectionId == 'seo' ? canManageSeo() : canManageContent())
+        && isValidSiteDraft(incoming())
+        && incoming().sectionKey == sectionId
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(sectionId)
+        && (sectionId == 'seo' ? canManageSeo() : canManageContent())
+        && isValidSiteDraft(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['data', 'updatedBy', 'updatedAt'])
+        && incoming().sectionKey == existing().sectionKey
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(sectionId) && (sectionId == 'seo' ? canManageSeo() : canManageContent());
+    }
+
+    match /wildlife/{wildlifeId} {
+      allow get: if isValidId(wildlifeId) && (existing().published == true || isActiveStaff());
+      allow list: if existing().published == true || isActiveStaff();
+      allow create: if isValidId(wildlifeId)
+        && canManageContent()
+        && isValidWildlife(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(wildlifeId)
+        && canManageContent()
+        && isValidWildlife(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'description', 'imageUrl', 'altText', 'caption', 'published', 'sortOrder', 'updatedAt'])
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(wildlifeId) && canManageContent();
     }
 
     match /accommodations/{accommodationId} {

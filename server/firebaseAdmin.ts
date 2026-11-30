@@ -46,16 +46,86 @@ export const adminDb: Firestore =
 export const FIREBASE_PROJECT_ID = appletConfig.projectId;
 export const FIRESTORE_DATABASE_ID = appletConfig.firestoreDatabaseId || '(default)';
 
+function collectErrorDetails(
+  err: unknown,
+  depth = 0,
+  seen = new Set<unknown>()
+): { codes: Array<string | number>; messages: string[] } {
+  const codes: Array<string | number> = [];
+  const messages: string[] = [];
+  if (!err || depth > 3 || seen.has(err)) {
+    return { codes, messages };
+  }
+  seen.add(err);
+
+  if (typeof err === 'string') {
+    messages.push(err);
+    return { codes, messages };
+  }
+
+  if (err instanceof Error && err.message) {
+    messages.push(err.message);
+  }
+
+  if (typeof err === 'object') {
+    const record = err as Record<string, unknown>;
+    if (typeof record.code === 'string' || typeof record.code === 'number') {
+      codes.push(record.code);
+    }
+    if (typeof record.status === 'string' || typeof record.status === 'number') {
+      codes.push(record.status);
+    }
+    if (typeof record.message === 'string') {
+      messages.push(record.message);
+    }
+    if (typeof record.details === 'string') {
+      messages.push(record.details);
+    }
+    if (record.errorInfo) {
+      const nested = collectErrorDetails(record.errorInfo, depth + 1, seen);
+      codes.push(...nested.codes);
+      messages.push(...nested.messages);
+    }
+    if (record.cause) {
+      const nested = collectErrorDetails(record.cause, depth + 1, seen);
+      codes.push(...nested.codes);
+      messages.push(...nested.messages);
+    }
+  }
+
+  return { codes, messages };
+}
+
 export function isAdminIamOrCredentialError(err: unknown): boolean {
-  const message = err instanceof Error ? err.message : String(err);
-  const code = (err as { code?: string | number })?.code;
+  const { codes, messages } = collectErrorDetails(err);
+  const normalizedCodes = new Set(codes.map((c) => String(c).trim()));
+  const combinedMessage = messages.join('\n').toLowerCase();
+
+  if (
+    normalizedCodes.has('7') ||
+    normalizedCodes.has('16') ||
+    normalizedCodes.has('PERMISSION_DENIED') ||
+    normalizedCodes.has('UNAUTHENTICATED') ||
+    normalizedCodes.has('SERVICE_DISABLED') ||
+    normalizedCodes.has('auth/insufficient-permission') ||
+    normalizedCodes.has('auth/project-not-found')
+  ) {
+    return true;
+  }
+
   return (
-    code === 7 ||
-    code === 'PERMISSION_DENIED' ||
-    code === 'auth/insufficient-permission' ||
-    message.includes('PERMISSION_DENIED') ||
-    message.includes('insufficient-permission') ||
-    message.includes('Could not load the default credentials') ||
-    message.includes('Unable to detect a Project Id')
+    combinedMessage.includes('permission_denied') ||
+    combinedMessage.includes('insufficient-permission') ||
+    combinedMessage.includes('insufficient permission') ||
+    combinedMessage.includes('identitytoolkit.googleapis.com') ||
+    combinedMessage.includes('console.developers.google.com/apis/api/identitytoolkit') ||
+    combinedMessage.includes('api has not been used in project') ||
+    combinedMessage.includes('service_disabled') ||
+    combinedMessage.includes('iam_permission_denied') ||
+    combinedMessage.includes('iam.serviceaccounts') ||
+    combinedMessage.includes('could not load the default credentials') ||
+    combinedMessage.includes('unable to detect a project id') ||
+    combinedMessage.includes('failed to determine service account') ||
+    combinedMessage.includes('firestore.googleapis.com')
   );
 }

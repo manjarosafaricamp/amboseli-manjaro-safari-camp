@@ -1,13 +1,20 @@
 export type SiteContentSectionKey =
   | 'hero'
   | 'welcome'
+  | 'whoWeAre'
+  | 'whyStay'
   | 'about'
   | 'dining'
+  | 'ourCamp'
   | 'location'
   | 'contact'
+  | 'navigation'
+  | 'footer'
+  | 'pageCopy'
   | 'seo';
 
 export interface HeroContent {
+  eyebrowLabel?: string;
   headline: string;
   subheadline: string;
   tagline: string;
@@ -15,6 +22,8 @@ export interface HeroContent {
   fallbackImageUrl: string;
   secondaryImageUrl: string;
   imageUrls?: string[];
+  heroPhotoAltText?: string;
+  heroPhotoCaption?: string;
   desktopFocalX?: number;
   desktopFocalY?: number;
   mobileFocalX?: number;
@@ -30,42 +39,123 @@ export interface WelcomeContent {
   title: string;
   body: string;
   highlightQuote: string;
+  ctaLabel?: string;
   imageUrl: string;
+  imageAltText?: string;
+  imageCaption?: string;
   imageUrls?: string[];
 }
 
+export interface WhoWeAreContent {
+  kicker: string;
+  heading: string;
+  body: string;
+  supportingLine: string;
+  imageUrl?: string;
+  imageAltText?: string;
+  imageCaption?: string;
+  ctaLabel?: string;
+  ctaTo?: string;
+}
+
+export interface WhyStayAttraction {
+  id: string;
+  title: string;
+  description: string;
+  imageUrl?: string;
+  imageAltText?: string;
+  imageCaption?: string;
+}
+
+export interface WhyStayContent {
+  kicker: string;
+  heading: string;
+  intro?: string;
+  attractions: WhyStayAttraction[];
+  wildlifeKicker: string;
+  wildlifeHeading: string;
+  wildlifeIntro: string;
+  wildlifeCtaLabel?: string;
+}
+
+export interface WildlifeItem {
+  id: string;
+  name: string;
+  description: string;
+  imageUrl?: string;
+  altText?: string;
+  caption?: string;
+  published: boolean;
+  sortOrder: number;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
 export interface AboutContent {
+  eyebrowLabel?: string;
   storyTitle: string;
   storyBody: string;
   storyConfigured: boolean;
+  pillarOneLabel?: string;
   philosophyTitle: string;
   philosophyBody: string;
+  pillarTwoLabel?: string;
   wildlifeSectionTitle: string;
   wildlifeSectionBody: string;
+  pillarThreeLabel?: string;
   regionTitle: string;
   regionBody: string;
+  whyVisitEyebrow?: string;
   whyVisitTitle: string;
   whyVisitPoints: string[];
   heroImageUrl: string;
+  heroImageAltText?: string;
   editorialImageUrl: string;
+  editorialImageAltText?: string;
   imageUrls?: string[];
 }
 
 export interface DiningContent {
+  eyebrowLabel?: string;
   headline: string;
   intro: string;
+  environmentLabel?: string;
   environmentTitle: string;
   environmentDescription: string;
+  mealInformationLabel?: string;
   mealInformationTitle: string;
   mealInformation: string;
+  arrangementsLabel?: string;
   arrangementsTitle: string;
   arrangementsNote: string;
   heroImageUrl: string;
+  heroImageAltText?: string;
   secondaryImageUrl: string;
+  secondaryImageAltText?: string;
   imageUrls?: string[];
 }
 
+export interface CampFacilityHighlight {
+  id: string;
+  iconKey?: 'eye' | 'mountain' | 'mapPin' | 'compass';
+  title: string;
+  description: string;
+}
+
+export interface OurCampContent {
+  eyebrowLabel: string;
+  headline: string;
+  intro: string;
+  highlightsEyebrow: string;
+  highlightsHeadline: string;
+  facilities: CampFacilityHighlight[];
+  wildlifeEyebrow: string;
+  wildlifeHeadline: string;
+  wildlifeIntro: string;
+}
+
 export interface LocationContent {
+  eyebrowLabel?: string;
   regionName: string;
   regionDescription: string;
   verifiedAddress: string;
@@ -75,17 +165,75 @@ export interface LocationContent {
   directionsText: string;
   nearbyAttractions: string[];
   travelInfo: string;
+  homeImageUrl?: string;
+  homeImageAltText?: string;
+  homeImageCaption?: string;
   conservancyImageUrls?: string[];
   viewpointsImageUrls?: string[];
   facilitiesImageUrls?: string[];
 }
 
 export interface ContactContent {
+  eyebrowLabel?: string;
+  pageHeadline?: string;
+  formTitle?: string;
+  formSubtitle?: string;
   officialPhone: string;
   whatsappNumber: string;
   officialEmail: string;
   reservationHours: string;
   responseNote: string;
+}
+
+export interface NavLinkItem {
+  label: string;
+  to: string;
+}
+
+export interface NavigationContent {
+  brandWordmark: string;
+  links: NavLinkItem[];
+  ctaLabel: string;
+  ctaTo: string;
+}
+
+export interface FooterContent {
+  brandTitle: string;
+  brandSubtitle: string;
+  secondaryBrand: string;
+  exploreHeading: string;
+  enquiriesHeading: string;
+  exploreLinks: NavLinkItem[];
+  bottomLinks: NavLinkItem[];
+  copyrightNotice: string;
+}
+
+export interface PageCopyContent {
+  homeAccommodationEyebrow: string;
+  homeAccommodationHeading: string;
+  homeAccommodationEmptyTitle: string;
+  homeAccommodationEmptyBody: string;
+  homeGalleryEyebrow: string;
+  homeGalleryHeading: string;
+  homeLocationEyebrow: string;
+  homeLocationHeading: string;
+  homeCtaEyebrow: string;
+  homeCtaHeading: string;
+  homeCtaBody: string;
+  homeCtaButtonLabel: string;
+  accommodationEyebrow: string;
+  accommodationHeadline: string;
+  accommodationIntro: string;
+  accommodationEmptyTitle: string;
+  accommodationEmptyBody: string;
+  galleryEyebrow: string;
+  galleryHeadline: string;
+  galleryIntro: string;
+}
+
+export interface RouteSeoEntry {
+  title: string;
+  description: string;
 }
 
 export interface SeoContent {
@@ -97,12 +245,21 @@ export interface SeoContent {
   canonicalUrl: string;
   sitePublished: boolean;
   maintenanceMessage: string;
+  pageSeo?: Record<string, RouteSeoEntry>;
 }
 
 export interface SiteContentDoc<T = Record<string, unknown>> {
   id: SiteContentSectionKey;
   sectionKey: SiteContentSectionKey;
   published: boolean;
+  data: T;
+  updatedBy?: string;
+  updatedAt?: unknown;
+}
+
+export interface SiteDraftDoc<T = Record<string, unknown>> {
+  id: SiteContentSectionKey;
+  sectionKey: SiteContentSectionKey;
   data: T;
   updatedBy?: string;
   updatedAt?: unknown;

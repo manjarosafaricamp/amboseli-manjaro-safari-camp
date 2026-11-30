@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { RefreshCw, Shield, Trash2, UserPlus } from 'lucide-react';
 import { useCampData } from '../../contexts/CampDataContext';
+import { CmsSectionActions } from '../../components/CmsSectionActions';
 import { validateCanonicalUrl } from '../../lib/mediaUrls';
 import {
   DEFAULT_PERMISSIONS_BY_ROLE,
@@ -10,10 +11,23 @@ import {
   StaffRole,
 } from '../../types/cms';
 
+const EDITABLE_SEO_ROUTES = [
+  { path: '/about', label: 'About Page (/about)' },
+  { path: '/accommodation', label: 'Accommodation Page (/accommodation)' },
+  { path: '/our-camp', label: 'Our Camp Page (/our-camp)' },
+  { path: '/experiences', label: 'Experiences Page (/experiences)' },
+  { path: '/dining', label: 'Dining & Viewing Deck (/dining)' },
+  { path: '/gallery', label: 'Gallery Page (/gallery)' },
+  { path: '/location', label: 'Location Page (/location)' },
+  { path: '/contact', label: 'Contact & Booking (/contact)' },
+] as const;
+
 export const AdminSeoStaffTab: React.FC<{ mode: 'seo' | 'staff' }> = ({ mode }) => {
   const {
-    seo,
-    saveSiteSection,
+    liveSections,
+    draftSections,
+    saveSiteDraft,
+    publishSiteDraft,
     isPrimaryOwner,
     claimsStatus,
     staffInvites,
@@ -26,7 +40,9 @@ export const AdminSeoStaffTab: React.FC<{ mode: 'seo' | 'staff' }> = ({ mode }) 
     syncStaffClaims,
   } = useCampData();
 
-  const [seoDraft, setSeoDraft] = useState<SeoContent>(seo);
+  const [seoDraft, setSeoDraft] = useState<SeoContent>(
+    draftSections.seo ?? liveSections.seo
+  );
   const [seoSaving, setSeoSaving] = useState(false);
   const [seoNotice, setSeoNotice] = useState<string | null>(null);
   const [seoError, setSeoError] = useState<string | null>(null);
@@ -42,37 +58,43 @@ export const AdminSeoStaffTab: React.FC<{ mode: 'seo' | 'staff' }> = ({ mode }) 
   const [staffError, setStaffError] = useState<string | null>(null);
   const [syncingUid, setSyncingUid] = useState<string | null>(null);
 
-  useEffect(() => setSeoDraft(seo), [seo]);
+  useEffect(() => {
+    setSeoDraft(draftSections.seo ?? liveSections.seo);
+  }, [draftSections.seo, liveSections.seo]);
 
   const handleRolePresetChange = (nextRole: StaffRole) => {
     setInviteRole(nextRole);
     setInvitePerms({ ...DEFAULT_PERMISSIONS_BY_ROLE[nextRole] });
   };
 
-  const handleSaveSeo = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const persistSeo = async (publishMode: 'draft' | 'publish'): Promise<boolean> => {
     setSeoNotice(null);
     setSeoError(null);
 
     const canonicalCheck = validateCanonicalUrl(seoDraft.canonicalUrl);
     if (!canonicalCheck.valid) {
       setSeoError(canonicalCheck.error || 'Canonical URL must be a valid https:// URL.');
-      return;
+      return false;
     }
+
+    const payload = {
+      ...seoDraft,
+      canonicalUrl: canonicalCheck.normalizedUrl,
+    } as unknown as Record<string, unknown>;
 
     setSeoSaving(true);
     try {
-      await saveSiteSection(
-        'seo',
-        { ...seoDraft, canonicalUrl: canonicalCheck.normalizedUrl } as unknown as Record<
-          string,
-          unknown
-        >,
-        true
-      );
-      setSeoNotice('SEO metadata and website publishing settings saved.');
+      if (publishMode === 'draft') {
+        await saveSiteDraft('seo', payload);
+        setSeoNotice('SEO metadata saved as a draft. Click Preview Changes to test titles and descriptions.');
+      } else {
+        await publishSiteDraft('seo', payload);
+        setSeoNotice('SEO metadata and website publishing settings published live.');
+      }
+      return true;
     } catch (err) {
       setSeoError(err instanceof Error ? err.message : 'Unable to save SEO settings.');
+      return false;
     } finally {
       setSeoSaving(false);
     }
@@ -114,17 +136,14 @@ export const AdminSeoStaffTab: React.FC<{ mode: 'seo' | 'staff' }> = ({ mode }) 
 
   if (mode === 'seo') {
     return (
-      <form
-        onSubmit={handleSaveSeo}
-        className="bg-white border border-[#1D201D]/12 p-6 md:p-8 max-w-4xl space-y-6"
-      >
+      <div className="bg-white border border-[#1D201D]/12 p-6 md:p-8 max-w-4xl space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-[#1D201D]/10">
           <div>
             <h3 className="font-serif text-2xl text-[#1B3328]">
               Search Engine Optimization &amp; Publishing
             </h3>
             <p className="text-xs text-[#6C523B] mt-1">
-              Controls page titles, OpenGraph share metadata, and public website availability.
+              Controls global and per-page titles, OpenGraph metadata, and public website availability.
             </p>
           </div>
           <label className="inline-flex items-center gap-2.5 text-xs font-semibold text-[#1B3328]">
@@ -138,13 +157,13 @@ export const AdminSeoStaffTab: React.FC<{ mode: 'seo' | 'staff' }> = ({ mode }) 
         </div>
 
         {seoError && (
-          <div className="p-3.5 bg-red-50 border border-red-200 text-xs font-medium text-red-900">
+          <div role="alert" className="p-3.5 bg-red-50 border border-red-200 text-xs font-medium text-red-900">
             {seoError}
           </div>
         )}
 
         {seoNotice && (
-          <div className="p-3.5 bg-[#1B3328]/10 border border-[#1B3328]/25 text-xs font-medium text-[#1B3328]">
+          <div role="status" className="p-3.5 bg-[#1B3328]/10 border border-[#1B3328]/25 text-xs font-medium text-[#1B3328]">
             {seoNotice}
           </div>
         )}
@@ -152,7 +171,7 @@ export const AdminSeoStaffTab: React.FC<{ mode: 'seo' | 'staff' }> = ({ mode }) 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
           <div>
             <label className="block text-xs uppercase tracking-wider text-[#6C523B] mb-1.5">
-              Site Title
+              Homepage / Default Site Title
             </label>
             <input
               type="text"
@@ -163,7 +182,7 @@ export const AdminSeoStaffTab: React.FC<{ mode: 'seo' | 'staff' }> = ({ mode }) 
           </div>
           <div>
             <label className="block text-xs uppercase tracking-wider text-[#6C523B] mb-1.5">
-              OpenGraph Title
+              OpenGraph Share Title
             </label>
             <input
               type="text"
@@ -176,7 +195,7 @@ export const AdminSeoStaffTab: React.FC<{ mode: 'seo' | 'staff' }> = ({ mode }) 
 
         <div>
           <label className="block text-xs uppercase tracking-wider text-[#6C523B] mb-1.5">
-            Meta Description (120–160 characters recommended)
+            Homepage Meta Description (120–160 characters recommended)
           </label>
           <textarea
             rows={2}
@@ -240,16 +259,72 @@ export const AdminSeoStaffTab: React.FC<{ mode: 'seo' | 'staff' }> = ({ mode }) 
           </div>
         )}
 
-        <div className="flex justify-end">
-          <button
-            type="submit"
-            disabled={seoSaving}
-            className="px-6 py-2.5 bg-[#1B3328] text-[#F6F3EC] text-xs tracking-[0.16em] uppercase cursor-pointer"
-          >
-            {seoSaving ? 'Saving...' : 'Save SEO & Publishing'}
-          </button>
+        {/* Per-Page SEO Titles & Meta Descriptions */}
+        <div className="pt-4 border-t border-[#1D201D]/10 space-y-4">
+          <div>
+            <h4 className="font-serif text-xl text-[#1B3328]">
+              Per-Page SEO Titles &amp; Meta Descriptions
+            </h4>
+            <p className="text-xs text-[#6C523B] mt-0.5">
+              Customize browser tab titles and search engine descriptions for each public page.
+            </p>
+          </div>
+          <div className="space-y-3">
+            {EDITABLE_SEO_ROUTES.map(({ path, label }) => {
+              const entry = seoDraft.pageSeo?.[path] || { title: '', description: '' };
+              const updateEntry = (field: 'title' | 'description', value: string) => {
+                setSeoDraft((prev) => ({
+                  ...prev,
+                  pageSeo: {
+                    ...(prev.pageSeo || {}),
+                    [path]: {
+                      ...(prev.pageSeo?.[path] || { title: '', description: '' }),
+                      [field]: value,
+                    },
+                  },
+                }));
+              };
+              return (
+                <div
+                  key={path}
+                  className="bg-[#F6F3EC] border border-[#1D201D]/10 p-4 space-y-2.5"
+                >
+                  <p className="text-xs font-semibold uppercase tracking-wider text-[#1B3328]">
+                    {label}
+                  </p>
+                  <input
+                    type="text"
+                    value={entry.title}
+                    onChange={(e) => updateEntry('title', e.target.value)}
+                    placeholder="Page Title"
+                    className="w-full px-3 py-2 bg-white border border-[#1D201D]/15 text-sm"
+                  />
+                  <textarea
+                    rows={2}
+                    value={entry.description}
+                    onChange={(e) => updateEntry('description', e.target.value)}
+                    placeholder="Meta description"
+                    className="w-full px-3 py-2 bg-white border border-[#1D201D]/15 text-xs"
+                  />
+                </div>
+              );
+            })}
+          </div>
         </div>
-      </form>
+
+        <CmsSectionActions
+          sectionKeys={['seo']}
+          previewPath="/"
+          saving={seoSaving}
+          publishLabel="Publish SEO Settings"
+          onSaveDraft={() => persistSeo('draft')}
+          onPublishLive={() => persistSeo('publish')}
+          onAfterDiscard={() => {
+            setSeoDraft(liveSections.seo);
+            setSeoNotice('Discarded SEO draft and restored published settings.');
+          }}
+        />
+      </div>
     );
   }
 

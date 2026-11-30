@@ -7,7 +7,6 @@ import {
 } from 'firebase/auth';
 import {
   Timestamp,
-  addDoc,
   collection,
   deleteDoc,
   doc,
@@ -32,22 +31,21 @@ import {
   testFirestoreConnection,
 } from '../lib/firebase';
 import {
-  sanitizeImageUrlList,
-  validateCanonicalUrl,
-  validateImageUrlArray,
   validateMediaUrl,
   validateOptionalMediaUrl,
 } from '../lib/mediaUrls';
 import {
-  DEFAULT_ABOUT,
-  DEFAULT_CONTACT,
-  DEFAULT_DINING,
   DEFAULT_GALLERY_ITEMS,
-  DEFAULT_HERO,
-  DEFAULT_LOCATION,
-  DEFAULT_SEO,
-  DEFAULT_WELCOME,
+  DEFAULT_SPECIAL_WILDLIFE,
 } from '../lib/defaults';
+import {
+  ALL_SITE_SECTION_KEYS,
+  SiteContentStateMap,
+  createDefaultPublishedMap,
+  createDefaultSiteStateMap,
+  normalizeSectionData,
+  sanitizeSectionPayloadForWrite,
+} from '../lib/cmsNormalization';
 import {
   AboutContent,
   AccommodationItem,
@@ -57,10 +55,14 @@ import {
   DiningContent,
   EnquiryStatus,
   ExperienceItem,
+  FooterContent,
   GalleryItem,
   HeroContent,
   LocationContent,
+  NavigationContent,
+  OurCampContent,
   PRIMARY_OWNER_EMAIL,
+  PageCopyContent,
   SeoContent,
   SiteContentSectionKey,
   StaffAccount,
@@ -70,6 +72,9 @@ import {
   StaffPermissions,
   StaffRole,
   WelcomeContent,
+  WhoWeAreContent,
+  WhyStayContent,
+  WildlifeItem,
 } from '../types/cms';
 
 const INVITE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
@@ -105,49 +110,6 @@ function normalizeClientPermissions(
     canManageStaff: false,
   };
 }
-
-function clampFocalCoord(value: unknown, fallback = 50): number {
-  if (typeof value !== 'number' || !Number.isFinite(value)) return fallback;
-  return Math.max(0, Math.min(100, Math.round(value)));
-}
-
-function upgradeExactLegacyString(
-  value: unknown,
-  legacyMap: Record<string, string>
-): string | undefined {
-  if (typeof value !== 'string') return undefined;
-  const trimmed = value.trim();
-  if (trimmed in legacyMap) {
-    return legacyMap[trimmed];
-  }
-  return value;
-}
-
-const LEGACY_HERO_HEADLINES: Record<string, string> = {
-  'MANJARO WILDLIFE ECO CAMP': DEFAULT_HERO.headline,
-  'Manjaro Wildlife Eco Camp': DEFAULT_HERO.headline,
-};
-
-const LEGACY_HERO_SUBHEADLINES: Record<string, string> = {
-  'Where the Wilderness Meets Timeless Luxury.': DEFAULT_HERO.subheadline,
-};
-
-const LEGACY_HERO_TAGLINES: Record<string, string> = {
-  'Experience Nature. Discover the Wild.': DEFAULT_HERO.tagline,
-};
-
-const LEGACY_ABOUT_TITLES: Record<string, string> = {
-  'Manjaro Wildlife Eco Camp': DEFAULT_ABOUT.storyTitle,
-  'MANJARO WILDLIFE ECO CAMP': DEFAULT_ABOUT.storyTitle,
-};
-
-const LEGACY_WHY_VISIT_TITLES: Record<string, string> = {
-  'Why Guests Choose Manjaro': DEFAULT_ABOUT.whyVisitTitle,
-};
-
-const LEGACY_SEO_TITLES: Record<string, string> = {
-  'Manjaro Wildlife Eco Camp – Amboseli Tented Camp, Kenya': DEFAULT_SEO.siteTitle,
-};
 
 function getInviteExpiresAtMs(expiresAt: unknown): number | null {
   if (!expiresAt) return null;
@@ -243,15 +205,28 @@ interface CampDataContextValue {
   signOutUser: () => Promise<void>;
   refreshSessionClaims: () => Promise<StaffClaimsStatus>;
 
-  // Public & CMS Content
+  // Effective Public & Preview CMS Content
   hero: HeroContent;
   welcome: WelcomeContent;
+  whoWeAre: WhoWeAreContent;
+  whyStay: WhyStayContent;
   about: AboutContent;
   dining: DiningContent;
+  ourCamp: OurCampContent;
   location: LocationContent;
   contact: ContactContent;
+  navigation: NavigationContent;
+  footer: FooterContent;
+  pageCopy: PageCopyContent;
   seo: SeoContent;
+  liveSections: SiteContentStateMap;
+  draftSections: Partial<SiteContentStateMap>;
+  draftSectionKeys: SiteContentSectionKey[];
+  previewMode: boolean;
+  setPreviewMode: (enabled: boolean) => void;
   siteSectionsPublished: Record<SiteContentSectionKey, boolean>;
+  wildlife: WildlifeItem[];
+  hasDbWildlife: boolean;
   accommodations: AccommodationItem[];
   experiences: ExperienceItem[];
   gallery: GalleryItem[];
@@ -266,6 +241,21 @@ interface CampDataContextValue {
     data: T,
     published?: boolean
   ) => Promise<void>;
+  saveSiteDraft: <T extends Record<string, unknown>>(
+    sectionKey: SiteContentSectionKey,
+    data: T
+  ) => Promise<void>;
+  discardSiteDraft: (sectionKey: SiteContentSectionKey) => Promise<void>;
+  publishSiteDraft: <T extends Record<string, unknown>>(
+    sectionKey: SiteContentSectionKey,
+    data?: T
+  ) => Promise<void>;
+  publishAllDrafts: () => Promise<number>;
+  saveWildlifeItem: (
+    item: Omit<WildlifeItem, 'id' | 'createdAt' | 'updatedAt'>,
+    existingId?: string
+  ) => Promise<string>;
+  deleteWildlifeItem: (id: string) => Promise<void>;
   saveAccommodation: (
     item: Omit<AccommodationItem, 'id' | 'createdAt' | 'updatedAt'>,
     existingId?: string
@@ -316,6 +306,8 @@ interface CampDataContextValue {
   syncStaffClaims: (uid: string) => Promise<void>;
 }
 
+const PREVIEW_STORAGE_KEY = 'manjaro_cms_preview_mode';
+
 const CampDataContext = createContext<CampDataContextValue | null>(null);
 
 export const CampDataProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -326,25 +318,20 @@ export const CampDataProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const [staffAccount, setStaffAccount] = useState<StaffAccount | null>(null);
   const [claimsStatus, setClaimsStatus] = useState<StaffClaimsStatus>(DEFAULT_CLAIMS_STATUS);
 
-  const [hero, setHero] = useState<HeroContent>(DEFAULT_HERO);
-  const [welcome, setWelcome] = useState<WelcomeContent>(DEFAULT_WELCOME);
-  const [about, setAbout] = useState<AboutContent>(DEFAULT_ABOUT);
-  const [dining, setDining] = useState<DiningContent>(DEFAULT_DINING);
-  const [location, setLocation] = useState<LocationContent>(DEFAULT_LOCATION);
-  const [contact, setContact] = useState<ContactContent>(DEFAULT_CONTACT);
-  const [seo, setSeo] = useState<SeoContent>(DEFAULT_SEO);
+  const [liveSections, setLiveSections] = useState<SiteContentStateMap>(
+    createDefaultSiteStateMap
+  );
+  const [draftSections, setDraftSections] = useState<Partial<SiteContentStateMap>>({});
+  const [previewModeState, setPreviewModeState] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    return window.sessionStorage.getItem(PREVIEW_STORAGE_KEY) === '1';
+  });
   const [siteSectionsPublished, setSiteSectionsPublished] = useState<
     Record<SiteContentSectionKey, boolean>
-  >({
-    hero: true,
-    welcome: true,
-    about: true,
-    dining: true,
-    location: true,
-    contact: true,
-    seo: true,
-  });
+  >(createDefaultPublishedMap);
 
+  const [wildlifeFromDb, setWildlifeFromDb] = useState<WildlifeItem[]>([]);
+  const [hasDbWildlife, setHasDbWildlife] = useState(false);
   const [accommodations, setAccommodations] = useState<AccommodationItem[]>([]);
   const [experiences, setExperiences] = useState<ExperienceItem[]>([]);
   const [galleryFromDb, setGalleryFromDb] = useState<GalleryItem[]>([]);
@@ -428,9 +415,15 @@ export const CampDataProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       try {
         const sessionRes = await callStaffApi<{
           authorized: boolean;
+          code?: string;
+          error?: string;
           refreshRequired?: boolean;
         }>(firebaseUser, '/api/staff/verify-session', {});
-        if (sessionRes.refreshRequired) {
+        if (sessionRes.code === 'ADMIN_IAM_REQUIRED') {
+          iamBlockedReason =
+            sessionRes.error ||
+            'Firestore Security Rules RBAC active (Starter Tier).';
+        } else if (sessionRes.refreshRequired) {
           await firebaseUser.getIdToken(true);
         }
       } catch (err) {
@@ -723,15 +716,8 @@ export const CampDataProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     const unsubSite = onSnapshot(
       siteQuery,
       (snapshot) => {
-        const pubMap: Record<SiteContentSectionKey, boolean> = {
-          hero: true,
-          welcome: true,
-          about: true,
-          dining: true,
-          location: true,
-          contact: true,
-          seo: true,
-        };
+        const nextMap = createDefaultSiteStateMap();
+        const pubMap = createDefaultPublishedMap();
 
         snapshot.forEach((docSnap) => {
           const val = docSnap.data() as {
@@ -739,110 +725,40 @@ export const CampDataProvider: React.FC<{ children: React.ReactNode }> = ({ chil
             published: boolean;
             data: Record<string, unknown>;
           };
+          if (!ALL_SITE_SECTION_KEYS.includes(val.sectionKey)) return;
           pubMap[val.sectionKey] = val.published;
-          switch (val.sectionKey) {
-            case 'hero': {
-              const incoming = val.data as Partial<HeroContent>;
-              setHero({
-                ...DEFAULT_HERO,
-                ...incoming,
-                headline:
-                  upgradeExactLegacyString(incoming.headline, LEGACY_HERO_HEADLINES) ||
-                  DEFAULT_HERO.headline,
-                subheadline:
-                  upgradeExactLegacyString(incoming.subheadline, LEGACY_HERO_SUBHEADLINES) ||
-                  DEFAULT_HERO.subheadline,
-                tagline:
-                  upgradeExactLegacyString(incoming.tagline, LEGACY_HERO_TAGLINES) ||
-                  DEFAULT_HERO.tagline,
-                primaryCtaLabel:
-                  incoming.primaryCtaLabel === 'Make an Enquiry'
-                    ? DEFAULT_HERO.primaryCtaLabel
-                    : incoming.primaryCtaLabel || DEFAULT_HERO.primaryCtaLabel,
-                secondaryCtaLabel:
-                  incoming.secondaryCtaLabel === 'Explore the Camp'
-                    ? DEFAULT_HERO.secondaryCtaLabel
-                    : incoming.secondaryCtaLabel || DEFAULT_HERO.secondaryCtaLabel,
-                tertiaryCtaLabel:
-                  incoming.tertiaryCtaLabel === 'Discover Accommodation'
-                    ? DEFAULT_HERO.tertiaryCtaLabel
-                    : incoming.tertiaryCtaLabel || DEFAULT_HERO.tertiaryCtaLabel,
-                imageUrls: sanitizeImageUrlList(incoming.imageUrls, 20),
-                desktopFocalX: clampFocalCoord(incoming.desktopFocalX, 50),
-                desktopFocalY: clampFocalCoord(incoming.desktopFocalY, 50),
-                mobileFocalX: clampFocalCoord(incoming.mobileFocalX, 50),
-                mobileFocalY: clampFocalCoord(incoming.mobileFocalY, 50),
-              });
-              break;
-            }
-            case 'welcome': {
-              const incomingWelcome = val.data as Partial<WelcomeContent>;
-              setWelcome({
-                ...DEFAULT_WELCOME,
-                ...incomingWelcome,
-                imageUrls: sanitizeImageUrlList(incomingWelcome.imageUrls, 20),
-              });
-              break;
-            }
-            case 'about': {
-              const incomingAbout = val.data as Partial<AboutContent>;
-              setAbout({
-                ...DEFAULT_ABOUT,
-                ...incomingAbout,
-                imageUrls: sanitizeImageUrlList(incomingAbout.imageUrls, 20),
-                storyTitle:
-                  upgradeExactLegacyString(incomingAbout.storyTitle, LEGACY_ABOUT_TITLES) ||
-                  DEFAULT_ABOUT.storyTitle,
-                whyVisitTitle:
-                  upgradeExactLegacyString(incomingAbout.whyVisitTitle, LEGACY_WHY_VISIT_TITLES) ||
-                  DEFAULT_ABOUT.whyVisitTitle,
-              });
-              break;
-            }
-            case 'dining': {
-              const incomingDining = val.data as Partial<DiningContent>;
-              setDining({
-                ...DEFAULT_DINING,
-                ...incomingDining,
-                imageUrls: sanitizeImageUrlList(incomingDining.imageUrls, 20),
-              });
-              break;
-            }
-            case 'location': {
-              const incomingLoc = val.data as Partial<LocationContent>;
-              setLocation({
-                ...DEFAULT_LOCATION,
-                ...incomingLoc,
-                conservancyImageUrls: sanitizeImageUrlList(incomingLoc.conservancyImageUrls, 24),
-                viewpointsImageUrls: sanitizeImageUrlList(incomingLoc.viewpointsImageUrls, 24),
-                facilitiesImageUrls: sanitizeImageUrlList(incomingLoc.facilitiesImageUrls, 24),
-              });
-              break;
-            }
-            case 'contact':
-              setContact({ ...DEFAULT_CONTACT, ...(val.data as Partial<ContactContent>) });
-              break;
-            case 'seo': {
-              const incomingSeo = val.data as Partial<SeoContent>;
-              setSeo({
-                ...DEFAULT_SEO,
-                ...incomingSeo,
-                siteTitle:
-                  upgradeExactLegacyString(incomingSeo.siteTitle, LEGACY_SEO_TITLES) ||
-                  DEFAULT_SEO.siteTitle,
-                ogTitle:
-                  upgradeExactLegacyString(incomingSeo.ogTitle, LEGACY_SEO_TITLES) ||
-                  DEFAULT_SEO.ogTitle,
-              });
-              break;
-            }
-          }
+          (nextMap as unknown as Record<string, unknown>)[val.sectionKey] = normalizeSectionData(
+            val.sectionKey,
+            val.data || {}
+          );
         });
+
+        setLiveSections(nextMap);
         setSiteSectionsPublished(pubMap);
         setDataLoaded(true);
       },
       (error) => {
         handleFirestoreError(error, OperationType.LIST, 'siteContent');
+      }
+    );
+
+    const wildQuery = isActiveStaff
+      ? collection(db, 'wildlife')
+      : query(collection(db, 'wildlife'), where('published', '==', true));
+
+    const unsubWild = onSnapshot(
+      wildQuery,
+      (snapshot) => {
+        const list = snapshot.docs.map((d) => ({
+          id: d.id,
+          ...(d.data() as Omit<WildlifeItem, 'id'>),
+        }));
+        list.sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
+        setHasDbWildlife(snapshot.docs.length > 0);
+        setWildlifeFromDb(list);
+      },
+      (error) => {
+        handleFirestoreError(error, OperationType.LIST, 'wildlife');
       }
     );
 
@@ -906,10 +822,44 @@ export const CampDataProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
     return () => {
       unsubSite();
+      unsubWild();
       unsubAcc();
       unsubExp();
       unsubGal();
     };
+  }, [authReady, isActiveStaff]);
+
+  // Staff-only persistent CMS drafts listener (never exposed publicly)
+  useEffect(() => {
+    if (!authReady || !isActiveStaff) {
+      setDraftSections({});
+      return;
+    }
+
+    const unsubDrafts = onSnapshot(
+      collection(db, 'siteDrafts'),
+      (snapshot) => {
+        const nextDrafts: Partial<SiteContentStateMap> = {};
+        snapshot.forEach((docSnap) => {
+          const val = docSnap.data() as {
+            sectionKey?: SiteContentSectionKey;
+            data?: Record<string, unknown>;
+          };
+          const key = val.sectionKey || (docSnap.id as SiteContentSectionKey);
+          if (!ALL_SITE_SECTION_KEYS.includes(key)) return;
+          (nextDrafts as unknown as Record<string, unknown>)[key] = normalizeSectionData(
+            key,
+            val.data || {}
+          );
+        });
+        setDraftSections(nextDrafts);
+      },
+      (error) => {
+        handleFirestoreError(error, OperationType.LIST, 'siteDrafts');
+      }
+    );
+
+    return () => unsubDrafts();
   }, [authReady, isActiveStaff]);
 
   // Booking enquiries listener (strictly authorized staff only)
@@ -1011,13 +961,15 @@ export const CampDataProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     }
     let iamReason: string | null = null;
     try {
-      const res = await callStaffApi<{ refreshRequired?: boolean }>(
-        user,
-        '/api/staff/verify-session',
-        {}
-      );
-      if (res.refreshRequired) {
-        await user.getIdToken(true);
+      const res = await callStaffApi<{
+        code?: string;
+        error?: string;
+        refreshRequired?: boolean;
+      }>(user, '/api/staff/verify-session', {});
+      if (res.code === 'ADMIN_IAM_REQUIRED') {
+        iamReason =
+          res.error ||
+          'Firestore Security Rules RBAC active (Starter Tier).';
       } else {
         await user.getIdToken(true);
       }
@@ -1039,94 +991,96 @@ export const CampDataProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     return nextStatus;
   }, [user, callStaffApi]);
 
+  const setPreviewMode = useCallback((enabled: boolean) => {
+    setPreviewModeState(enabled);
+    if (typeof window !== 'undefined') {
+      if (enabled) {
+        window.sessionStorage.setItem(PREVIEW_STORAGE_KEY, '1');
+      } else {
+        window.sessionStorage.removeItem(PREVIEW_STORAGE_KEY);
+      }
+    }
+  }, []);
+
+  const previewMode = Boolean(previewModeState && isActiveStaff);
+
+  const effectiveSections = useMemo<SiteContentStateMap>(() => {
+    if (!previewMode) return liveSections;
+    return {
+      hero: draftSections.hero ?? liveSections.hero,
+      welcome: draftSections.welcome ?? liveSections.welcome,
+      whoWeAre: draftSections.whoWeAre ?? liveSections.whoWeAre,
+      whyStay: draftSections.whyStay ?? liveSections.whyStay,
+      about: draftSections.about ?? liveSections.about,
+      dining: draftSections.dining ?? liveSections.dining,
+      ourCamp: draftSections.ourCamp ?? liveSections.ourCamp,
+      location: draftSections.location ?? liveSections.location,
+      contact: draftSections.contact ?? liveSections.contact,
+      navigation: draftSections.navigation ?? liveSections.navigation,
+      footer: draftSections.footer ?? liveSections.footer,
+      pageCopy: draftSections.pageCopy ?? liveSections.pageCopy,
+      seo: draftSections.seo ?? liveSections.seo,
+    };
+  }, [previewMode, liveSections, draftSections]);
+
+  const {
+    hero,
+    welcome,
+    whoWeAre,
+    whyStay,
+    about,
+    dining,
+    ourCamp,
+    location,
+    contact,
+    navigation,
+    footer,
+    pageCopy,
+    seo,
+  } = effectiveSections;
+
+  const draftSectionKeys = useMemo(
+    () =>
+      ALL_SITE_SECTION_KEYS.filter((key) =>
+        Boolean(draftSections[key as keyof SiteContentStateMap])
+      ),
+    [draftSections]
+  );
+
+  const saveSiteDraft = useCallback(
+    async <T extends Record<string, unknown>>(sectionKey: SiteContentSectionKey, data: T) => {
+      const sanitizedData = sanitizeSectionPayloadForWrite(sectionKey, data);
+      const path = `siteDrafts/${sectionKey}`;
+      try {
+        await setDoc(doc(db, 'siteDrafts', sectionKey), {
+          sectionKey,
+          data: sanitizedData,
+          updatedBy: user?.email || user?.uid || 'management',
+          updatedAt: serverTimestamp(),
+        });
+      } catch (err) {
+        handleFirestoreError(err, OperationType.WRITE, path);
+      }
+    },
+    [user]
+  );
+
+  const discardSiteDraft = useCallback(async (sectionKey: SiteContentSectionKey) => {
+    const path = `siteDrafts/${sectionKey}`;
+    try {
+      await deleteDoc(doc(db, 'siteDrafts', sectionKey));
+    } catch (err) {
+      handleFirestoreError(err, OperationType.DELETE, path);
+    }
+  }, []);
+
   const saveSiteSection = useCallback(
     async <T extends Record<string, unknown>>(
       sectionKey: SiteContentSectionKey,
       data: T,
       published = true
     ) => {
-      const sanitizedData: Record<string, unknown> = { ...data };
-      const validateSectionField = (
-        field: string,
-        kind: 'image' | 'video' | 'canonical'
-      ) => {
-        if (!(field in sanitizedData) || sanitizedData[field] === undefined) return;
-        const raw = String(sanitizedData[field] ?? '');
-        const check =
-          kind === 'canonical'
-            ? validateCanonicalUrl(raw)
-            : validateOptionalMediaUrl(raw, kind);
-        if (!check.valid) {
-          throw new Error(check.error || `Invalid URL in ${field}.`);
-        }
-        sanitizedData[field] = check.normalizedUrl;
-      };
-
-      if (sectionKey === 'hero') {
-        validateSectionField('videoUrl', 'video');
-        validateSectionField('fallbackImageUrl', 'image');
-        validateSectionField('secondaryImageUrl', 'image');
-        if ('imageUrls' in sanitizedData) {
-          sanitizedData.imageUrls = validateImageUrlArray(sanitizedData.imageUrls, 'Hero Gallery', 20);
-        }
-        if ('desktopFocalX' in sanitizedData) {
-          sanitizedData.desktopFocalX = clampFocalCoord(sanitizedData.desktopFocalX, 50);
-        }
-        if ('desktopFocalY' in sanitizedData) {
-          sanitizedData.desktopFocalY = clampFocalCoord(sanitizedData.desktopFocalY, 50);
-        }
-        if ('mobileFocalX' in sanitizedData) {
-          sanitizedData.mobileFocalX = clampFocalCoord(sanitizedData.mobileFocalX, 50);
-        }
-        if ('mobileFocalY' in sanitizedData) {
-          sanitizedData.mobileFocalY = clampFocalCoord(sanitizedData.mobileFocalY, 50);
-        }
-        if (typeof sanitizedData.heroPhotoLabel === 'string') {
-          sanitizedData.heroPhotoLabel = sanitizedData.heroPhotoLabel.trim().slice(0, 140);
-        }
-      } else if (sectionKey === 'welcome') {
-        validateSectionField('imageUrl', 'image');
-        if ('imageUrls' in sanitizedData) {
-          sanitizedData.imageUrls = validateImageUrlArray(sanitizedData.imageUrls, 'Welcome Photographs', 20);
-        }
-      } else if (sectionKey === 'about') {
-        validateSectionField('heroImageUrl', 'image');
-        validateSectionField('editorialImageUrl', 'image');
-        if ('imageUrls' in sanitizedData) {
-          sanitizedData.imageUrls = validateImageUrlArray(sanitizedData.imageUrls, 'About Photographs', 20);
-        }
-      } else if (sectionKey === 'dining') {
-        validateSectionField('heroImageUrl', 'image');
-        validateSectionField('secondaryImageUrl', 'image');
-        if ('imageUrls' in sanitizedData) {
-          sanitizedData.imageUrls = validateImageUrlArray(sanitizedData.imageUrls, 'Dining Photographs', 20);
-        }
-      } else if (sectionKey === 'location') {
-        if ('conservancyImageUrls' in sanitizedData) {
-          sanitizedData.conservancyImageUrls = validateImageUrlArray(
-            sanitizedData.conservancyImageUrls,
-            'Conservancy Photographs',
-            24
-          );
-        }
-        if ('viewpointsImageUrls' in sanitizedData) {
-          sanitizedData.viewpointsImageUrls = validateImageUrlArray(
-            sanitizedData.viewpointsImageUrls,
-            'Viewing Tower & Viewpoints Photographs',
-            24
-          );
-        }
-        if ('facilitiesImageUrls' in sanitizedData) {
-          sanitizedData.facilitiesImageUrls = validateImageUrlArray(
-            sanitizedData.facilitiesImageUrls,
-            'Camp Facilities Photographs',
-            24
-          );
-        }
-      } else if (sectionKey === 'seo') {
-        validateSectionField('canonicalUrl', 'canonical');
-      }
-
+      const sanitizedData = sanitizeSectionPayloadForWrite(sectionKey, data);
       const path = `siteContent/${sectionKey}`;
       try {
         await setDoc(
@@ -1140,11 +1094,179 @@ export const CampDataProvider: React.FC<{ children: React.ReactNode }> = ({ chil
           },
           { merge: true }
         );
+        if (published && draftSections[sectionKey as keyof SiteContentStateMap]) {
+          await deleteDoc(doc(db, 'siteDrafts', sectionKey)).catch(() => undefined);
+        }
       } catch (err) {
         handleFirestoreError(err, OperationType.WRITE, path);
       }
     },
-    [user]
+    [user, draftSections]
+  );
+
+  const publishSiteDraft = useCallback(
+    async <T extends Record<string, unknown>>(sectionKey: SiteContentSectionKey, data?: T) => {
+      const payload =
+        data ??
+        (draftSections[sectionKey as keyof SiteContentStateMap] as unknown as Record<
+          string,
+          unknown
+        >) ??
+        (liveSections[sectionKey as keyof SiteContentStateMap] as unknown as Record<
+          string,
+          unknown
+        >);
+      await saveSiteSection(sectionKey, payload, true);
+    },
+    [draftSections, liveSections, saveSiteSection]
+  );
+
+  const publishAllDrafts = useCallback(async (): Promise<number> => {
+    const keys = ALL_SITE_SECTION_KEYS.filter((k) =>
+      Boolean(draftSections[k as keyof SiteContentStateMap])
+    );
+    if (keys.length === 0) return 0;
+
+    const batch = writeBatch(db);
+    for (const key of keys) {
+      const draftData = draftSections[key as keyof SiteContentStateMap] as unknown as Record<
+        string,
+        unknown
+      >;
+      const sanitized = sanitizeSectionPayloadForWrite(key, draftData);
+      batch.set(
+        doc(db, 'siteContent', key),
+        {
+          sectionKey: key,
+          published: true,
+          data: sanitized,
+          updatedBy: user?.email || user?.uid || 'management',
+          updatedAt: serverTimestamp(),
+        },
+        { merge: true }
+      );
+      batch.delete(doc(db, 'siteDrafts', key));
+    }
+
+    try {
+      await batch.commit();
+      return keys.length;
+    } catch (err) {
+      handleFirestoreError(err, OperationType.WRITE, 'siteContent');
+    }
+  }, [draftSections, user]);
+
+  const saveWildlifeItem = useCallback(
+    async (
+      item: Omit<WildlifeItem, 'id' | 'createdAt' | 'updatedAt'>,
+      existingId?: string
+    ): Promise<string> => {
+      const imgCheck = validateOptionalMediaUrl(item.imageUrl || '', 'image');
+      if (!imgCheck.valid) {
+        throw new Error(imgCheck.error || 'Wildlife photograph must be a valid HTTPS image URL.');
+      }
+
+      const payload = {
+        name: item.name.trim().slice(0, 140),
+        description: (item.description || '').trim().slice(0, 2000),
+        imageUrl: imgCheck.normalizedUrl,
+        altText: (item.altText || '').trim().slice(0, 240),
+        caption: (item.caption || '').trim().slice(0, 300),
+        published: Boolean(item.published),
+        sortOrder: Math.max(0, Math.min(1000, Math.floor(item.sortOrder || 0))),
+      };
+
+      const isStarterEdit = Boolean(existingId && existingId.startsWith('starter-') && !hasDbWildlife);
+      if (isStarterEdit && existingId) {
+        const batch = writeBatch(db);
+        for (const starter of DEFAULT_SPECIAL_WILDLIFE) {
+          const isTarget = starter.id === existingId;
+          const docRef = doc(db, 'wildlife', starter.id);
+          const itemData = isTarget
+            ? payload
+            : {
+                name: starter.name,
+                description: starter.description,
+                imageUrl: starter.imageUrl || '',
+                altText: starter.altText || '',
+                caption: starter.caption || '',
+                published: starter.published,
+                sortOrder: starter.sortOrder,
+              };
+          batch.set(docRef, {
+            ...itemData,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+        }
+        try {
+          await batch.commit();
+          return existingId;
+        } catch (err) {
+          handleFirestoreError(err, OperationType.WRITE, 'wildlife');
+        }
+      }
+
+      const docId = existingId || generateSafeDocId('wildlife');
+      const path = `wildlife/${docId}`;
+      try {
+        if (existingId && (hasDbWildlife || !existingId.startsWith('starter-'))) {
+          await updateDoc(doc(db, 'wildlife', docId), {
+            ...payload,
+            updatedAt: serverTimestamp(),
+          });
+        } else {
+          await setDoc(doc(db, 'wildlife', docId), {
+            ...payload,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+        }
+        return docId;
+      } catch (err) {
+        handleFirestoreError(err, existingId ? OperationType.UPDATE : OperationType.CREATE, path);
+      }
+    },
+    [hasDbWildlife]
+  );
+
+  const deleteWildlifeItem = useCallback(
+    async (id: string) => {
+      if (id.startsWith('starter-') && !hasDbWildlife) {
+        const batch = writeBatch(db);
+        const remaining = DEFAULT_SPECIAL_WILDLIFE.filter((s) => s.id !== id);
+        if (remaining.length === 0) {
+          throw new Error('Add another wildlife entry before removing the final starter animal.');
+        }
+        for (const starter of remaining) {
+          batch.set(doc(db, 'wildlife', starter.id), {
+            name: starter.name,
+            description: starter.description,
+            imageUrl: starter.imageUrl || '',
+            altText: starter.altText || '',
+            caption: starter.caption || '',
+            published: starter.published,
+            sortOrder: starter.sortOrder,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+        }
+        try {
+          await batch.commit();
+          return;
+        } catch (err) {
+          handleFirestoreError(err, OperationType.DELETE, `wildlife/${id}`);
+        }
+      }
+
+      const path = `wildlife/${id}`;
+      try {
+        await deleteDoc(doc(db, 'wildlife', id));
+      } catch (err) {
+        handleFirestoreError(err, OperationType.DELETE, path);
+      }
+    },
+    [hasDbWildlife]
   );
 
   const saveAccommodation = useCallback(
@@ -1337,16 +1459,23 @@ export const CampDataProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         hero.imageUrls?.includes(clean) ||
         welcome.imageUrl === clean ||
         welcome.imageUrls?.includes(clean) ||
+        whoWeAre.imageUrl === clean ||
+        whyStay.attractions?.some((a) => a.imageUrl === clean) ||
         about.heroImageUrl === clean ||
         about.editorialImageUrl === clean ||
         about.imageUrls?.includes(clean) ||
         dining.heroImageUrl === clean ||
         dining.secondaryImageUrl === clean ||
         dining.imageUrls?.includes(clean) ||
+        location.homeImageUrl === clean ||
         location.conservancyImageUrls?.includes(clean) ||
         location.viewpointsImageUrls?.includes(clean) ||
         location.facilitiesImageUrls?.includes(clean)
       ) {
+        return true;
+      }
+
+      if (wildlifeFromDb.some((w) => w.imageUrl === clean)) {
         return true;
       }
 
@@ -1449,6 +1578,44 @@ export const CampDataProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       const normalizedEmail = payload.email.trim().toLowerCase().slice(0, 160);
       const displayName = payload.displayName.trim().slice(0, 120);
       const cleanPermissions = normalizeClientPermissions(payload.role, payload.permissions);
+
+      const inviteViaFirestore = async () => {
+        const existingSnap = await getDocs(
+          query(
+            collection(db, 'staffInvites'),
+            where('email', '==', normalizedEmail),
+            where('status', '==', 'active')
+          )
+        );
+        const batch = writeBatch(db);
+        for (const invDoc of existingSnap.docs) {
+          batch.update(invDoc.ref, {
+            status: 'revoked',
+            revokedAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+        }
+        const inviteId = generateSafeDocId('inv');
+        const expiresAt = Timestamp.fromMillis(Date.now() + INVITE_TTL_MS);
+        batch.set(doc(db, 'staffInvites', inviteId), {
+          email: normalizedEmail,
+          displayName,
+          role: payload.role,
+          permissions: cleanPermissions,
+          status: 'active',
+          invitedBy: user.email || user.uid,
+          expiresAt,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+        await batch.commit();
+      };
+
+      if (claimsStatus.iamBlockedReason && isPrimaryOwner) {
+        await inviteViaFirestore();
+        return;
+      }
+
       try {
         await callStaffApi(user, '/api/staff/invite', {
           email: normalizedEmail,
@@ -1462,41 +1629,13 @@ export const CampDataProvider: React.FC<{ children: React.ReactNode }> = ({ chil
           (err.status === 503 || err.code === 'ADMIN_IAM_REQUIRED') &&
           isPrimaryOwner
         ) {
-          const existingSnap = await getDocs(
-            query(
-              collection(db, 'staffInvites'),
-              where('email', '==', normalizedEmail),
-              where('status', '==', 'active')
-            )
-          );
-          const batch = writeBatch(db);
-          for (const invDoc of existingSnap.docs) {
-            batch.update(invDoc.ref, {
-              status: 'revoked',
-              revokedAt: serverTimestamp(),
-              updatedAt: serverTimestamp(),
-            });
-          }
-          const inviteId = generateSafeDocId('inv');
-          const expiresAt = Timestamp.fromMillis(Date.now() + INVITE_TTL_MS);
-          batch.set(doc(db, 'staffInvites', inviteId), {
-            email: normalizedEmail,
-            displayName,
-            role: payload.role,
-            permissions: cleanPermissions,
-            status: 'active',
-            invitedBy: user.email || user.uid,
-            expiresAt,
-            createdAt: serverTimestamp(),
-            updatedAt: serverTimestamp(),
-          });
-          await batch.commit();
+          await inviteViaFirestore();
           return;
         }
         throw err;
       }
     },
-    [user, callStaffApi, isPrimaryOwner]
+    [user, callStaffApi, isPrimaryOwner, claimsStatus.iamBlockedReason]
   );
 
   const updateStaffInvite = useCallback(
@@ -1514,6 +1653,23 @@ export const CampDataProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       }
       const displayName = updates.displayName.trim().slice(0, 120);
       const cleanPermissions = normalizeClientPermissions(updates.role, updates.permissions);
+
+      const updateInviteViaFirestore = async () => {
+        await updateDoc(doc(db, 'staffInvites', inviteId), {
+          displayName,
+          role: updates.role,
+          permissions: cleanPermissions,
+          status: updates.status,
+          ...(updates.status === 'revoked' ? { revokedAt: serverTimestamp() } : {}),
+          updatedAt: serverTimestamp(),
+        });
+      };
+
+      if (claimsStatus.iamBlockedReason && isPrimaryOwner) {
+        await updateInviteViaFirestore();
+        return;
+      }
+
       try {
         await callStaffApi(user, '/api/staff/invite/update', {
           inviteId,
@@ -1528,26 +1684,23 @@ export const CampDataProvider: React.FC<{ children: React.ReactNode }> = ({ chil
           (err.status === 503 || err.code === 'ADMIN_IAM_REQUIRED') &&
           isPrimaryOwner
         ) {
-          await updateDoc(doc(db, 'staffInvites', inviteId), {
-            displayName,
-            role: updates.role,
-            permissions: cleanPermissions,
-            status: updates.status,
-            ...(updates.status === 'revoked' ? { revokedAt: serverTimestamp() } : {}),
-            updatedAt: serverTimestamp(),
-          });
+          await updateInviteViaFirestore();
           return;
         }
         throw err;
       }
     },
-    [user, callStaffApi, isPrimaryOwner]
+    [user, callStaffApi, isPrimaryOwner, claimsStatus.iamBlockedReason]
   );
 
   const deleteStaffInvite = useCallback(
     async (inviteId: string) => {
       if (!user) {
         throw new Error('Authentication required.');
+      }
+      if (claimsStatus.iamBlockedReason && isPrimaryOwner) {
+        await deleteDoc(doc(db, 'staffInvites', inviteId));
+        return;
       }
       try {
         await callStaffApi(user, '/api/staff/invite/delete', { inviteId });
@@ -1563,7 +1716,7 @@ export const CampDataProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         throw err;
       }
     },
-    [user, callStaffApi, isPrimaryOwner]
+    [user, callStaffApi, isPrimaryOwner, claimsStatus.iamBlockedReason]
   );
 
   const updateStaffAccount = useCallback(
@@ -1581,6 +1734,29 @@ export const CampDataProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       }
       const displayName = updates.displayName.trim().slice(0, 120);
       const cleanPermissions = normalizeClientPermissions(updates.role, updates.permissions);
+
+      const updateStaffViaFirestore = async () => {
+        const staffRef = doc(db, 'staff', uid);
+        const snap = await getDoc(staffRef);
+        const currentVersion =
+          snap.exists() && typeof snap.data()?.authVersion === 'number'
+            ? snap.data()!.authVersion
+            : 1;
+        await updateDoc(staffRef, {
+          displayName,
+          role: updates.role,
+          permissions: cleanPermissions,
+          status: updates.status,
+          authVersion: currentVersion + 1,
+          updatedAt: serverTimestamp(),
+        });
+      };
+
+      if (claimsStatus.iamBlockedReason && isPrimaryOwner) {
+        await updateStaffViaFirestore();
+        return;
+      }
+
       try {
         await callStaffApi(user, '/api/staff/update', {
           uid,
@@ -1598,26 +1774,13 @@ export const CampDataProvider: React.FC<{ children: React.ReactNode }> = ({ chil
           (err.status === 503 || err.code === 'ADMIN_IAM_REQUIRED') &&
           isPrimaryOwner
         ) {
-          const staffRef = doc(db, 'staff', uid);
-          const snap = await getDoc(staffRef);
-          const currentVersion =
-            snap.exists() && typeof snap.data()?.authVersion === 'number'
-              ? snap.data()!.authVersion
-              : 1;
-          await updateDoc(staffRef, {
-            displayName,
-            role: updates.role,
-            permissions: cleanPermissions,
-            status: updates.status,
-            authVersion: currentVersion + 1,
-            updatedAt: serverTimestamp(),
-          });
+          await updateStaffViaFirestore();
           return;
         }
         throw err;
       }
     },
-    [user, callStaffApi, isPrimaryOwner]
+    [user, callStaffApi, isPrimaryOwner, claimsStatus.iamBlockedReason]
   );
 
   const deleteStaffAccount = useCallback(
@@ -1625,6 +1788,63 @@ export const CampDataProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       if (!user) {
         throw new Error('Authentication required.');
       }
+
+      const deleteStaffViaFirestore = async () => {
+        const staffRef = doc(db, 'staff', uid);
+        const snap = await getDoc(staffRef);
+        const staffData = snap.exists() ? (snap.data() as Partial<StaffAccount>) : undefined;
+        const staffEmail =
+          typeof staffData?.email === 'string' ? staffData.email.toLowerCase() : '';
+        if (staffEmail === PRIMARY_OWNER_EMAIL) {
+          throw new Error('The primary camp owner account cannot be deleted.');
+        }
+
+        const batch = writeBatch(db);
+        const revokedIds = new Set<string>();
+
+        if (staffData?.inviteId && typeof staffData.inviteId === 'string') {
+          const linkedInvRef = doc(db, 'staffInvites', staffData.inviteId);
+          const linkedInvSnap = await getDoc(linkedInvRef);
+          if (linkedInvSnap.exists()) {
+            const st = linkedInvSnap.data()?.status;
+            if (st === 'active' || st === 'claimed' || st === 'suspended') {
+              batch.update(linkedInvRef, {
+                status: 'revoked',
+                revokedAt: serverTimestamp(),
+                updatedAt: serverTimestamp(),
+              });
+              revokedIds.add(linkedInvSnap.id);
+            }
+          }
+        }
+
+        if (staffEmail) {
+          const invitesSnap = await getDocs(
+            query(collection(db, 'staffInvites'), where('email', '==', staffEmail))
+          );
+          for (const invDoc of invitesSnap.docs) {
+            if (revokedIds.has(invDoc.id)) continue;
+            const st = invDoc.data()?.status;
+            if (st === 'active' || st === 'claimed' || st === 'suspended') {
+              batch.update(invDoc.ref, {
+                status: 'revoked',
+                revokedAt: serverTimestamp(),
+                updatedAt: serverTimestamp(),
+              });
+              revokedIds.add(invDoc.id);
+            }
+          }
+        }
+
+        batch.delete(staffRef);
+        await batch.commit();
+      };
+
+      if (claimsStatus.iamBlockedReason && isPrimaryOwner) {
+        await deleteStaffViaFirestore();
+        return;
+      }
+
       try {
         await callStaffApi(user, '/api/staff/delete', { uid });
       } catch (err) {
@@ -1633,60 +1853,13 @@ export const CampDataProvider: React.FC<{ children: React.ReactNode }> = ({ chil
           (err.status === 503 || err.code === 'ADMIN_IAM_REQUIRED') &&
           isPrimaryOwner
         ) {
-          const staffRef = doc(db, 'staff', uid);
-          const snap = await getDoc(staffRef);
-          const staffData = snap.exists() ? (snap.data() as Partial<StaffAccount>) : undefined;
-          const staffEmail =
-            typeof staffData?.email === 'string' ? staffData.email.toLowerCase() : '';
-          if (staffEmail === PRIMARY_OWNER_EMAIL) {
-            throw new Error('The primary camp owner account cannot be deleted.');
-          }
-
-          const batch = writeBatch(db);
-          const revokedIds = new Set<string>();
-
-          if (staffData?.inviteId && typeof staffData.inviteId === 'string') {
-            const linkedInvRef = doc(db, 'staffInvites', staffData.inviteId);
-            const linkedInvSnap = await getDoc(linkedInvRef);
-            if (linkedInvSnap.exists()) {
-              const st = linkedInvSnap.data()?.status;
-              if (st === 'active' || st === 'claimed' || st === 'suspended') {
-                batch.update(linkedInvRef, {
-                  status: 'revoked',
-                  revokedAt: serverTimestamp(),
-                  updatedAt: serverTimestamp(),
-                });
-                revokedIds.add(linkedInvSnap.id);
-              }
-            }
-          }
-
-          if (staffEmail) {
-            const invitesSnap = await getDocs(
-              query(collection(db, 'staffInvites'), where('email', '==', staffEmail))
-            );
-            for (const invDoc of invitesSnap.docs) {
-              if (revokedIds.has(invDoc.id)) continue;
-              const st = invDoc.data()?.status;
-              if (st === 'active' || st === 'claimed' || st === 'suspended') {
-                batch.update(invDoc.ref, {
-                  status: 'revoked',
-                  revokedAt: serverTimestamp(),
-                  updatedAt: serverTimestamp(),
-                });
-                revokedIds.add(invDoc.id);
-              }
-            }
-          }
-
-          batch.delete(staffRef);
-          await batch.commit();
+          await deleteStaffViaFirestore();
           return;
         }
         throw err;
       }
     },
-    [user, callStaffApi, isPrimaryOwner]
+    [user, callStaffApi, isPrimaryOwner, claimsStatus.iamBlockedReason]
   );
 
   const syncStaffClaims = useCallback(
@@ -1718,13 +1891,15 @@ export const CampDataProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     [user, callStaffApi]
   );
 
+  const wildlife = useMemo(() => {
+    if (hasDbWildlife) return wildlifeFromDb;
+    return DEFAULT_SPECIAL_WILDLIFE;
+  }, [hasDbWildlife, wildlifeFromDb]);
+
   const gallery = useMemo(() => {
     if (hasDbGallery) return galleryFromDb;
     return DEFAULT_GALLERY_ITEMS;
   }, [hasDbGallery, galleryFromDb]);
-
-  // Keep unused addDoc reference away from lint if unneeded
-  void addDoc;
 
   const value: CampDataContextValue = {
     user,
@@ -1745,12 +1920,25 @@ export const CampDataProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     refreshSessionClaims,
     hero,
     welcome,
+    whoWeAre,
+    whyStay,
     about,
     dining,
+    ourCamp,
     location,
     contact,
+    navigation,
+    footer,
+    pageCopy,
     seo,
+    liveSections,
+    draftSections,
+    draftSectionKeys,
+    previewMode,
+    setPreviewMode,
     siteSectionsPublished,
+    wildlife,
+    hasDbWildlife,
     accommodations,
     experiences,
     gallery,
@@ -1759,6 +1947,12 @@ export const CampDataProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     staffAccounts,
     dataLoaded,
     saveSiteSection,
+    saveSiteDraft,
+    discardSiteDraft,
+    publishSiteDraft,
+    publishAllDrafts,
+    saveWildlifeItem,
+    deleteWildlifeItem,
     saveAccommodation,
     deleteAccommodation,
     saveExperience,

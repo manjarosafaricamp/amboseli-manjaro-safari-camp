@@ -29,21 +29,21 @@ export const AboutPage: React.FC = () => {
       <section className="py-16 md:py-24 border-b border-[#1D201D]/10">
         <div className="max-w-[1440px] mx-auto px-6 md:px-12 grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
           <div className="lg:col-span-6">
-            <p className="text-xs tracking-[0.22em] uppercase text-[#6C523B] mb-4">
-              About Our Camp · Amboseli, Kenya
+            <p className="text-xs font-medium tracking-[0.24em] uppercase text-[#6C523B] mb-4">
+              {about.eyebrowLabel || 'AMBOSELI MANJARO – GAME LODGE & CAMPING SITE'}
             </p>
-            <h1 className="font-serif text-4xl md:text-6xl text-[#1B3328] leading-[1.08] text-balance mb-6">
+            <h1 className="font-serif font-normal text-4xl md:text-6xl text-[#1B3328] leading-[1.05] tracking-[0.02em] text-balance mb-6">
               {about.storyTitle}
             </h1>
-            <p className="text-base md:text-lg text-[#1D201D]/80 leading-relaxed">
+            <p className="text-base md:text-lg text-[#1D201D]/80 leading-[1.7] max-w-xl">
               {about.storyBody}
             </p>
           </div>
           <div className="lg:col-span-6">
             <PremiumPhotoGallery
               images={aboutHeroImages}
-              title={about.storyTitle}
-              categoryLabel="About Amboseli Manjaro"
+              title={about.heroImageAltText || about.storyTitle}
+              categoryLabel="AMBOSELI MANJARO"
               aspectClass="aspect-[4/3]"
               loading="eager"
               showThumbnails={aboutHeroImages.length > 1}
@@ -52,35 +52,41 @@ export const AboutPage: React.FC = () => {
         </div>
       </section>
 
-      {/* Hospitality & Wildlife Pillars */}
+      {/* Kilimanjaro, Viewing Deck & Location Pillars */}
       <section className="py-20 md:py-28">
         <div className="max-w-[1440px] mx-auto px-6 md:px-12 grid grid-cols-1 md:grid-cols-3 gap-12">
           <div className="border-t border-[#1D201D]/15 pt-6">
-            <p className="text-xs tracking-[0.18em] uppercase text-[#6C523B] mb-3">01 · Ethos</p>
-            <h2 className="font-serif text-2xl md:text-3xl text-[#1B3328] mb-4">
+            <p className="text-xs font-medium tracking-[0.2em] uppercase text-[#6C523B] mb-3">
+              {about.pillarOneLabel || '01 · Mount Kilimanjaro'}
+            </p>
+            <h2 className="font-serif font-normal text-2xl md:text-3xl text-[#1B3328] leading-[1.15] mb-4">
               {about.philosophyTitle}
             </h2>
-            <p className="text-sm md:text-base text-[#1D201D]/75 leading-relaxed">
+            <p className="text-sm md:text-base text-[#1D201D]/80 leading-[1.7]">
               {about.philosophyBody}
             </p>
           </div>
 
           <div className="border-t border-[#1D201D]/15 pt-6">
-            <p className="text-xs tracking-[0.18em] uppercase text-[#6C523B] mb-3">02 · Sanctuary</p>
-            <h2 className="font-serif text-2xl md:text-3xl text-[#1B3328] mb-4">
+            <p className="text-xs font-medium tracking-[0.2em] uppercase text-[#6C523B] mb-3">
+              {about.pillarTwoLabel || '02 · Viewing Deck'}
+            </p>
+            <h2 className="font-serif font-normal text-2xl md:text-3xl text-[#1B3328] leading-[1.15] mb-4">
               {about.wildlifeSectionTitle}
             </h2>
-            <p className="text-sm md:text-base text-[#1D201D]/75 leading-relaxed">
+            <p className="text-sm md:text-base text-[#1D201D]/80 leading-[1.7]">
               {about.wildlifeSectionBody}
             </p>
           </div>
 
           <div className="border-t border-[#1D201D]/15 pt-6">
-            <p className="text-xs tracking-[0.18em] uppercase text-[#6C523B] mb-3">03 · Setting</p>
-            <h2 className="font-serif text-2xl md:text-3xl text-[#1B3328] mb-4">
+            <p className="text-xs font-medium tracking-[0.2em] uppercase text-[#6C523B] mb-3">
+              {about.pillarThreeLabel || '03 · Location'}
+            </p>
+            <h2 className="font-serif font-normal text-2xl md:text-3xl text-[#1B3328] leading-[1.15] mb-4">
               {about.regionTitle}
             </h2>
-            <p className="text-sm md:text-base text-[#1D201D]/75 leading-relaxed">
+            <p className="text-sm md:text-base text-[#1D201D]/80 leading-[1.7]">
               {about.regionBody}
             </p>
           </div>
@@ -92,22 +98,22 @@ export const AboutPage: React.FC = () => {
         <section className="py-16 md:py-24 bg-[#FAF8F3] border-t border-[#1D201D]/10">
           <div className="max-w-[1440px] mx-auto px-6 md:px-12 grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
             <div className="lg:col-span-5">
-              <p className="text-xs tracking-[0.2em] uppercase text-[#6C523B] mb-3">
-                Conservancy &amp; Sanctuary
+              <p className="text-xs font-medium tracking-[0.22em] uppercase text-[#6C523B] mb-3">
+                AMBOSELI NATIONAL PARK
               </p>
-              <h2 className="font-serif text-3xl md:text-4xl text-[#1B3328] mb-4">
-                Inside the Amboseli Conservancy
+              <h2 className="font-serif font-normal text-3xl md:text-4xl text-[#1B3328] leading-[1.1] mb-4">
+                Inside Amboseli National Park
               </h2>
-              <p className="text-sm md:text-base text-[#1D201D]/75 leading-relaxed">
-                Explore authentic scenes across the open savannah, acacia woodlands, and wildlife
-                corridors surrounding Amboseli Manjaro Safari Camp.
+              <p className="text-sm md:text-base text-[#1D201D]/80 leading-[1.7]">
+                Photographs of the landscape and surroundings at Amboseli Manjaro, 3 km from the
+                park main gate.
               </p>
             </div>
             <div className="lg:col-span-7">
               <PremiumPhotoGallery
                 images={conservancyImages}
-                title="Amboseli Conservancy"
-                categoryLabel="Conservancy"
+                title="Amboseli National Park"
+                categoryLabel="Amboseli"
                 aspectClass="aspect-[16/10]"
                 showThumbnails={conservancyImages.length > 1}
               />
@@ -116,29 +122,29 @@ export const AboutPage: React.FC = () => {
         </section>
       )}
 
-      {/* Editorial Feature & Why Guests Visit */}
+      {/* Editorial Feature & Stay Highlights */}
       <section className="py-20 md:py-28 bg-[#EFEAE0] border-t border-[#1D201D]/10">
         <div className="max-w-[1440px] mx-auto px-6 md:px-12 grid grid-cols-1 lg:grid-cols-12 gap-12 items-stretch">
           <div className="lg:col-span-6 min-h-[380px] overflow-hidden bg-[#E8E1D3]">
             <SafeImage
               src={about.editorialImageUrl}
-              alt="Amboseli Manjaro Safari Camp evening veranda"
-              fallbackTitle="Amboseli Manjaro Hospitality"
+              alt={about.editorialImageAltText || 'AMBOSELI MANJARO camp grounds'}
+              fallbackTitle="AMBOSELI MANJARO"
               className="w-full h-full object-cover"
             />
           </div>
           <div className="lg:col-span-6 flex flex-col justify-center lg:pl-6">
-            <p className="text-xs tracking-[0.2em] uppercase text-[#6C523B] mb-3">
-              Guest Experience
+            <p className="text-xs font-medium tracking-[0.22em] uppercase text-[#6C523B] mb-3">
+              {about.whyVisitEyebrow || 'MANJARO WILDLIFE ECO CAMP'}
             </p>
-            <h2 className="font-serif text-3xl md:text-4xl text-[#1B3328] mb-6">
+            <h2 className="font-serif font-normal text-3xl md:text-4xl text-[#1B3328] leading-[1.1] mb-6">
               {about.whyVisitTitle}
             </h2>
             <ul className="space-y-4 mb-10">
               {about.whyVisitPoints.map((point, index) => (
                 <li
                   key={index}
-                  className="flex items-start gap-4 pb-4 border-b border-[#1D201D]/10 text-sm md:text-base text-[#1D201D]/80"
+                  className="flex items-start gap-4 pb-4 border-b border-[#1D201D]/10 text-sm md:text-base text-[#1D201D]/85 leading-[1.6]"
                 >
                   <span className="font-mono text-xs text-[#6C523B] pt-1 tabular-nums">
                     0{index + 1}
@@ -159,7 +165,7 @@ export const AboutPage: React.FC = () => {
                 to="/location"
                 className="inline-flex items-center gap-3 px-7 py-3.5 border border-[#1B3328]/30 text-[#1B3328] text-xs tracking-[0.18em] uppercase hover:border-[#1B3328] transition-colors"
               >
-                <span>Explore Amboseli Location</span>
+                <span>Our Location</span>
               </Link>
             </div>
           </div>

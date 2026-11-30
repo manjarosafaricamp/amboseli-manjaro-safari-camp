@@ -43,7 +43,7 @@ export class ErrorBoundary extends React.Component<
         <div className="min-h-screen bg-[#F6F3EC] text-[#1D201D] flex items-center justify-center px-6 py-16">
           <div className="max-w-lg w-full border border-[#1D201D]/15 bg-white p-8 md:p-10">
             <p className="text-xs tracking-widest uppercase text-[#6C523B] mb-3">
-              Amboseli Manjaro Safari Camp
+              AMBOSELI MANJARO
             </p>
             <h1 className="font-serif text-3xl text-[#1B3328] mb-4">
               Unable to complete this view

@@ -1,6 +1,6 @@
 import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import type { DecodedIdToken } from 'firebase-admin/auth';
-import { adminAuth, adminDb } from './firebaseAdmin.ts';
+import { adminAuth, adminDb, isAdminIamOrCredentialError } from './firebaseAdmin.ts';
 
 export interface StaffAuthDeps {
   auth: Pick<typeof adminAuth, 'verifyIdToken' | 'setCustomUserClaims' | 'revokeRefreshTokens'>;
@@ -265,10 +265,7 @@ export async function verifyBearerToken(
     throw new AuthorizationError(401, 'MISSING_TOKEN', 'Empty Bearer authorization token.');
   }
 
-  let decoded: DecodedIdToken;
-  try {
-    decoded = await verifier.verifyIdToken(token, true);
-  } catch (err) {
+  const mapVerifyTokenError = (err: unknown): never => {
     const code = (err as { code?: string })?.code || '';
     if (code === 'auth/id-token-revoked') {
       throw new AuthorizationError(
@@ -303,6 +300,21 @@ export async function verifyBearerToken(
       );
     }
     throw err;
+  };
+
+  let decoded: DecodedIdToken;
+  try {
+    decoded = await verifier.verifyIdToken(token, true);
+  } catch (err) {
+    if (isAdminIamOrCredentialError(err)) {
+      try {
+        decoded = await verifier.verifyIdToken(token, false);
+      } catch (fallbackErr) {
+        return mapVerifyTokenError(fallbackErr);
+      }
+    } else {
+      return mapVerifyTokenError(err);
+    }
   }
 
   const email = typeof decoded.email === 'string' ? decoded.email.trim().toLowerCase() : '';
