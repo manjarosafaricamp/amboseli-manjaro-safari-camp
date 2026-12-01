@@ -1,0 +1,140 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+    // Global default-deny safety net
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Identity & Role Helpers
+    // -------------------------------------------------------------------------
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isBootstrappedOwner() {
+      return isSignedIn()
+        && request.auth.token.email is string
+        && request.auth.token.email.lower() == 'manjarowildlife@gmail.com';
+    }
+
+    // Because this project uses a named Firestore database
+    // (ai-studio-edf25764-5d8a-419e-9485-7089e36984c2) and Firebase Storage
+    // rules only support cross-service lookups against "(default)", non-owner
+    // staff authorization is enforced via signed Firebase Auth custom claims
+    // (campRole, campStatus, canEditContent, canManageMedia).
+    function isActiveClaimStaff() {
+      return isSignedIn()
+        && request.auth.token.campStatus == 'active'
+        && request.auth.token.authVersion is int
+        && request.auth.token.authVersion >= 1
+        && request.auth.token.campRole in [
+          'OWNER',
+          'WEBSITE_ADMIN',
+          'GALLERY_MANAGER',
+          'BOOKING_MANAGER'
+        ];
+    }
+
+    function canManageContentFolder() {
+      return isBootstrappedOwner() || (
+        isActiveClaimStaff() &&
+        request.auth.token.campRole != 'GALLERY_MANAGER' && (
+          request.auth.token.campRole == 'OWNER' ||
+          request.auth.token.canEditContent == true
+        )
+      );
+    }
+
+    function canManageGalleryFolder() {
+      return isBootstrappedOwner() || (
+        isActiveClaimStaff() && (
+          request.auth.token.campRole == 'OWNER' ||
+          request.auth.token.canManageMedia == true
+        )
+      );
+    }
+
+    function canWriteFolder(folder) {
+      return (folder == 'gallery' && canManageGalleryFolder())
+        || (
+          folder in ['hero', 'accommodation', 'experiences', 'dining', 'about', 'content']
+          && canManageContentFolder()
+        );
+    }
+
+    // -------------------------------------------------------------------------
+    // File Name, MIME Type & Size Guards
+    // -------------------------------------------------------------------------
+    function isAllowedCampFolder(folder) {
+      return folder in [
+        'hero',
+        'gallery',
+        'accommodation',
+        'experiences',
+        'dining',
+        'about',
+        'content'
+      ];
+    }
+
+    function isValidFileName(fileName) {
+      return fileName is string
+        && fileName.size() >= 3
+        && fileName.size() <= 220
+        && fileName.matches('^[a-zA-Z0-9._\\-]+$');
+    }
+
+    function isValidImageUpload() {
+      return request.resource != null
+        && request.resource.size > 0
+        && request.resource.size <= 15 * 1024 * 1024
+        && request.resource.contentType in [
+          'image/jpeg',
+          'image/jpg',
+          'image/png',
+          'image/webp'
+        ];
+    }
+
+    function isValidVideoUpload() {
+      return request.resource != null
+        && request.resource.size > 0
+        && request.resource.size <= 100 * 1024 * 1024
+        && request.resource.contentType in [
+          'video/mp4',
+          'video/webm'
+        ];
+    }
+
+    function isValidCampMediaUpload(folder) {
+      return isValidImageUpload() || (
+        folder in ['hero', 'gallery', 'content']
+        && isValidVideoUpload()
+      );
+    }
+
+    // -------------------------------------------------------------------------
+    // Public Camp Media Folders
+    // -------------------------------------------------------------------------
+    match /camp/{folder}/{fileName} {
+      // Public visitors may read individual published website media files by URL,
+      // while anonymous directory listing is blocked.
+      allow get: if isAllowedCampFolder(folder) && isValidFileName(fileName);
+      allow list: if isAllowedCampFolder(folder) && (
+        isBootstrappedOwner() || isActiveClaimStaff()
+      );
+
+      allow create, update: if isAllowedCampFolder(folder)
+        && isValidFileName(fileName)
+        && canWriteFolder(folder)
+        && isValidCampMediaUpload(folder);
+
+      allow delete: if isAllowedCampFolder(folder)
+        && isValidFileName(fileName)
+        && canWriteFolder(folder);
+    }
+  }
+}
