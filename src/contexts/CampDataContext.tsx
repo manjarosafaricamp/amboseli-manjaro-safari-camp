@@ -47,9 +47,23 @@ import {
   sanitizeSectionPayloadForWrite,
 } from '../lib/cmsNormalization';
 import {
+  computeReviewDedupeKey,
+  type ReviewImportCandidate,
+  sanitizeHttpsLink,
+  validateResumeHttpsUrl,
+} from '../lib/reviewsImport';
+import {
+  removeAccommodationTariffFromServer,
+  syncAccommodationTariffsToServer,
+} from '../lib/reservationClient';
+import {
   AboutContent,
   AccommodationItem,
+  AdditionalChargeConfig,
+  ApplicationStatus,
   BookingEnquiry,
+  ChargeCalculationType,
+  CommunityPost,
   ContactContent,
   DEFAULT_PERMISSIONS_BY_ROLE,
   DiningContent,
@@ -57,12 +71,19 @@ import {
   ExperienceItem,
   FooterContent,
   GalleryItem,
+  GuestReview,
   HeroContent,
+  JobApplication,
+  JobVacancy,
   LocationContent,
   NavigationContent,
   OurCampContent,
   PRIMARY_OWNER_EMAIL,
   PageCopyContent,
+  REVIEW_SOURCE_LABELS,
+  ReviewSourcePlatform,
+  ReviewStatus,
+  ReviewSyncLog,
   SeoContent,
   SiteContentSectionKey,
   StaffAccount,
@@ -71,6 +92,7 @@ import {
   StaffInviteStatus,
   StaffPermissions,
   StaffRole,
+  VALIDATION_LIMITS,
   WelcomeContent,
   WhoWeAreContent,
   WhyStayContent,
@@ -231,6 +253,11 @@ interface CampDataContextValue {
   experiences: ExperienceItem[];
   gallery: GalleryItem[];
   enquiries: BookingEnquiry[];
+  reviews: GuestReview[];
+  reviewSyncLogs: ReviewSyncLog[];
+  communityPosts: CommunityPost[];
+  jobVacancies: JobVacancy[];
+  jobApplications: JobApplication[];
   staffInvites: StaffInvite[];
   staffAccounts: StaffAccount[];
   dataLoaded: boolean;
@@ -277,6 +304,62 @@ interface CampDataContextValue {
   ) => Promise<string>;
   updateEnquiry: (id: string, status: EnquiryStatus, internalNotes: string) => Promise<void>;
   deleteEnquiry: (id: string) => Promise<void>;
+  submitGuestReview: (payload: {
+    reviewerName: string;
+    rating: number;
+    reviewText: string;
+    visitDate?: string;
+  }) => Promise<string>;
+  importReviewsBatch: (payload: {
+    candidates: ReviewImportCandidate[];
+    sourcePlatform: ReviewSourcePlatform;
+    action: ReviewSyncLog['action'];
+    summary?: string;
+    locationName?: string;
+    googleAverageRating?: number | null;
+    googleTotalReviewCount?: number | null;
+  }) => Promise<{
+    importedCount: number;
+    skippedDuplicatesCount: number;
+    failedCount: number;
+  }>;
+  moderateReview: (
+    id: string,
+    updates: {
+      status: ReviewStatus;
+      reviewText?: string;
+      moderationNote?: string;
+      replyText?: string;
+      replyDate?: string;
+      originalUrl?: string;
+      sourcePlatformLabel?: string;
+    }
+  ) => Promise<void>;
+  deleteReview: (id: string) => Promise<void>;
+  saveCommunityPost: (
+    post: Omit<CommunityPost, 'id' | 'published' | 'createdAt' | 'updatedAt'>,
+    existingId?: string
+  ) => Promise<string>;
+  deleteCommunityPost: (id: string) => Promise<void>;
+  saveJobVacancy: (
+    vacancy: Omit<JobVacancy, 'id' | 'published' | 'createdAt' | 'updatedAt'>,
+    existingId?: string
+  ) => Promise<string>;
+  deleteJobVacancy: (id: string) => Promise<void>;
+  submitJobApplication: (payload: {
+    vacancyId: string;
+    fullName: string;
+    email: string;
+    telephone: string;
+    coverMessage: string;
+    resumeUrl: string;
+  }) => Promise<string>;
+  updateJobApplicationStatus: (
+    id: string,
+    status: ApplicationStatus,
+    adminNotes: string
+  ) => Promise<void>;
+  deleteJobApplication: (id: string) => Promise<void>;
   inviteStaffMember: (payload: {
     email: string;
     displayName: string;
@@ -337,6 +420,11 @@ export const CampDataProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const [galleryFromDb, setGalleryFromDb] = useState<GalleryItem[]>([]);
   const [hasDbGallery, setHasDbGallery] = useState(false);
   const [enquiries, setEnquiries] = useState<BookingEnquiry[]>([]);
+  const [reviews, setReviews] = useState<GuestReview[]>([]);
+  const [reviewSyncLogs, setReviewSyncLogs] = useState<ReviewSyncLog[]>([]);
+  const [communityPosts, setCommunityPosts] = useState<CommunityPost[]>([]);
+  const [jobVacancies, setJobVacancies] = useState<JobVacancy[]>([]);
+  const [jobApplications, setJobApplications] = useState<JobApplication[]>([]);
   const [staffInvites, setStaffInvites] = useState<StaffInvite[]>([]);
   const [staffAccounts, setStaffAccounts] = useState<StaffAccount[]>([]);
   const [dataLoaded, setDataLoaded] = useState(false);
@@ -820,12 +908,83 @@ export const CampDataProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       }
     );
 
+    const reviewsQuery = isActiveStaff
+      ? collection(db, 'reviews')
+      : query(collection(db, 'reviews'), where('status', '==', 'published'));
+
+    const unsubReviews = onSnapshot(
+      reviewsQuery,
+      (snapshot) => {
+        const list = snapshot.docs.map((d) => ({
+          id: d.id,
+          ...(d.data() as Omit<GuestReview, 'id'>),
+        }));
+        list.sort((a, b) => {
+          const dateA = a.originalDate || a.visitDate || '';
+          const dateB = b.originalDate || b.visitDate || '';
+          if (dateA && dateB && dateA !== dateB) return dateB.localeCompare(dateA);
+          const tA = (a.createdAt as { toMillis?: () => number })?.toMillis?.() ?? 0;
+          const tB = (b.createdAt as { toMillis?: () => number })?.toMillis?.() ?? 0;
+          return tB - tA;
+        });
+        setReviews(list);
+      },
+      (error) => {
+        handleFirestoreError(error, OperationType.LIST, 'reviews');
+      }
+    );
+
+    const communityQuery = isActiveStaff
+      ? collection(db, 'communityPosts')
+      : query(collection(db, 'communityPosts'), where('published', '==', true));
+
+    const unsubCommunity = onSnapshot(
+      communityQuery,
+      (snapshot) => {
+        const list = snapshot.docs.map((d) => ({
+          id: d.id,
+          ...(d.data() as Omit<CommunityPost, 'id'>),
+        }));
+        list.sort((a, b) => {
+          const ordDiff = (a.sortOrder ?? 0) - (b.sortOrder ?? 0);
+          if (ordDiff !== 0) return ordDiff;
+          return (b.publishedDate || '').localeCompare(a.publishedDate || '');
+        });
+        setCommunityPosts(list);
+      },
+      (error) => {
+        handleFirestoreError(error, OperationType.LIST, 'communityPosts');
+      }
+    );
+
+    const vacancyQuery = isActiveStaff
+      ? collection(db, 'jobVacancies')
+      : query(collection(db, 'jobVacancies'), where('published', '==', true));
+
+    const unsubVacancies = onSnapshot(
+      vacancyQuery,
+      (snapshot) => {
+        const list = snapshot.docs.map((d) => ({
+          id: d.id,
+          ...(d.data() as Omit<JobVacancy, 'id'>),
+        }));
+        list.sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
+        setJobVacancies(list);
+      },
+      (error) => {
+        handleFirestoreError(error, OperationType.LIST, 'jobVacancies');
+      }
+    );
+
     return () => {
       unsubSite();
       unsubWild();
       unsubAcc();
       unsubExp();
       unsubGal();
+      unsubReviews();
+      unsubCommunity();
+      unsubVacancies();
     };
   }, [authReady, isActiveStaff]);
 
@@ -891,6 +1050,64 @@ export const CampDataProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     return () => unsub();
   }, [authReady, canManageBookings]);
 
+  // Review sync logs listener (active staff only)
+  useEffect(() => {
+    if (!authReady || !isActiveStaff) {
+      setReviewSyncLogs([]);
+      return;
+    }
+
+    const unsub = onSnapshot(
+      collection(db, 'reviewSyncLogs'),
+      (snapshot) => {
+        const list = snapshot.docs.map((d) => ({
+          id: d.id,
+          ...(d.data() as Omit<ReviewSyncLog, 'id'>),
+        }));
+        list.sort((a, b) => {
+          const tA = (a.createdAt as { toMillis?: () => number })?.toMillis?.() ?? 0;
+          const tB = (b.createdAt as { toMillis?: () => number })?.toMillis?.() ?? 0;
+          return tB - tA;
+        });
+        setReviewSyncLogs(list);
+      },
+      (error) => {
+        handleFirestoreError(error, OperationType.LIST, 'reviewSyncLogs');
+      }
+    );
+
+    return () => unsub();
+  }, [authReady, isActiveStaff]);
+
+  // Confidential job applications listener (authorized content admins & owner only)
+  useEffect(() => {
+    if (!authReady || !canManageContent) {
+      setJobApplications([]);
+      return;
+    }
+
+    const unsub = onSnapshot(
+      collection(db, 'jobApplications'),
+      (snapshot) => {
+        const list = snapshot.docs.map((d) => ({
+          id: d.id,
+          ...(d.data() as Omit<JobApplication, 'id'>),
+        }));
+        list.sort((a, b) => {
+          const tA = (a.createdAt as { toMillis?: () => number })?.toMillis?.() ?? 0;
+          const tB = (b.createdAt as { toMillis?: () => number })?.toMillis?.() ?? 0;
+          return tB - tA;
+        });
+        setJobApplications(list);
+      },
+      (error) => {
+        handleFirestoreError(error, OperationType.LIST, 'jobApplications');
+      }
+    );
+
+    return () => unsub();
+  }, [authReady, canManageContent]);
+
   // Staff accounts & invites listeners (Primary Owner only)
   useEffect(() => {
     if (!authReady || !isPrimaryOwner) {
@@ -932,6 +1149,14 @@ export const CampDataProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       unsubStaff();
     };
   }, [authReady, isPrimaryOwner]);
+
+  // Keep server SQLite suite tariffs synchronized whenever authorized staff loads accommodations
+  useEffect(() => {
+    if (!authReady || !user || (!canManageContent && !canManageBookings) || accommodations.length === 0) {
+      return;
+    }
+    void syncAccommodationTariffsToServer(user, accommodations).catch(() => undefined);
+  }, [authReady, user, canManageContent, canManageBookings, accommodations]);
 
   // Head metadata and structured data are synchronized per route by <SeoHeadManager />.
 
@@ -1283,59 +1508,101 @@ export const CampDataProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         }
         return check.normalizedUrl;
       });
+
+      const validChargeTypes: ChargeCalculationType[] = [
+        'per_stay',
+        'per_night',
+        'per_guest',
+        'per_guest_per_night',
+      ];
+      const sanitizedCharges: AdditionalChargeConfig[] = (Array.isArray(item.additionalCharges)
+        ? item.additionalCharges
+        : []
+      )
+        .slice(0, 10)
+        .map((ch, idx) => ({
+          id: (ch.id || `chg_${idx + 1}`).trim().slice(0, 64),
+          label: (ch.label || '').trim().slice(0, 120),
+          amount:
+            typeof ch.amount === 'number' && Number.isFinite(ch.amount) && ch.amount >= 0
+              ? Math.min(10000000, Math.round(ch.amount * 100) / 100)
+              : 0,
+          chargeType: validChargeTypes.includes(ch.chargeType) ? ch.chargeType : 'per_stay',
+        }))
+        .filter((ch) => ch.id.length > 0 && ch.label.length > 0);
+
+      const sanitizedNightlyRate =
+        typeof item.nightlyRate === 'number' && Number.isFinite(item.nightlyRate) && item.nightlyRate >= 0
+          ? Math.min(10000000, Math.round(item.nightlyRate * 100) / 100)
+          : null;
+
+      const sanitizedUnitCount =
+        typeof item.unitCount === 'number' && Number.isFinite(item.unitCount)
+          ? Math.max(1, Math.min(200, Math.floor(item.unitCount)))
+          : 1;
+
+      const payload = {
+        name: item.name.trim().slice(0, 140),
+        subtitle: (item.subtitle || '').trim().slice(0, 200),
+        description: item.description.trim().slice(0, 4000),
+        capacityAdults: Math.max(1, Math.min(20, Math.floor(item.capacityAdults))),
+        capacityChildren: Math.max(0, Math.min(20, Math.floor(item.capacityChildren))),
+        priceDisplay: (item.priceDisplay || '').trim().slice(0, 120),
+        nightlyRate: sanitizedNightlyRate,
+        currency: (item.currency || 'USD').trim().slice(0, 12) || 'USD',
+        unitCount: sanitizedUnitCount,
+        additionalCharges: sanitizedCharges,
+        facilities: item.facilities.slice(0, 30),
+        amenities: item.amenities.slice(0, 30),
+        imageUrls: normalizedImageUrls,
+        featured: Boolean(item.featured),
+        published: Boolean(item.published),
+        sortOrder: Math.max(0, Math.min(1000, Math.floor(item.sortOrder || 0))),
+      };
+
       try {
         if (existingId) {
           await updateDoc(doc(db, 'accommodations', docId), {
-            name: item.name.trim().slice(0, 140),
-            subtitle: (item.subtitle || '').trim().slice(0, 200),
-            description: item.description.trim().slice(0, 4000),
-            capacityAdults: Math.max(1, Math.min(20, Math.floor(item.capacityAdults))),
-            capacityChildren: Math.max(0, Math.min(20, Math.floor(item.capacityChildren))),
-            priceDisplay: (item.priceDisplay || '').trim().slice(0, 120),
-            currency: (item.currency || 'USD').trim().slice(0, 12),
-            facilities: item.facilities.slice(0, 30),
-            amenities: item.amenities.slice(0, 30),
-            imageUrls: normalizedImageUrls,
-            featured: Boolean(item.featured),
-            published: Boolean(item.published),
-            sortOrder: Math.max(0, Math.min(1000, Math.floor(item.sortOrder || 0))),
+            ...payload,
             updatedAt: serverTimestamp(),
           });
         } else {
           await setDoc(doc(db, 'accommodations', docId), {
-            name: item.name.trim().slice(0, 140),
-            subtitle: (item.subtitle || '').trim().slice(0, 200),
-            description: item.description.trim().slice(0, 4000),
-            capacityAdults: Math.max(1, Math.min(20, Math.floor(item.capacityAdults))),
-            capacityChildren: Math.max(0, Math.min(20, Math.floor(item.capacityChildren))),
-            priceDisplay: (item.priceDisplay || '').trim().slice(0, 120),
-            currency: (item.currency || 'USD').trim().slice(0, 12),
-            facilities: item.facilities.slice(0, 30),
-            amenities: item.amenities.slice(0, 30),
-            imageUrls: normalizedImageUrls,
-            featured: Boolean(item.featured),
-            published: Boolean(item.published),
-            sortOrder: Math.max(0, Math.min(1000, Math.floor(item.sortOrder || 0))),
+            ...payload,
             createdAt: serverTimestamp(),
             updatedAt: serverTimestamp(),
           });
+        }
+        if (user) {
+          void syncAccommodationTariffsToServer(user, [
+            {
+              id: docId,
+              ...payload,
+            },
+          ]).catch(() => undefined);
         }
         return docId;
       } catch (err) {
         handleFirestoreError(err, existingId ? OperationType.UPDATE : OperationType.CREATE, path);
       }
     },
-    []
+    [user]
   );
 
-  const deleteAccommodation = useCallback(async (id: string) => {
-    const path = `accommodations/${id}`;
-    try {
-      await deleteDoc(doc(db, 'accommodations', id));
-    } catch (err) {
-      handleFirestoreError(err, OperationType.DELETE, path);
-    }
-  }, []);
+  const deleteAccommodation = useCallback(
+    async (id: string) => {
+      const path = `accommodations/${id}`;
+      try {
+        await deleteDoc(doc(db, 'accommodations', id));
+        if (user) {
+          void removeAccommodationTariffFromServer(user, id).catch(() => undefined);
+        }
+      } catch (err) {
+        handleFirestoreError(err, OperationType.DELETE, path);
+      }
+    },
+    [user]
+  );
 
   const saveExperience = useCallback(
     async (
@@ -1493,9 +1760,26 @@ export const CampDataProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         return true;
       }
 
+      if (communityPosts.some((p) => p.imageUrl === clean)) {
+        return true;
+      }
+
       return false;
     },
-    [hero, welcome, about, dining, location, accommodations, experiences, galleryFromDb]
+    [
+      hero,
+      welcome,
+      whoWeAre,
+      whyStay,
+      about,
+      dining,
+      location,
+      wildlifeFromDb,
+      accommodations,
+      experiences,
+      galleryFromDb,
+      communityPosts,
+    ]
   );
 
   const deleteGalleryItem = useCallback(
@@ -1560,6 +1844,464 @@ export const CampDataProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     const path = `enquiries/${id}`;
     try {
       await deleteDoc(doc(db, 'enquiries', id));
+    } catch (err) {
+      handleFirestoreError(err, OperationType.DELETE, path);
+    }
+  }, []);
+
+  const submitGuestReview = useCallback(
+    async (payload: {
+      reviewerName: string;
+      rating: number;
+      reviewText: string;
+      visitDate?: string;
+    }): Promise<string> => {
+      const reviewerName = payload.reviewerName.trim().slice(0, 120);
+      const originalReviewText = payload.reviewText.trim().slice(0, 3000);
+      const rating = Math.round(payload.rating);
+      const visitDate = (payload.visitDate || '').trim();
+
+      if (reviewerName.length < 2) {
+        throw new Error('Please enter your name (at least 2 characters).');
+      }
+      if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
+        throw new Error('Please choose a rating between 1 and 5 stars.');
+      }
+      if (originalReviewText.length < 10) {
+        throw new Error('Please share at least a few words about your stay (10+ characters).');
+      }
+      if (visitDate && !VALIDATION_LIMITS.DATE_REGEX.test(visitDate)) {
+        throw new Error('Visit date must use YYYY-MM-DD format.');
+      }
+
+      const docId = generateSafeDocId('rev');
+      const path = `reviews/${docId}`;
+      const originalDate = visitDate || new Date().toISOString().slice(0, 10);
+      const dedupeKey = computeReviewDedupeKey({
+        sourcePlatform: 'MANJARO_WEBSITE',
+        reviewerName,
+        originalDate,
+        originalReviewText,
+      });
+
+      try {
+        await setDoc(doc(db, 'reviews', docId), {
+          sourcePlatform: 'MANJARO_WEBSITE',
+          sourcePlatformLabel: REVIEW_SOURCE_LABELS.MANJARO_WEBSITE,
+          externalReviewId: '',
+          dedupeKey,
+          reviewerName,
+          rating,
+          originalReviewText,
+          reviewText: originalReviewText,
+          visitDate,
+          originalDate,
+          originalUrl: '',
+          replyText: '',
+          replyDate: '',
+          status: 'pending',
+          moderationNote: '',
+          submittedAt: serverTimestamp(),
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+        return docId;
+      } catch (err) {
+        handleFirestoreError(err, OperationType.CREATE, path);
+      }
+    },
+    []
+  );
+
+  const importReviewsBatch = useCallback(
+    async (payload: {
+      candidates: ReviewImportCandidate[];
+      sourcePlatform: ReviewSourcePlatform;
+      action: ReviewSyncLog['action'];
+      summary?: string;
+      locationName?: string;
+      googleAverageRating?: number | null;
+      googleTotalReviewCount?: number | null;
+    }) => {
+      const existingDedupeKeys = new Set(reviews.map((r) => r.dedupeKey).filter(Boolean));
+      const existingExtKeys = new Set(
+        reviews
+          .filter((r) => r.externalReviewId)
+          .map((r) => `${r.sourcePlatform}::${r.externalReviewId.trim().toLowerCase()}`)
+      );
+
+      let importedCount = 0;
+      let skippedDuplicatesCount = 0;
+      let failedCount = 0;
+      const toWrite: ReviewImportCandidate[] = [];
+
+      for (const cand of payload.candidates) {
+        const extLookup = cand.externalReviewId
+          ? `${cand.sourcePlatform}::${cand.externalReviewId.trim().toLowerCase()}`
+          : '';
+        if (
+          existingDedupeKeys.has(cand.dedupeKey) ||
+          (extLookup && existingExtKeys.has(extLookup))
+        ) {
+          skippedDuplicatesCount += 1;
+          continue;
+        }
+        existingDedupeKeys.add(cand.dedupeKey);
+        if (extLookup) existingExtKeys.add(extLookup);
+        toWrite.push(cand);
+      }
+
+      const CHUNK_SIZE = 350;
+      for (let i = 0; i < toWrite.length; i += CHUNK_SIZE) {
+        const chunk = toWrite.slice(i, i + CHUNK_SIZE);
+        const batch = writeBatch(db);
+        for (const item of chunk) {
+          const docId = generateSafeDocId('rev');
+          batch.set(doc(db, 'reviews', docId), {
+            sourcePlatform: item.sourcePlatform,
+            sourcePlatformLabel: item.sourcePlatformLabel.slice(0, 60),
+            externalReviewId: item.externalReviewId.slice(0, 160),
+            dedupeKey: item.dedupeKey.slice(0, 180),
+            reviewerName: item.reviewerName.slice(0, 120),
+            rating: Math.max(1, Math.min(5, Math.round(item.rating))),
+            originalReviewText: item.originalReviewText.slice(0, 3000),
+            reviewText: item.originalReviewText.slice(0, 3000),
+            visitDate: item.originalDate || '',
+            originalDate: item.originalDate || '',
+            originalUrl: sanitizeHttpsLink(item.originalUrl),
+            replyText: (item.replyText || '').slice(0, 2000),
+            replyDate: item.replyDate || '',
+            status: 'imported',
+            moderationNote: '',
+            importedAt: serverTimestamp(),
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+        }
+        try {
+          await batch.commit();
+          importedCount += chunk.length;
+        } catch (err) {
+          failedCount += chunk.length;
+          handleFirestoreError(err, OperationType.WRITE, 'reviews');
+        }
+      }
+
+      const logId = generateSafeDocId('revlog');
+      const summaryText = (
+        payload.summary ||
+        `${REVIEW_SOURCE_LABELS[payload.sourcePlatform]}: ${importedCount} imported, ${skippedDuplicatesCount} duplicate(s) skipped.`
+      ).slice(0, 500);
+
+      try {
+        await setDoc(doc(db, 'reviewSyncLogs', logId), {
+          sourcePlatform: payload.sourcePlatform,
+          action: payload.action,
+          summary: summaryText,
+          importedCount,
+          skippedDuplicatesCount,
+          failedCount,
+          ...(payload.locationName ? { locationName: payload.locationName.slice(0, 200) } : {}),
+          ...(payload.googleAverageRating !== undefined
+            ? { googleAverageRating: payload.googleAverageRating }
+            : {}),
+          ...(payload.googleTotalReviewCount !== undefined
+            ? { googleTotalReviewCount: payload.googleTotalReviewCount }
+            : {}),
+          performedBy: (user?.email || user?.uid || 'management').slice(0, 160),
+          createdAt: serverTimestamp(),
+        });
+      } catch (err) {
+        console.error('Review sync log write error:', err);
+      }
+
+      return { importedCount, skippedDuplicatesCount, failedCount };
+    },
+    [reviews, user]
+  );
+
+  const moderateReview = useCallback(
+    async (
+      id: string,
+      updates: {
+        status: ReviewStatus;
+        reviewText?: string;
+        moderationNote?: string;
+        replyText?: string;
+        replyDate?: string;
+        originalUrl?: string;
+        sourcePlatformLabel?: string;
+      }
+    ) => {
+      const path = `reviews/${id}`;
+      const payload: Record<string, unknown> = {
+        status: updates.status,
+        updatedAt: serverTimestamp(),
+      };
+      if (typeof updates.reviewText === 'string') {
+        const trimmed = updates.reviewText.trim().slice(0, 3000);
+        if (trimmed.length < 10) {
+          throw new Error('Published review text must be at least 10 characters.');
+        }
+        payload.reviewText = trimmed;
+      }
+      if (typeof updates.moderationNote === 'string') {
+        payload.moderationNote = updates.moderationNote.trim().slice(0, 1000);
+      }
+      if (typeof updates.replyText === 'string') {
+        payload.replyText = updates.replyText.trim().slice(0, 2000);
+      }
+      if (typeof updates.replyDate === 'string') {
+        const cleanReplyDate = updates.replyDate.trim();
+        if (cleanReplyDate && !VALIDATION_LIMITS.DATE_REGEX.test(cleanReplyDate)) {
+          throw new Error('Reply date must use YYYY-MM-DD format.');
+        }
+        payload.replyDate = cleanReplyDate;
+      }
+      if (typeof updates.originalUrl === 'string') {
+        const cleanUrl = updates.originalUrl.trim();
+        if (cleanUrl && !sanitizeHttpsLink(cleanUrl)) {
+          throw new Error('Original review URL must be a valid https:// address.');
+        }
+        payload.originalUrl = cleanUrl ? sanitizeHttpsLink(cleanUrl) : '';
+      }
+      if (typeof updates.sourcePlatformLabel === 'string' && updates.sourcePlatformLabel.trim().length >= 2) {
+        payload.sourcePlatformLabel = updates.sourcePlatformLabel.trim().slice(0, 60);
+      }
+      if (updates.status === 'published') {
+        payload.publishedAt = serverTimestamp();
+      }
+
+      try {
+        await updateDoc(doc(db, 'reviews', id), payload);
+      } catch (err) {
+        handleFirestoreError(err, OperationType.UPDATE, path);
+      }
+    },
+    []
+  );
+
+  const deleteReview = useCallback(async (id: string) => {
+    const path = `reviews/${id}`;
+    try {
+      await deleteDoc(doc(db, 'reviews', id));
+    } catch (err) {
+      handleFirestoreError(err, OperationType.DELETE, path);
+    }
+  }, []);
+
+  const saveCommunityPost = useCallback(
+    async (
+      post: Omit<CommunityPost, 'id' | 'published' | 'createdAt' | 'updatedAt'>,
+      existingId?: string
+    ): Promise<string> => {
+      const docId = existingId || generateSafeDocId('comm');
+      const path = `communityPosts/${docId}`;
+      const imageCheck = validateOptionalMediaUrl(post.imageUrl || '', 'image');
+      if (!imageCheck.valid) {
+        throw new Error(imageCheck.error || 'Community post photograph must be a valid HTTPS image URL.');
+      }
+      const rawExternal = (post.externalLinkUrl || '').trim();
+      const safeExternal = sanitizeHttpsLink(rawExternal);
+      if (rawExternal && !safeExternal) {
+        throw new Error('External link URL must start with https://.');
+      }
+      const publishedDate = (post.publishedDate || '').trim();
+      if (publishedDate && !VALIDATION_LIMITS.DATE_REGEX.test(publishedDate)) {
+        throw new Error('Publication date must use YYYY-MM-DD format.');
+      }
+      const status = post.status;
+      const published = status === 'published';
+
+      const payload = {
+        title: post.title.trim().slice(0, 160),
+        description: post.description.trim().slice(0, 5000),
+        imageUrl: imageCheck.normalizedUrl,
+        imageAltText: (post.imageAltText || '').trim().slice(0, 240),
+        caption: (post.caption || '').trim().slice(0, 400),
+        publishedDate: publishedDate || new Date().toISOString().slice(0, 10),
+        externalLinkUrl: safeExternal,
+        externalLinkLabel: (post.externalLinkLabel || '').trim().slice(0, 80),
+        status,
+        published,
+        sortOrder: Math.max(0, Math.min(1000, Math.floor(post.sortOrder || 0))),
+      };
+
+      try {
+        if (existingId) {
+          await updateDoc(doc(db, 'communityPosts', docId), {
+            ...payload,
+            updatedAt: serverTimestamp(),
+          });
+        } else {
+          await setDoc(doc(db, 'communityPosts', docId), {
+            ...payload,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+        }
+        return docId;
+      } catch (err) {
+        handleFirestoreError(err, existingId ? OperationType.UPDATE : OperationType.CREATE, path);
+      }
+    },
+    []
+  );
+
+  const deleteCommunityPost = useCallback(async (id: string) => {
+    const path = `communityPosts/${id}`;
+    try {
+      await deleteDoc(doc(db, 'communityPosts', id));
+    } catch (err) {
+      handleFirestoreError(err, OperationType.DELETE, path);
+    }
+  }, []);
+
+  const saveJobVacancy = useCallback(
+    async (
+      vacancy: Omit<JobVacancy, 'id' | 'published' | 'createdAt' | 'updatedAt'>,
+      existingId?: string
+    ): Promise<string> => {
+      const docId = existingId || generateSafeDocId('job');
+      const path = `jobVacancies/${docId}`;
+      const deadline = (vacancy.applicationDeadline || '').trim();
+      if (deadline && !VALIDATION_LIMITS.DATE_REGEX.test(deadline)) {
+        throw new Error('Application deadline must use YYYY-MM-DD format.');
+      }
+      const published = vacancy.status === 'open' || vacancy.status === 'closed';
+      const payload = {
+        title: vacancy.title.trim().slice(0, 140),
+        department: vacancy.department.trim().slice(0, 100),
+        location: vacancy.location.trim().slice(0, 140),
+        employmentType: vacancy.employmentType.trim().slice(0, 80),
+        shortIntro: (vacancy.shortIntro || '').trim().slice(0, 500),
+        description: vacancy.description.trim().slice(0, 5000),
+        responsibilities: vacancy.responsibilities
+          .map((item) => item.trim().slice(0, 300))
+          .filter(Boolean)
+          .slice(0, 30),
+        requirements: vacancy.requirements
+          .map((item) => item.trim().slice(0, 300))
+          .filter(Boolean)
+          .slice(0, 30),
+        applicationDeadline: deadline,
+        privateCvInstructions: (vacancy.privateCvInstructions || '').trim().slice(0, 500),
+        status: vacancy.status,
+        published,
+        sortOrder: Math.max(0, Math.min(1000, Math.floor(vacancy.sortOrder || 0))),
+      };
+
+      try {
+        if (existingId) {
+          await updateDoc(doc(db, 'jobVacancies', docId), {
+            ...payload,
+            updatedAt: serverTimestamp(),
+          });
+        } else {
+          await setDoc(doc(db, 'jobVacancies', docId), {
+            ...payload,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+        }
+        return docId;
+      } catch (err) {
+        handleFirestoreError(err, existingId ? OperationType.UPDATE : OperationType.CREATE, path);
+      }
+    },
+    []
+  );
+
+  const deleteJobVacancy = useCallback(async (id: string) => {
+    const path = `jobVacancies/${id}`;
+    try {
+      await deleteDoc(doc(db, 'jobVacancies', id));
+    } catch (err) {
+      handleFirestoreError(err, OperationType.DELETE, path);
+    }
+  }, []);
+
+  const submitJobApplication = useCallback(
+    async (payload: {
+      vacancyId: string;
+      fullName: string;
+      email: string;
+      telephone: string;
+      coverMessage: string;
+      resumeUrl: string;
+    }): Promise<string> => {
+      const targetVacancy = jobVacancies.find((v) => v.id === payload.vacancyId);
+      if (!targetVacancy || !targetVacancy.published || targetVacancy.status !== 'open') {
+        throw new Error('This position is no longer accepting applications.');
+      }
+      const todayIso = new Date().toISOString().slice(0, 10);
+      if (targetVacancy.applicationDeadline && targetVacancy.applicationDeadline < todayIso) {
+        throw new Error('The application deadline for this position has passed.');
+      }
+
+      const fullName = payload.fullName.trim().slice(0, 120);
+      const email = payload.email.trim().toLowerCase().slice(0, 160);
+      const telephone = payload.telephone.trim().slice(0, 40);
+      const coverMessage = payload.coverMessage.trim().slice(0, 2500);
+
+      if (fullName.length < 2) {
+        throw new Error('Please enter your full name.');
+      }
+      if (!VALIDATION_LIMITS.EMAIL_REGEX.test(email)) {
+        throw new Error('Please provide a valid email address.');
+      }
+      if (telephone.length < 5) {
+        throw new Error('Please provide a valid telephone number.');
+      }
+      const resumeCheck = validateResumeHttpsUrl(payload.resumeUrl);
+      if (!resumeCheck.valid) {
+        throw new Error(resumeCheck.error || 'Please provide a valid HTTPS CV / resume link.');
+      }
+
+      const docId = generateSafeDocId('app');
+      const path = `jobApplications/${docId}`;
+      try {
+        await setDoc(doc(db, 'jobApplications', docId), {
+          vacancyId: targetVacancy.id,
+          positionTitle: targetVacancy.title.trim().slice(0, 140),
+          fullName,
+          email,
+          telephone,
+          coverMessage,
+          resumeUrl: resumeCheck.normalizedUrl,
+          status: 'received',
+          adminNotes: '',
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+        return docId;
+      } catch (err) {
+        handleFirestoreError(err, OperationType.CREATE, path);
+      }
+    },
+    [jobVacancies]
+  );
+
+  const updateJobApplicationStatus = useCallback(
+    async (id: string, status: ApplicationStatus, adminNotes: string) => {
+      const path = `jobApplications/${id}`;
+      try {
+        await updateDoc(doc(db, 'jobApplications', id), {
+          status,
+          adminNotes: adminNotes.trim().slice(0, 2000),
+          updatedAt: serverTimestamp(),
+        });
+      } catch (err) {
+        handleFirestoreError(err, OperationType.UPDATE, path);
+      }
+    },
+    []
+  );
+
+  const deleteJobApplication = useCallback(async (id: string) => {
+    const path = `jobApplications/${id}`;
+    try {
+      await deleteDoc(doc(db, 'jobApplications', id));
     } catch (err) {
       handleFirestoreError(err, OperationType.DELETE, path);
     }
@@ -1943,6 +2685,11 @@ export const CampDataProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     experiences,
     gallery,
     enquiries,
+    reviews,
+    reviewSyncLogs,
+    communityPosts,
+    jobVacancies,
+    jobApplications,
     staffInvites,
     staffAccounts,
     dataLoaded,
@@ -1963,6 +2710,17 @@ export const CampDataProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     submitEnquiry,
     updateEnquiry,
     deleteEnquiry,
+    submitGuestReview,
+    importReviewsBatch,
+    moderateReview,
+    deleteReview,
+    saveCommunityPost,
+    deleteCommunityPost,
+    saveJobVacancy,
+    deleteJobVacancy,
+    submitJobApplication,
+    updateJobApplicationStatus,
+    deleteJobApplication,
     inviteStaffMember,
     updateStaffInvite,
     deleteStaffInvite,

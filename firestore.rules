@@ -146,6 +146,19 @@ service cloud.firestore {
         );
     }
 
+    function isValidRequiredHttpsUrl(url) {
+      return url is string
+        && url.size() >= 10
+        && url.size() <= 2048
+        && !url.matches('.*\\.\\..*')
+        && url.matches('^https://[^\\s<>"\']+$');
+    }
+
+    function isValidOptionalDate(val) {
+      return val is string
+        && (val == '' || (val.size() == 10 && val.matches('^\\d{4}-\\d{2}-\\d{2}$')));
+    }
+
     function isValidImageUrlList(urls) {
       return urls is list
         && urls.size() <= 12
@@ -254,16 +267,44 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidChargeItem(item) {
+      return item is map
+        && item.keys().hasAll(['id', 'label', 'amount', 'chargeType'])
+        && item.keys().hasOnly(['id', 'label', 'amount', 'chargeType'])
+        && item.id is string && item.id.size() >= 1 && item.id.size() <= 64
+        && item.label is string && item.label.size() >= 1 && item.label.size() <= 120
+        && item.amount is number && item.amount >= 0 && item.amount <= 10000000
+        && item.chargeType in ['per_stay', 'per_night', 'per_guest', 'per_guest_per_night'];
+    }
+
+    function isValidChargesList(charges) {
+      return charges is list
+        && charges.size() <= 10
+        && (charges.size() < 1 || isValidChargeItem(charges[0]))
+        && (charges.size() < 2 || isValidChargeItem(charges[1]))
+        && (charges.size() < 3 || isValidChargeItem(charges[2]))
+        && (charges.size() < 4 || isValidChargeItem(charges[3]))
+        && (charges.size() < 5 || isValidChargeItem(charges[4]))
+        && (charges.size() < 6 || isValidChargeItem(charges[5]))
+        && (charges.size() < 7 || isValidChargeItem(charges[6]))
+        && (charges.size() < 8 || isValidChargeItem(charges[7]))
+        && (charges.size() < 9 || isValidChargeItem(charges[8]))
+        && (charges.size() < 10 || isValidChargeItem(charges[9]));
+    }
+
     function isValidAccommodation(data) {
       return data.keys().hasAll(['name', 'description', 'capacityAdults', 'capacityChildren', 'published', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['name', 'subtitle', 'description', 'capacityAdults', 'capacityChildren', 'priceDisplay', 'currency', 'facilities', 'amenities', 'imageUrls', 'featured', 'published', 'sortOrder', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['name', 'subtitle', 'description', 'capacityAdults', 'capacityChildren', 'priceDisplay', 'nightlyRate', 'currency', 'unitCount', 'additionalCharges', 'facilities', 'amenities', 'imageUrls', 'featured', 'published', 'sortOrder', 'createdAt', 'updatedAt'])
         && data.name is string && data.name.size() >= 2 && data.name.size() <= 140
         && (!('subtitle' in data) || (data.subtitle is string && data.subtitle.size() <= 200))
         && data.description is string && data.description.size() >= 10 && data.description.size() <= 4000
         && data.capacityAdults is int && data.capacityAdults >= 1 && data.capacityAdults <= 20
         && data.capacityChildren is int && data.capacityChildren >= 0 && data.capacityChildren <= 20
         && (!('priceDisplay' in data) || (data.priceDisplay is string && data.priceDisplay.size() <= 120))
+        && (!('nightlyRate' in data) || data.nightlyRate == null || (data.nightlyRate is number && data.nightlyRate >= 0 && data.nightlyRate <= 10000000))
         && (!('currency' in data) || (data.currency is string && data.currency.size() <= 12))
+        && (!('unitCount' in data) || (data.unitCount is int && data.unitCount >= 1 && data.unitCount <= 200))
+        && (!('additionalCharges' in data) || isValidChargesList(data.additionalCharges))
         && (!('facilities' in data) || (data.facilities is list && data.facilities.size() <= 30 && (data.facilities.size() == 0 || (data.facilities[0] is string && data.facilities[0].size() <= 100))))
         && (!('amenities' in data) || (data.amenities is list && data.amenities.size() <= 30 && (data.amenities.size() == 0 || (data.amenities[0] is string && data.amenities[0].size() <= 100))))
         && (!('imageUrls' in data) || isValidImageUrlList(data.imageUrls))
@@ -271,6 +312,40 @@ service cloud.firestore {
         && data.published is bool
         && (!('sortOrder' in data) || (data.sortOrder is int && data.sortOrder >= 0 && data.sortOrder <= 1000))
         && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPaymentMethodConfig(m) {
+      return m is map
+        && m.keys().hasAll(['id', 'type', 'label', 'enabled', 'instructions', 'accountDetails', 'referenceRules', 'requireTransactionRef'])
+        && m.keys().hasOnly(['id', 'type', 'label', 'enabled', 'instructions', 'accountDetails', 'referenceRules', 'requireTransactionRef', 'gatewayConfigured'])
+        && m.id is string && m.id.size() >= 1 && m.id.size() <= 64
+        && m.type in ['mpesa', 'bank_transfer', 'card', 'other']
+        && m.label is string && m.label.size() >= 1 && m.label.size() <= 100
+        && m.enabled is bool
+        && m.instructions is string && m.instructions.size() <= 2000
+        && m.accountDetails is string && m.accountDetails.size() <= 1000
+        && m.referenceRules is string && m.referenceRules.size() <= 500
+        && m.requireTransactionRef is bool
+        && (!('gatewayConfigured' in m) || m.gatewayConfigured is bool);
+    }
+
+    function isValidPaymentSettings(data) {
+      return data.keys().hasAll(['defaultCurrency', 'supportedCurrencies', 'paymentHoldMinutes', 'verificationDeadlineHours', 'globalCharges', 'methods', 'updatedAt'])
+        && data.keys().hasOnly(['defaultCurrency', 'supportedCurrencies', 'paymentHoldMinutes', 'verificationDeadlineHours', 'globalCharges', 'methods', 'updatedBy', 'updatedAt'])
+        && data.defaultCurrency is string && data.defaultCurrency.size() >= 3 && data.defaultCurrency.size() <= 12
+        && data.supportedCurrencies is list && data.supportedCurrencies.size() >= 1 && data.supportedCurrencies.size() <= 12
+        && data.paymentHoldMinutes is int && data.paymentHoldMinutes >= 5 && data.paymentHoldMinutes <= 1440
+        && data.verificationDeadlineHours is int && data.verificationDeadlineHours >= 1 && data.verificationDeadlineHours <= 168
+        && isValidChargesList(data.globalCharges)
+        && data.methods is list && data.methods.size() <= 12
+        && (data.methods.size() < 1 || isValidPaymentMethodConfig(data.methods[0]))
+        && (data.methods.size() < 2 || isValidPaymentMethodConfig(data.methods[1]))
+        && (data.methods.size() < 3 || isValidPaymentMethodConfig(data.methods[2]))
+        && (data.methods.size() < 4 || isValidPaymentMethodConfig(data.methods[3]))
+        && (data.methods.size() < 5 || isValidPaymentMethodConfig(data.methods[4]))
+        && (data.methods.size() < 6 || isValidPaymentMethodConfig(data.methods[5]))
+        && (!('updatedBy' in data) || (data.updatedBy is string && data.updatedBy.size() <= 160))
         && data.updatedAt is timestamp;
     }
 
@@ -363,6 +438,142 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidGuestReview(data) {
+      return data.keys().hasAll([
+          'sourcePlatform',
+          'sourcePlatformLabel',
+          'externalReviewId',
+          'dedupeKey',
+          'reviewerName',
+          'rating',
+          'originalReviewText',
+          'reviewText',
+          'visitDate',
+          'originalDate',
+          'originalUrl',
+          'replyText',
+          'replyDate',
+          'status',
+          'moderationNote',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'sourcePlatform',
+          'sourcePlatformLabel',
+          'externalReviewId',
+          'dedupeKey',
+          'reviewerName',
+          'rating',
+          'originalReviewText',
+          'reviewText',
+          'visitDate',
+          'originalDate',
+          'originalUrl',
+          'replyText',
+          'replyDate',
+          'status',
+          'moderationNote',
+          'submittedAt',
+          'importedAt',
+          'publishedAt',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.sourcePlatform in ['MANJARO_WEBSITE', 'PREVIOUS_WEBSITE', 'GOOGLE_BUSINESS_PROFILE', 'FACEBOOK', 'TRIPADVISOR', 'OTHER']
+        && data.sourcePlatformLabel is string && data.sourcePlatformLabel.size() >= 2 && data.sourcePlatformLabel.size() <= 60
+        && data.externalReviewId is string && data.externalReviewId.size() <= 160
+        && data.dedupeKey is string && data.dedupeKey.size() <= 180
+        && data.reviewerName is string && data.reviewerName.size() >= 2 && data.reviewerName.size() <= 120
+        && data.rating is int && data.rating >= 1 && data.rating <= 5
+        && data.originalReviewText is string && data.originalReviewText.size() >= 10 && data.originalReviewText.size() <= 3000
+        && data.reviewText is string && data.reviewText.size() >= 10 && data.reviewText.size() <= 3000
+        && isValidOptionalDate(data.visitDate)
+        && isValidOptionalDate(data.originalDate)
+        && isValidOptionalHttpsUrl(data.originalUrl)
+        && data.replyText is string && data.replyText.size() <= 2000
+        && isValidOptionalDate(data.replyDate)
+        && data.status in ['pending', 'imported', 'published', 'hidden', 'rejected', 'archived']
+        && data.moderationNote is string && data.moderationNote.size() <= 1000
+        && (!('submittedAt' in data) || data.submittedAt is timestamp)
+        && (!('importedAt' in data) || data.importedAt is timestamp)
+        && (!('publishedAt' in data) || data.publishedAt == null || data.publishedAt is timestamp)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidReviewSyncLog(data) {
+      return data.keys().hasAll(['sourcePlatform', 'action', 'summary', 'importedCount', 'skippedDuplicatesCount', 'failedCount', 'performedBy', 'createdAt'])
+        && data.keys().hasOnly(['sourcePlatform', 'action', 'summary', 'importedCount', 'skippedDuplicatesCount', 'failedCount', 'locationName', 'googleAverageRating', 'googleTotalReviewCount', 'performedBy', 'createdAt'])
+        && data.sourcePlatform in ['MANJARO_WEBSITE', 'PREVIOUS_WEBSITE', 'GOOGLE_BUSINESS_PROFILE', 'FACEBOOK', 'TRIPADVISOR', 'OTHER']
+        && data.action in ['csv_import', 'json_import', 'manual_import', 'gbp_sync', 'moderation']
+        && data.summary is string && data.summary.size() >= 2 && data.summary.size() <= 500
+        && data.importedCount is int && data.importedCount >= 0 && data.importedCount <= 10000
+        && data.skippedDuplicatesCount is int && data.skippedDuplicatesCount >= 0 && data.skippedDuplicatesCount <= 10000
+        && data.failedCount is int && data.failedCount >= 0 && data.failedCount <= 10000
+        && (!('locationName' in data) || (data.locationName is string && data.locationName.size() <= 200))
+        && (!('googleAverageRating' in data) || data.googleAverageRating == null || (data.googleAverageRating is number && data.googleAverageRating >= 0 && data.googleAverageRating <= 5))
+        && (!('googleTotalReviewCount' in data) || data.googleTotalReviewCount == null || (data.googleTotalReviewCount is int && data.googleTotalReviewCount >= 0))
+        && data.performedBy is string && data.performedBy.size() >= 2 && data.performedBy.size() <= 160
+        && data.createdAt is timestamp;
+    }
+
+    function isValidCommunityPost(data) {
+      return data.keys().hasAll(['title', 'description', 'publishedDate', 'status', 'published', 'sortOrder', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['title', 'description', 'imageUrl', 'imageAltText', 'caption', 'publishedDate', 'externalLinkUrl', 'externalLinkLabel', 'status', 'published', 'sortOrder', 'createdAt', 'updatedAt'])
+        && data.title is string && data.title.size() >= 2 && data.title.size() <= 160
+        && data.description is string && data.description.size() >= 10 && data.description.size() <= 5000
+        && (!('imageUrl' in data) || isValidOptionalMediaUrl(data.imageUrl))
+        && (!('imageAltText' in data) || (data.imageAltText is string && data.imageAltText.size() <= 240))
+        && (!('caption' in data) || (data.caption is string && data.caption.size() <= 400))
+        && isValidOptionalDate(data.publishedDate)
+        && (!('externalLinkUrl' in data) || isValidOptionalHttpsUrl(data.externalLinkUrl))
+        && (!('externalLinkLabel' in data) || (data.externalLinkLabel is string && data.externalLinkLabel.size() <= 80))
+        && data.status in ['draft', 'published', 'hidden', 'archived']
+        && data.published is bool
+        && data.published == (data.status == 'published')
+        && data.sortOrder is int && data.sortOrder >= 0 && data.sortOrder <= 1000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidJobVacancy(data) {
+      return data.keys().hasAll(['title', 'department', 'location', 'employmentType', 'shortIntro', 'description', 'responsibilities', 'requirements', 'applicationDeadline', 'status', 'published', 'sortOrder', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['title', 'department', 'location', 'employmentType', 'shortIntro', 'description', 'responsibilities', 'requirements', 'applicationDeadline', 'privateCvInstructions', 'status', 'published', 'sortOrder', 'createdAt', 'updatedAt'])
+        && data.title is string && data.title.size() >= 2 && data.title.size() <= 140
+        && data.department is string && data.department.size() >= 2 && data.department.size() <= 100
+        && data.location is string && data.location.size() >= 2 && data.location.size() <= 140
+        && data.employmentType is string && data.employmentType.size() >= 2 && data.employmentType.size() <= 80
+        && data.shortIntro is string && data.shortIntro.size() <= 500
+        && data.description is string && data.description.size() >= 10 && data.description.size() <= 5000
+        && data.responsibilities is list && data.responsibilities.size() <= 30 && (data.responsibilities.size() == 0 || (data.responsibilities[0] is string && data.responsibilities[0].size() <= 300))
+        && data.requirements is list && data.requirements.size() <= 30 && (data.requirements.size() == 0 || (data.requirements[0] is string && data.requirements[0].size() <= 300))
+        && isValidOptionalDate(data.applicationDeadline)
+        && (!('privateCvInstructions' in data) || (data.privateCvInstructions is string && data.privateCvInstructions.size() <= 500))
+        && data.status in ['draft', 'open', 'closed', 'archived']
+        && data.published is bool
+        && data.published == (data.status in ['open', 'closed'])
+        && data.sortOrder is int && data.sortOrder >= 0 && data.sortOrder <= 1000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidJobApplication(data) {
+      return data.keys().hasAll(['vacancyId', 'positionTitle', 'fullName', 'email', 'telephone', 'coverMessage', 'resumeUrl', 'status', 'adminNotes', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['vacancyId', 'positionTitle', 'fullName', 'email', 'telephone', 'coverMessage', 'resumeUrl', 'status', 'adminNotes', 'createdAt', 'updatedAt'])
+        && isValidId(data.vacancyId)
+        && data.positionTitle is string && data.positionTitle.size() >= 2 && data.positionTitle.size() <= 140
+        && data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 120
+        && data.email is string && data.email.size() >= 5 && data.email.size() <= 160 && data.email.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$')
+        && data.telephone is string && data.telephone.size() >= 5 && data.telephone.size() <= 40
+        && data.coverMessage is string && data.coverMessage.size() <= 2500
+        && isValidRequiredHttpsUrl(data.resumeUrl)
+        && data.status in ['received', 'under_review', 'shortlisted', 'unsuccessful']
+        && data.adminNotes is string && data.adminNotes.size() <= 2000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
     // -------------------------------------------------------------------------
     // Collection Rules
     // -------------------------------------------------------------------------
@@ -428,7 +639,7 @@ service cloud.firestore {
       allow update: if isValidId(accommodationId)
         && canManageContent()
         && isValidAccommodation(incoming())
-        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'subtitle', 'description', 'capacityAdults', 'capacityChildren', 'priceDisplay', 'currency', 'facilities', 'amenities', 'imageUrls', 'featured', 'published', 'sortOrder', 'updatedAt'])
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'subtitle', 'description', 'capacityAdults', 'capacityChildren', 'priceDisplay', 'nightlyRate', 'currency', 'unitCount', 'additionalCharges', 'facilities', 'amenities', 'imageUrls', 'featured', 'published', 'sortOrder', 'updatedAt'])
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time;
       allow delete: if isValidId(accommodationId) && canManageContent();
@@ -584,6 +795,116 @@ service cloud.firestore {
       allow delete: if isValidId(uid)
         && isBootstrappedOwner()
         && existing().email != 'manjarowildlife@gmail.com';
+    }
+
+    match /reviews/{reviewId} {
+      allow get: if isValidId(reviewId) && (existing().status == 'published' || isActiveStaff());
+      allow list: if existing().status == 'published' || isActiveStaff();
+      allow create: if isValidId(reviewId)
+        && isValidGuestReview(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          canManageContent() ||
+          (
+            incoming().sourcePlatform == 'MANJARO_WEBSITE'
+            && incoming().sourcePlatformLabel == 'Manjaro Website'
+            && incoming().status == 'pending'
+            && incoming().externalReviewId == ''
+            && incoming().originalUrl == ''
+            && incoming().replyText == ''
+            && incoming().replyDate == ''
+            && incoming().moderationNote == ''
+            && incoming().reviewText == incoming().originalReviewText
+            && incoming().submittedAt == request.time
+            && !('importedAt' in incoming())
+            && !('publishedAt' in incoming())
+          )
+        );
+      allow update: if isValidId(reviewId)
+        && canManageContent()
+        && isValidGuestReview(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['reviewText', 'status', 'moderationNote', 'replyText', 'replyDate', 'publishedAt', 'originalUrl', 'sourcePlatformLabel', 'updatedAt'])
+        && incoming().sourcePlatform == existing().sourcePlatform
+        && incoming().originalReviewText == existing().originalReviewText
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(reviewId) && canManageContent();
+    }
+
+    match /reviewSyncLogs/{logId} {
+      allow get: if isValidId(logId) && isActiveStaff();
+      allow list: if isActiveStaff();
+      allow create: if isValidId(logId)
+        && canManageContent()
+        && isValidReviewSyncLog(incoming())
+        && incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    match /communityPosts/{postId} {
+      allow get: if isValidId(postId) && ((existing().published == true && existing().status == 'published') || isActiveStaff());
+      allow list: if (existing().published == true && existing().status == 'published') || isActiveStaff();
+      allow create: if isValidId(postId)
+        && canManageContent()
+        && isValidCommunityPost(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(postId)
+        && canManageContent()
+        && isValidCommunityPost(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'imageUrl', 'imageAltText', 'caption', 'publishedDate', 'externalLinkUrl', 'externalLinkLabel', 'status', 'published', 'sortOrder', 'updatedAt'])
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(postId) && canManageContent();
+    }
+
+    match /jobVacancies/{vacancyId} {
+      allow get: if isValidId(vacancyId) && ((existing().published == true && existing().status in ['open', 'closed']) || isActiveStaff());
+      allow list: if (existing().published == true && existing().status in ['open', 'closed']) || isActiveStaff();
+      allow create: if isValidId(vacancyId)
+        && canManageContent()
+        && isValidJobVacancy(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(vacancyId)
+        && canManageContent()
+        && isValidJobVacancy(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'department', 'location', 'employmentType', 'shortIntro', 'description', 'responsibilities', 'requirements', 'applicationDeadline', 'privateCvInstructions', 'status', 'published', 'sortOrder', 'updatedAt'])
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(vacancyId) && canManageContent();
+    }
+
+    match /jobApplications/{applicationId} {
+      allow get: if isValidId(applicationId) && canManageContent();
+      allow list: if canManageContent();
+      allow create: if isValidId(applicationId)
+        && isValidJobApplication(incoming())
+        && incoming().status == 'received'
+        && incoming().adminNotes == ''
+        && exists(/databases/$(database)/documents/jobVacancies/$(incoming().vacancyId))
+        && get(/databases/$(database)/documents/jobVacancies/$(incoming().vacancyId)).data.published == true
+        && get(/databases/$(database)/documents/jobVacancies/$(incoming().vacancyId)).data.status == 'open'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(applicationId)
+        && canManageContent()
+        && isValidJobApplication(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'adminNotes', 'updatedAt'])
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(applicationId) && isOwner();
+    }
+
+    match /paymentSettings/{settingId} {
+      allow get: if settingId == 'public' || isActiveStaff();
+      allow list: if isActiveStaff();
+      allow create, update: if settingId == 'public'
+        && isOwner()
+        && isValidPaymentSettings(incoming())
+        && incoming().updatedAt == request.time;
+      allow delete: if false;
     }
   }
 }

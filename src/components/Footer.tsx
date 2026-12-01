@@ -81,6 +81,18 @@ export const Footer: React.FC = () => {
               )}
               <div className="pt-4 flex flex-wrap gap-3">
                 <Link
+                  to="/reserve"
+                  className="inline-flex items-center px-5 py-2.5 bg-[#1B3328] border border-[#C5A267]/60 text-xs tracking-[0.16em] uppercase text-[#F6F3EC] hover:bg-[#C5A267] hover:text-[#11211A] transition-colors"
+                >
+                  Reserve &amp; Pay
+                </Link>
+                <Link
+                  to="/booking/track"
+                  className="inline-flex items-center px-5 py-2.5 border border-[#E8E1D3]/35 text-xs tracking-[0.16em] uppercase text-[#F6F3EC] hover:border-[#C5A267] hover:text-[#C5A267] transition-colors"
+                >
+                  Check Reservation
+                </Link>
+                <Link
                   to="/contact"
                   className="inline-flex items-center px-5 py-2.5 border border-[#C5A267]/60 text-xs tracking-[0.16em] uppercase text-[#F6F3EC] hover:bg-[#C5A267] hover:text-[#11211A] transition-colors"
                 >

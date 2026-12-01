@@ -1309,6 +1309,339 @@ async function runFirestoreRulesTests() {
     await assertSucceeds(deleteDoc(doc(webAdminDb, 'wildlife', 'w_genet')));
     await assertSucceeds(deleteDoc(doc(webAdminDb, 'wildlife', 'w_draft_owl')));
     console.log('✓ 12. Site drafts isolation, wildlife CRUD/RBAC, & expanded siteContent keys verified');
+
+    // -------------------------------------------------------------------------
+    // 13. Guest Reviews, Sync Logs, Community Posts, Job Vacancies & Applications
+    // -------------------------------------------------------------------------
+    // Guest review submission: anonymous user can submit pending MANJARO_WEBSITE review only
+    await assertSucceeds(
+      setDoc(doc(anonDb, 'reviews', 'rev_anon_ok'), {
+        sourcePlatform: 'MANJARO_WEBSITE',
+        sourcePlatformLabel: 'Manjaro Website',
+        externalReviewId: '',
+        dedupeKey: 'MANJARO_WEBSITE::sarah::2026-10-01::unforgettable',
+        reviewerName: 'Sarah Visitor',
+        rating: 5,
+        originalReviewText: 'Unforgettable sunrise over Mount Kilimanjaro from the viewing deck.',
+        reviewText: 'Unforgettable sunrise over Mount Kilimanjaro from the viewing deck.',
+        visitDate: '2026-10-01',
+        originalDate: '2026-10-01',
+        originalUrl: '',
+        replyText: '',
+        replyDate: '',
+        status: 'pending',
+        moderationNote: '',
+        submittedAt: serverTimestamp(),
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      })
+    );
+
+    // Anonymous review submission cannot bypass moderation or spoof Google source
+    await assertFails(
+      setDoc(doc(anonDb, 'reviews', 'rev_anon_spoof_pub'), {
+        sourcePlatform: 'MANJARO_WEBSITE',
+        sourcePlatformLabel: 'Manjaro Website',
+        externalReviewId: '',
+        dedupeKey: 'MANJARO_WEBSITE::spoof',
+        reviewerName: 'Spoof Visitor',
+        rating: 5,
+        originalReviewText: 'Trying to auto publish without moderation.',
+        reviewText: 'Trying to auto publish without moderation.',
+        visitDate: '2026-10-01',
+        originalDate: '2026-10-01',
+        originalUrl: '',
+        replyText: '',
+        replyDate: '',
+        status: 'published',
+        moderationNote: '',
+        submittedAt: serverTimestamp(),
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      })
+    );
+    await assertFails(
+      setDoc(doc(anonDb, 'reviews', 'rev_anon_spoof_google'), {
+        sourcePlatform: 'GOOGLE_BUSINESS_PROFILE',
+        sourcePlatformLabel: 'Google Reviews',
+        externalReviewId: '',
+        dedupeKey: 'GOOGLE::spoof',
+        reviewerName: 'Spoof Google',
+        rating: 5,
+        originalReviewText: 'Pretending to be a Google review anonymously.',
+        reviewText: 'Pretending to be a Google review anonymously.',
+        visitDate: '2026-10-01',
+        originalDate: '2026-10-01',
+        originalUrl: '',
+        replyText: '',
+        replyDate: '',
+        status: 'pending',
+        moderationNote: '',
+        submittedAt: serverTimestamp(),
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      })
+    );
+
+    // Anonymous user cannot read pending review or list unfiltered reviews
+    await assertFails(getDoc(doc(anonDb, 'reviews', 'rev_anon_ok')));
+    await assertFails(getDocs(collection(anonDb, 'reviews')));
+
+    // Admin moderates & publishes; cannot alter immutable originalReviewText
+    await assertFails(
+      updateDoc(doc(webAdminDb, 'reviews', 'rev_anon_ok'), {
+        originalReviewText: 'Tampered original quote text.',
+        reviewText: 'Tampered original quote text.',
+        status: 'published',
+        updatedAt: serverTimestamp(),
+      })
+    );
+    await assertSucceeds(
+      updateDoc(doc(webAdminDb, 'reviews', 'rev_anon_ok'), {
+        status: 'published',
+        publishedAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      })
+    );
+    await assertSucceeds(getDoc(doc(anonDb, 'reviews', 'rev_anon_ok')));
+    await assertSucceeds(
+      getDocs(query(collection(anonDb, 'reviews'), where('status', '==', 'published')))
+    );
+    await assertFails(deleteDoc(doc(galleryMgrDb, 'reviews', 'rev_anon_ok')));
+    await assertSucceeds(deleteDoc(doc(webAdminDb, 'reviews', 'rev_anon_ok')));
+
+    // ReviewSyncLogs: admin create only, immutable (no update/delete even by owner), no public read
+    await assertSucceeds(
+      setDoc(doc(webAdminDb, 'reviewSyncLogs', 'revlog_1'), {
+        sourcePlatform: 'PREVIOUS_WEBSITE',
+        action: 'csv_import',
+        summary: 'Imported 3 archive reviews.',
+        importedCount: 3,
+        skippedDuplicatesCount: 0,
+        failedCount: 0,
+        performedBy: 'webadmin@manjaro.test',
+        createdAt: serverTimestamp(),
+      })
+    );
+    await assertFails(getDoc(doc(anonDb, 'reviewSyncLogs', 'revlog_1')));
+    await assertFails(
+      updateDoc(doc(ownerDb, 'reviewSyncLogs', 'revlog_1'), { summary: 'Altered log' })
+    );
+    await assertFails(deleteDoc(doc(ownerDb, 'reviewSyncLogs', 'revlog_1')));
+
+    // CommunityPosts: draft hidden from public, published readable publicly
+    await assertSucceeds(
+      setDoc(doc(webAdminDb, 'communityPosts', 'comm_draft'), {
+        title: 'Waterhole Initiative Draft',
+        description: 'Draft community partnership note for internal review only.',
+        imageUrl: '',
+        publishedDate: '2026-10-01',
+        status: 'draft',
+        published: false,
+        sortOrder: 1,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      })
+    );
+    await assertFails(getDoc(doc(anonDb, 'communityPosts', 'comm_draft')));
+    await assertSucceeds(
+      updateDoc(doc(webAdminDb, 'communityPosts', 'comm_draft'), {
+        status: 'published',
+        published: true,
+        updatedAt: serverTimestamp(),
+      })
+    );
+    await assertSucceeds(getDoc(doc(anonDb, 'communityPosts', 'comm_draft')));
+    await assertSucceeds(deleteDoc(doc(webAdminDb, 'communityPosts', 'comm_draft')));
+
+    // JobVacancies & JobApplications: open vacancy accepts valid HTTPS CV application; closed blocks it; PII isolated
+    await assertSucceeds(
+      setDoc(doc(webAdminDb, 'jobVacancies', 'job_open'), {
+        title: 'Camp Naturalist Guide',
+        department: 'Guiding',
+        location: 'Amboseli National Park',
+        employmentType: 'Full-time',
+        shortIntro: 'Lead dawn and dusk wildlife walks and drives.',
+        description: 'Experienced KPSGA certified guide welcoming guests around Amboseli.',
+        responsibilities: ['Lead game drives'],
+        requirements: ['KPSGA certificate'],
+        applicationDeadline: '2026-12-31',
+        status: 'open',
+        published: true,
+        sortOrder: 1,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      })
+    );
+    await assertSucceeds(
+      setDoc(doc(webAdminDb, 'jobVacancies', 'job_closed'), {
+        title: 'Closed Kitchen Role',
+        department: 'Kitchen',
+        location: 'Amboseli National Park',
+        employmentType: 'Full-time',
+        shortIntro: 'Position filled.',
+        description: 'Camp cook vacancy currently closed.',
+        responsibilities: [],
+        requirements: [],
+        applicationDeadline: '2026-01-01',
+        status: 'closed',
+        published: true,
+        sortOrder: 2,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      })
+    );
+
+    await assertSucceeds(
+      setDoc(doc(anonDb, 'jobApplications', 'app_valid_1'), {
+        vacancyId: 'job_open',
+        positionTitle: 'Camp Naturalist Guide',
+        fullName: 'Daniel Kiprop',
+        email: 'daniel@applicant.test',
+        telephone: '+254711223344',
+        coverMessage: 'Five years guiding in the Amboseli ecosystem.',
+        resumeUrl: 'https://drive.google.com/file/d/example-cv/view',
+        status: 'received',
+        adminNotes: '',
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      })
+    );
+
+    // Closed role & http:// CV link must fail
+    await assertFails(
+      setDoc(doc(anonDb, 'jobApplications', 'app_closed_fail'), {
+        vacancyId: 'job_closed',
+        positionTitle: 'Closed Kitchen Role',
+        fullName: 'Daniel Kiprop',
+        email: 'daniel@applicant.test',
+        telephone: '+254711223344',
+        coverMessage: 'Trying closed role.',
+        resumeUrl: 'https://drive.google.com/file/d/example-cv/view',
+        status: 'received',
+        adminNotes: '',
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      })
+    );
+    await assertFails(
+      setDoc(doc(anonDb, 'jobApplications', 'app_http_fail'), {
+        vacancyId: 'job_open',
+        positionTitle: 'Camp Naturalist Guide',
+        fullName: 'Daniel Kiprop',
+        email: 'daniel@applicant.test',
+        telephone: '+254711223344',
+        coverMessage: 'Insecure CV URL.',
+        resumeUrl: 'http://insecure.example.com/cv.pdf',
+        status: 'received',
+        adminNotes: '',
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      })
+    );
+
+    // PII isolation on jobApplications
+    await assertFails(getDoc(doc(anonDb, 'jobApplications', 'app_valid_1')));
+    await assertFails(getDocs(collection(anonDb, 'jobApplications')));
+    await assertFails(getDocs(collection(galleryMgrDb, 'jobApplications')));
+    await assertSucceeds(getDocs(collection(webAdminDb, 'jobApplications')));
+    await assertSucceeds(
+      updateDoc(doc(webAdminDb, 'jobApplications', 'app_valid_1'), {
+        status: 'shortlisted',
+        adminNotes: 'Strong guiding credentials.',
+        updatedAt: serverTimestamp(),
+      })
+    );
+    await assertFails(deleteDoc(doc(webAdminDb, 'jobApplications', 'app_valid_1')));
+    await assertSucceeds(deleteDoc(doc(ownerDb, 'jobApplications', 'app_valid_1')));
+    await assertSucceeds(deleteDoc(doc(webAdminDb, 'jobVacancies', 'job_open')));
+    await assertSucceeds(deleteDoc(doc(webAdminDb, 'jobVacancies', 'job_closed')));
+    console.log(
+      '✓ 13. Guest reviews, immutable sync logs, community stories, job vacancies & isolated applications verified'
+    );
+
+    // -------------------------------------------------------------------------
+    // 14. Accommodations Tariffs & /paymentSettings Owner-Only Write / Public Read
+    // -------------------------------------------------------------------------
+    await assertSucceeds(
+      setDoc(doc(webAdminDb, 'accommodations', 'suite_priced'), {
+        name: 'Kilimanjaro Ridge Tent',
+        subtitle: 'Mount Kilimanjaro Facing',
+        description: 'Spacious canvas suite overlooking Amboseli plains.',
+        capacityAdults: 2,
+        capacityChildren: 1,
+        priceDisplay: 'USD 420 / night',
+        nightlyRate: 420,
+        currency: 'USD',
+        unitCount: 2,
+        additionalCharges: [
+          { id: 'chg_1', label: 'Camp Conservation Levy', amount: 30, chargeType: 'per_guest_per_night' },
+        ],
+        facilities: ['Viewing Deck'],
+        amenities: ['Solar Power'],
+        imageUrls: ['https://cdn.example.com/ridge.jpg'],
+        featured: true,
+        published: true,
+        sortOrder: 3,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      })
+    );
+    await assertFails(
+      setDoc(doc(webAdminDb, 'accommodations', 'suite_bad_charge'), {
+        name: 'Bad Charge Suite',
+        description: 'Invalid negative additional charge must be blocked.',
+        capacityAdults: 2,
+        capacityChildren: 0,
+        nightlyRate: 200,
+        unitCount: 1,
+        additionalCharges: [{ id: 'c1', label: 'Fee', amount: -5, chargeType: 'per_stay' }],
+        imageUrls: ['https://cdn.example.com/bad.jpg'],
+        published: true,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      })
+    );
+    await assertSucceeds(deleteDoc(doc(webAdminDb, 'accommodations', 'suite_priced')));
+
+    const validPaymentSettings = {
+      defaultCurrency: 'USD',
+      supportedCurrencies: ['USD', 'KES'],
+      paymentHoldMinutes: 45,
+      verificationDeadlineHours: 24,
+      globalCharges: [{ id: 'g1', label: 'Service Charge', amount: 15, chargeType: 'per_stay' }],
+      methods: [
+        {
+          id: 'mpesa',
+          type: 'mpesa',
+          label: 'M-PESA',
+          enabled: true,
+          instructions: 'Send full amount and quote reservation reference.',
+          accountDetails: 'Paybill configured by owner',
+          referenceRules: 'Reservation Ref',
+          requireTransactionRef: true,
+        },
+      ],
+      updatedBy: PRIMARY_OWNER_EMAIL,
+      updatedAt: serverTimestamp(),
+    };
+
+    // Only OWNER can write /paymentSettings/public
+    await assertFails(setDoc(doc(anonDb, 'paymentSettings', 'public'), validPaymentSettings));
+    await assertFails(setDoc(doc(webAdminDb, 'paymentSettings', 'public'), validPaymentSettings));
+    await assertFails(setDoc(doc(bookingMgrDb, 'paymentSettings', 'public'), validPaymentSettings));
+    await assertFails(setDoc(doc(ownerDb, 'paymentSettings', 'private_doc'), validPaymentSettings));
+    await assertSucceeds(setDoc(doc(ownerDb, 'paymentSettings', 'public'), validPaymentSettings));
+
+    // Public can read /paymentSettings/public via get, cannot list or delete
+    await assertSucceeds(getDoc(doc(anonDb, 'paymentSettings', 'public')));
+    await assertFails(getDocs(collection(anonDb, 'paymentSettings')));
+    await assertSucceeds(getDocs(collection(bookingMgrDb, 'paymentSettings')));
+    await assertFails(deleteDoc(doc(ownerDb, 'paymentSettings', 'public')));
+    console.log(
+      '✓ 14. Accommodation tariff fields & /paymentSettings owner-only write / public get verified'
+    );
+
     console.log(
       `All Firestore security rules tests passed against emulated database "${TARGET_DATABASE_ID}".`
     );

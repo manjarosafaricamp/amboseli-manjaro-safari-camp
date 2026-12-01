@@ -107,12 +107,19 @@ export const AccommodationPage: React.FC = () => {
                             </span>
                           </>
                         )}
-                        {suite.priceDisplay && (
+                        {typeof suite.nightlyRate === 'number' && suite.nightlyRate > 0 ? (
+                          <>
+                            <span aria-hidden="true">·</span>
+                            <span className="font-medium text-[#1B3328]">
+                              {suite.currency || 'USD'} {suite.nightlyRate.toLocaleString()} / night
+                            </span>
+                          </>
+                        ) : suite.priceDisplay ? (
                           <>
                             <span aria-hidden="true">·</span>
                             <span className="font-medium text-[#1B3328]">{suite.priceDisplay}</span>
                           </>
-                        )}
+                        ) : null}
                       </div>
 
                       <h2 className="font-serif text-3xl md:text-4xl text-[#1B3328] mb-2">
@@ -163,14 +170,40 @@ export const AccommodationPage: React.FC = () => {
                         </div>
                       )}
 
-                      <div className="flex flex-wrap gap-4">
-                        <Link
-                          to={`/contact?suite=${encodeURIComponent(suite.name)}`}
-                          className="inline-flex items-center gap-2.5 px-6 py-3.5 bg-[#1B3328] text-[#F6F3EC] text-xs tracking-[0.16em] uppercase hover:bg-[#11211A] transition-colors"
-                        >
-                          <span>Check Availability &amp; Enquire</span>
-                          <ArrowRight className="w-4 h-4" />
-                        </Link>
+                      <div className="flex flex-wrap gap-3">
+                        {typeof suite.nightlyRate === 'number' && suite.nightlyRate > 0 ? (
+                          <>
+                            <Link
+                              to={`/reserve?suite=${encodeURIComponent(suite.id)}`}
+                              className="inline-flex items-center gap-2.5 px-6 py-3.5 bg-[#1B3328] text-[#F6F3EC] text-xs tracking-[0.16em] uppercase hover:bg-[#11211A] transition-colors"
+                            >
+                              <span>Reserve &amp; Pay Online</span>
+                              <ArrowRight className="w-4 h-4" />
+                            </Link>
+                            <Link
+                              to={`/contact?suite=${encodeURIComponent(suite.name)}`}
+                              className="inline-flex items-center gap-2 px-5 py-3.5 border border-[#1B3328]/35 text-[#1B3328] text-xs tracking-[0.16em] uppercase hover:border-[#1B3328] transition-colors"
+                            >
+                              <span>Enquire</span>
+                            </Link>
+                          </>
+                        ) : (
+                          <>
+                            <Link
+                              to={`/contact?suite=${encodeURIComponent(suite.name)}`}
+                              className="inline-flex items-center gap-2.5 px-6 py-3.5 bg-[#1B3328] text-[#F6F3EC] text-xs tracking-[0.16em] uppercase hover:bg-[#11211A] transition-colors"
+                            >
+                              <span>Check Availability &amp; Enquire</span>
+                              <ArrowRight className="w-4 h-4" />
+                            </Link>
+                            <Link
+                              to="/reserve"
+                              className="inline-flex items-center gap-2 px-5 py-3.5 border border-[#1B3328]/35 text-[#1B3328] text-xs tracking-[0.16em] uppercase hover:border-[#1B3328] transition-colors"
+                            >
+                              <span>Reservations</span>
+                            </Link>
+                          </>
+                        )}
                       </div>
                     </div>
                   </article>

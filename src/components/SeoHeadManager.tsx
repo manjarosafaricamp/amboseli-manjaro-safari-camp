@@ -14,10 +14,16 @@ const KNOWN_PUBLIC_ROUTES = new Set([
   '/',
   '/about',
   '/accommodation',
+  '/reserve',
+  '/book',
+  '/booking/track',
   '/our-camp',
   '/experiences',
   '/dining',
   '/gallery',
+  '/reviews',
+  '/community',
+  '/careers',
   '/location',
   '/contact',
 ]);
@@ -117,6 +123,45 @@ export const SeoHeadManager: React.FC = () => {
         description:
           pageOverrides['/contact']?.description ||
           'Book your stay or enquire directly with AMBOSELI MANJARO – Game Lodge & Camping Site inside Amboseli National Park.',
+      },
+      '/reviews': {
+        title: pageOverrides['/reviews']?.title || 'Guest Reviews | AMBOSELI MANJARO',
+        description:
+          pageOverrides['/reviews']?.description ||
+          'Experiences shared by guests who have visited AMBOSELI MANJARO – Game Lodge & Camping Site inside Amboseli National Park.',
+      },
+      '/community': {
+        title: pageOverrides['/community']?.title || 'Our Community | AMBOSELI MANJARO',
+        description:
+          pageOverrides['/community']?.description ||
+          'Stories, people and activities connected to Amboseli at AMBOSELI MANJARO.',
+      },
+      '/careers': {
+        title: pageOverrides['/careers']?.title || 'Careers | AMBOSELI MANJARO',
+        description:
+          pageOverrides['/careers']?.description ||
+          'Explore opportunities to work with our team in Amboseli at AMBOSELI MANJARO.',
+      },
+      '/reserve': {
+        title:
+          pageOverrides['/reserve']?.title || 'Reserve & Confirm Full Payment | AMBOSELI MANJARO',
+        description:
+          pageOverrides['/reserve']?.description ||
+          'Reserve accommodation and submit full 100% upfront payment confirmation at AMBOSELI MANJARO.',
+      },
+      '/book': {
+        title:
+          pageOverrides['/reserve']?.title || 'Reserve & Confirm Full Payment | AMBOSELI MANJARO',
+        description:
+          pageOverrides['/reserve']?.description ||
+          'Reserve accommodation and submit full 100% upfront payment confirmation at AMBOSELI MANJARO.',
+      },
+      '/booking/track': {
+        title:
+          pageOverrides['/booking/track']?.title || 'Check Your Reservation | AMBOSELI MANJARO',
+        description:
+          pageOverrides['/booking/track']?.description ||
+          'Verify your reservation reference or booking verification code and download your Official Booking Confirmation PDF.',
       },
     };
 

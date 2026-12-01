@@ -314,6 +314,8 @@ export const DEFAULT_NAVIGATION: NavigationContent = {
     { label: 'Accommodation', to: '/accommodation' },
     { label: 'Our Camp', to: '/our-camp' },
     { label: 'Gallery', to: '/gallery' },
+    { label: 'Guest Reviews', to: '/reviews' },
+    { label: 'Careers', to: '/careers' },
     { label: 'Location', to: '/location' },
   ],
   ctaLabel: 'Enquire',
@@ -332,9 +334,14 @@ export const DEFAULT_FOOTER: FooterContent = {
     { label: 'Our Camp & Experiences', to: '/our-camp' },
     { label: 'Dining', to: '/dining' },
     { label: 'Photographic Gallery', to: '/gallery' },
+    { label: 'Guest Reviews', to: '/reviews' },
+    { label: 'Our Community', to: '/community' },
+    { label: 'Careers', to: '/careers' },
+    { label: 'Check Reservation', to: '/booking/track' },
     { label: 'Location & Travel', to: '/location' },
   ],
   bottomLinks: [
+    { label: 'Check Reservation', to: '/booking/track' },
     { label: 'Amboseli Location', to: '/location' },
     { label: 'Contact & Booking', to: '/contact' },
   ],
@@ -393,6 +400,16 @@ export const DEFAULT_SEO: SeoContent = {
       description:
         'Game Lodge & Camping Site inside Amboseli National Park, 3 km from the park main gate, with Mount Kilimanjaro in full view from within the camp.',
     },
+    '/reserve': {
+      title: 'Reserve & Confirm Full Payment | AMBOSELI MANJARO',
+      description:
+        'Reserve your stay and complete full 100% upfront payment at AMBOSELI MANJARO inside Amboseli National Park.',
+    },
+    '/booking/track': {
+      title: 'Check Your Reservation | AMBOSELI MANJARO',
+      description:
+        'Verify your AMBOSELI MANJARO booking reference, confirm validity, and download your Official Booking Confirmation PDF.',
+    },
     '/our-camp': {
       title: 'Our Camp & Rare Wildlife | AMBOSELI MANJARO',
       description:
@@ -422,6 +439,21 @@ export const DEFAULT_SEO: SeoContent = {
       title: 'Contact & Booking | AMBOSELI MANJARO',
       description:
         'Book your stay or enquire directly with AMBOSELI MANJARO – Game Lodge & Camping Site inside Amboseli National Park.',
+    },
+    '/reviews': {
+      title: 'Guest Reviews | AMBOSELI MANJARO',
+      description:
+        'Experiences shared by guests who have visited AMBOSELI MANJARO – Game Lodge & Camping Site inside Amboseli National Park.',
+    },
+    '/community': {
+      title: 'Our Community | AMBOSELI MANJARO',
+      description:
+        'Stories, people and activities connected to Amboseli at AMBOSELI MANJARO.',
+    },
+    '/careers': {
+      title: 'Careers | AMBOSELI MANJARO',
+      description:
+        'Explore opportunities to work with our team in Amboseli at AMBOSELI MANJARO.',
     },
   },
 };

@@ -272,7 +272,27 @@ function sanitizeNavLinks(raw: unknown, fallback: NavLinkItem[]): NavLinkItem[] 
       to: typeof entry.to === 'string' ? entry.to.trim().slice(0, 120) : '/',
     }))
     .filter((item) => item.label.length > 0 && item.to.startsWith('/'));
-  return cleaned.length > 0 ? cleaned.slice(0, 10) : fallback;
+  return cleaned.length > 0 ? cleaned.slice(0, 12) : fallback;
+}
+
+function ensureRequiredLinks(
+  links: NavLinkItem[],
+  required: NavLinkItem[]
+): NavLinkItem[] {
+  const existingPaths = new Set(links.map((item) => item.to));
+  const result = [...links];
+  for (const req of required) {
+    if (!existingPaths.has(req.to)) {
+      const locationIdx = result.findIndex((item) => item.to === '/location');
+      if (locationIdx >= 0) {
+        result.splice(locationIdx, 0, req);
+      } else {
+        result.push(req);
+      }
+      existingPaths.add(req.to);
+    }
+  }
+  return result.slice(0, 12);
 }
 
 function sanitizeAttractions(raw: unknown): WhyStayAttraction[] {
@@ -505,12 +525,16 @@ export function normalizeSectionData<K extends SiteContentSectionKey>(
     }
     case 'navigation': {
       const incoming = rawData as Partial<NavigationContent>;
+      const sanitizedLinks = sanitizeNavLinks(incoming.links, DEFAULT_NAVIGATION.links);
       const result: NavigationContent = {
         brandWordmark:
           typeof incoming.brandWordmark === 'string' && incoming.brandWordmark.trim()
             ? incoming.brandWordmark.trim()
             : DEFAULT_NAVIGATION.brandWordmark,
-        links: sanitizeNavLinks(incoming.links, DEFAULT_NAVIGATION.links),
+        links: ensureRequiredLinks(sanitizedLinks, [
+          { label: 'Guest Reviews', to: '/reviews' },
+          { label: 'Careers', to: '/careers' },
+        ]),
         ctaLabel:
           typeof incoming.ctaLabel === 'string' && incoming.ctaLabel.trim()
             ? incoming.ctaLabel.trim()
@@ -524,11 +548,25 @@ export function normalizeSectionData<K extends SiteContentSectionKey>(
     }
     case 'footer': {
       const incoming = rawData as Partial<FooterContent>;
+      const sanitizedExplore = sanitizeNavLinks(
+        incoming.exploreLinks,
+        DEFAULT_FOOTER.exploreLinks
+      );
+      const sanitizedBottom = sanitizeNavLinks(
+        incoming.bottomLinks,
+        DEFAULT_FOOTER.bottomLinks
+      );
       const result: FooterContent = {
         ...DEFAULT_FOOTER,
         ...incoming,
-        exploreLinks: sanitizeNavLinks(incoming.exploreLinks, DEFAULT_FOOTER.exploreLinks),
-        bottomLinks: sanitizeNavLinks(incoming.bottomLinks, DEFAULT_FOOTER.bottomLinks),
+        exploreLinks: ensureRequiredLinks(sanitizedExplore, [
+          { label: 'Guest Reviews', to: '/reviews' },
+          { label: 'Careers', to: '/careers' },
+          { label: 'Check Reservation', to: '/booking/track' },
+        ]),
+        bottomLinks: ensureRequiredLinks(sanitizedBottom, [
+          { label: 'Check Reservation', to: '/booking/track' },
+        ]),
       };
       return result as SiteContentStateMap[K];
     }

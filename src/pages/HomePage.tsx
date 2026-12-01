@@ -22,6 +22,9 @@ import { buildWhatsAppUrl } from '../lib/whatsapp';
 import { SafeImage } from '../components/SafeImage';
 import { FloatingGallerySection } from '../components/FloatingGallerySection';
 import { PremiumPhotoGallery } from '../components/PremiumPhotoGallery';
+import { GuestReviewsSection } from '../components/GuestReviewsSection';
+import { CommunitySection } from '../components/CommunitySection';
+import { CareersSection } from '../components/CareersSection';
 
 export const HomePage: React.FC = () => {
   const {
@@ -73,22 +76,21 @@ export const HomePage: React.FC = () => {
   }, [showVideo, parsedHeroVideo]);
 
   const ownerUploadedCampPhoto = useMemo(() => {
-    const campImage = gallery.find(
-      (item) =>
-        !item.id.startsWith('default-') &&
-        item.published &&
-        item.mediaType === 'image' &&
-        (item.category === 'Accommodation' ||
-          item.category === 'Camp Environment' ||
-          item.category === 'Dining')
+    return (
+      gallery.find(
+        (item) =>
+          !item.id.startsWith('default-') &&
+          item.published &&
+          item.mediaType === 'image' &&
+          (item.category === 'Accommodation' ||
+            item.category === 'Camp Environment' ||
+            item.category === 'Dining')
+      )?.url || ''
     );
-    return campImage?.url || '';
   }, [gallery]);
 
   const selectedHeroPhotoUrl =
-    sanitizeMediaUrl(hero.fallbackImageUrl) ||
-    ownerUploadedCampPhoto ||
-    CAMP_ASSETS.luxuryTent;
+    sanitizeMediaUrl(hero.fallbackImageUrl) || ownerUploadedCampPhoto || CAMP_ASSETS.luxuryTent;
 
   const heroSlideUrls = useMemo(
     () =>
@@ -138,34 +140,36 @@ export const HomePage: React.FC = () => {
 
   const welcomeGallery = useMemo(
     () =>
-      mergeUniquePhotoUrls(
-        welcomeVisualUrl ? [welcomeVisualUrl] : [],
-        welcome.imageUrls || []
-      ),
+      mergeUniquePhotoUrls(welcomeVisualUrl ? [welcomeVisualUrl] : [], welcome.imageUrls || []),
     [welcomeVisualUrl, welcome.imageUrls]
   );
 
+  // Locate the real Viewing Deck with Mount Kilimanjaro photograph from existing site data
   const viewingDeckPhotoUrl = useMemo(() => {
-    const fromViewpoints = (location.viewpointsImageUrls || []).find(
-      (u) => u.includes('t6lpvc1vrscxippxxdiz') || u.includes('c5tjqmnogz10gjc3qj9o')
+    const viewpointMatch = (location.viewpointsImageUrls || []).find((url) =>
+      url.includes('t6lpvc1vrscxippxxdiz') || url.includes('c5tjqmnogz10gjc3qj9o')
     );
-    if (fromViewpoints) return fromViewpoints;
+    if (viewpointMatch) return sanitizeMediaUrl(viewpointMatch);
 
-    const fromGallery = gallery.find(
+    const galleryMatch = gallery.find(
       (item) =>
-        item.published &&
-        item.mediaType === 'image' &&
-        (item.url.includes('t6lpvc1vrscxippxxdiz') ||
-          item.url.includes('c5tjqmnogz10gjc3qj9o') ||
-          item.title.toLowerCase().includes('viewing tower'))
+        item.url.includes('t6lpvc1vrscxippxxdiz') ||
+        item.url.includes('c5tjqmnogz10gjc3qj9o') ||
+        item.title.toLowerCase().includes('viewing tower')
     );
-    if (fromGallery?.url) return fromGallery.url;
+    if (galleryMatch) return sanitizeMediaUrl(galleryMatch.url);
 
-    const fromDining = sanitizeMediaUrl(dining.heroImageUrl);
-    if (fromDining && fromDining !== CAMP_ASSETS.bushDining) return fromDining;
+    const diningUrl = sanitizeMediaUrl(dining.heroImageUrl);
+    if (diningUrl && diningUrl !== CAMP_ASSETS.bushDining) {
+      return diningUrl;
+    }
 
     return VIEWING_DECK_KILIMANJARO_URL;
   }, [location.viewpointsImageUrls, gallery, dining.heroImageUrl]);
+
+  const whoWeArePhoto = sanitizeMediaUrl(whoWeAre.imageUrl);
+  const locationHomePhoto =
+    sanitizeMediaUrl(location.homeImageUrl) || CAMP_ASSETS.acaciaKilimanjaro;
 
   const publishedWildlife = useMemo(
     () => wildlife.filter((item) => item.published),
@@ -184,6 +188,7 @@ export const HomePage: React.FC = () => {
     .slice(0, 3);
 
   const heroIsIllustrative = isIllustrativeWildlifeAssetUrl(activeHeroPhotoUrl);
+  const welcomeIsIllustrative = isIllustrativeWildlifeAssetUrl(welcomeVisualUrl);
   const isUploadedHeroPhoto =
     !showVideo &&
     Boolean(activeHeroPhotoUrl) &&
@@ -191,15 +196,11 @@ export const HomePage: React.FC = () => {
 
   const heroAlt =
     hero.heroPhotoAltText ||
-    hero.heroPhotoLabel ||
     'AMBOSELI MANJARO – Game Lodge & Camping Site inside Amboseli National Park';
-
-  const whoWeArePhoto = sanitizeMediaUrl(whoWeAre.imageUrl);
-  const locationHomePhoto = sanitizeMediaUrl(location.homeImageUrl) || CAMP_ASSETS.acaciaKilimanjaro;
 
   return (
     <div className="bg-[#F6F3EC] text-[#1D201D]">
-      {/* 1. Full-Screen Luxury Hero — Owner-Controlled Photograph & Responsive Framing */}
+      {/* 1. Full-Screen Atmospheric Hero */}
       <section
         onMouseEnter={() => setHeroHovered(true)}
         onMouseLeave={() => setHeroHovered(false)}
@@ -216,7 +217,7 @@ export const HomePage: React.FC = () => {
                 title={hero.headline || 'AMBOSELI MANJARO'}
                 allow="autoplay; fullscreen; picture-in-picture"
                 onError={() => setVideoFailed(true)}
-                className="w-full h-full border-0 pointer-events-none scale-110"
+                className="w-full h-full border-0 pointer-events-none scale-105"
               />
             ) : (
               <>
@@ -278,38 +279,46 @@ export const HomePage: React.FC = () => {
               }`}
             />
           )}
+
+          {/* Soft gradient scrim for clean editorial legibility */}
           <div
-            className={`absolute inset-0 ${
+            className={`absolute inset-0 pointer-events-none ${
               showVideo
                 ? 'bg-gradient-to-t from-[#11211A]/92 via-[#11211A]/48 to-[#11211A]/58'
                 : 'bg-gradient-to-t from-[#11211A]/88 via-[#11211A]/38 to-[#11211A]/48'
             }`}
           />
-          {isUploadedHeroPhoto && (
-            <div className="absolute inset-0 shadow-[inset_0_0_80px_rgba(17,33,26,0.28)] pointer-events-none" />
-          )}
+          <div
+            className="absolute inset-0 pointer-events-none shadow-[inset_0_0_80px_rgba(17,33,26,0.28)]"
+            aria-hidden="true"
+          />
         </div>
 
+        {/* Hero Photo Gallery Controls */}
         {!showVideo && heroSlideUrls.length > 1 && (
           <div className="absolute right-6 md:right-12 bottom-6 md:bottom-8 z-20 flex items-center gap-2">
             <button
               type="button"
               onClick={() =>
-                setActiveHeroSlide((prev) => (prev - 1 + heroSlideUrls.length) % heroSlideUrls.length)
+                setActiveHeroSlide(
+                  (prev) => (prev - 1 + heroSlideUrls.length) % heroSlideUrls.length
+                )
               }
               aria-label="Previous hero photograph"
-              className="w-9 h-9 border border-[#F6F3EC]/30 bg-[#11211A]/55 text-[#F6F3EC] flex items-center justify-center hover:border-[#C5A267] hover:text-[#C5A267] transition-colors cursor-pointer"
+              className="w-9 h-9 border border-[#F6F3EC]/35 bg-[#11211A]/70 text-[#F6F3EC] flex items-center justify-center hover:border-[#C5A267] hover:text-[#C5A267] transition-colors cursor-pointer"
             >
               <ChevronLeft className="w-4 h-4" />
             </button>
-            <span className="px-2 text-[11px] font-mono text-[#E8DFCE]/85 tabular-nums">
+            <span className="text-xs font-mono text-[#E8DFCE]/85 px-1.5 tabular-nums">
               {activeHeroSlide + 1} / {heroSlideUrls.length}
             </span>
             <button
               type="button"
-              onClick={() => setActiveHeroSlide((prev) => (prev + 1) % heroSlideUrls.length)}
+              onClick={() =>
+                setActiveHeroSlide((prev) => (prev + 1) % heroSlideUrls.length)
+              }
               aria-label="Next hero photograph"
-              className="w-9 h-9 border border-[#F6F3EC]/30 bg-[#11211A]/55 text-[#F6F3EC] flex items-center justify-center hover:border-[#C5A267] hover:text-[#C5A267] transition-colors cursor-pointer"
+              className="w-9 h-9 border border-[#F6F3EC]/35 bg-[#11211A]/70 text-[#F6F3EC] flex items-center justify-center hover:border-[#C5A267] hover:text-[#C5A267] transition-colors cursor-pointer"
             >
               <ChevronRight className="w-4 h-4" />
             </button>
@@ -318,9 +327,9 @@ export const HomePage: React.FC = () => {
 
         <div className="relative z-10 w-full max-w-[1440px] mx-auto px-6 md:px-12 pb-16 md:pb-24 pt-32">
           <motion.div
-            initial={prefersReducedMotion ? false : { opacity: 0, y: 24 }}
+            initial={prefersReducedMotion ? false : { opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.9, ease: [0.16, 1, 0.3, 1] }}
+            transition={{ duration: 0.85, ease: [0.16, 1, 0.3, 1] }}
             className="max-w-4xl"
           >
             <p className="text-xs md:text-[13px] font-medium tracking-[0.28em] uppercase text-[#C5A267] mb-3.5">
@@ -329,14 +338,14 @@ export const HomePage: React.FC = () => {
             <h1 className="font-serif font-normal text-[clamp(2.55rem,5.8vw,4.9rem)] leading-[1.03] tracking-[0.04em] uppercase text-[#F6F3EC] text-balance mb-4">
               {hero.headline || 'AMBOSELI MANJARO'}
             </h1>
-            <p className="font-serif text-xl md:text-[1.75rem] text-[#F6F3EC]/95 leading-[1.35] max-w-2xl mb-3">
+            <p className="font-serif text-xl md:text-[1.85rem] text-[#F6F3EC]/95 leading-[1.35] max-w-2xl mb-3">
               {hero.subheadline || 'Inside Amboseli. Kilimanjaro in view.'}
             </p>
-            <p className="text-xs md:text-sm tracking-[0.18em] uppercase text-[#C5A267] mb-9">
+            <p className="text-xs md:text-sm tracking-[0.18em] uppercase text-[#C5A267] mb-8">
               {hero.tagline || 'INSIDE AMBOSELI NATIONAL PARK · 3 KM FROM THE PARK MAIN GATE'}
             </p>
 
-            <div className="flex flex-wrap items-center gap-3.5 md:gap-5">
+            <div className="flex flex-wrap items-center gap-3.5 md:gap-4">
               <Link
                 to="/contact"
                 className="px-7 py-3.5 bg-[#C5A267] text-[#11211A] text-xs font-semibold tracking-[0.18em] uppercase hover:bg-[#D6B780] transition-colors whitespace-nowrap shrink-0"
@@ -361,7 +370,7 @@ export const HomePage: React.FC = () => {
                   href={whatsappHref}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 px-5 py-3.5 bg-[#1B3328]/90 border border-[#C5A267]/45 text-[#F6F3EC] text-xs font-medium tracking-[0.16em] uppercase hover:bg-[#1B3328] hover:border-[#C5A267] transition-colors whitespace-nowrap shrink-0"
+                  className="inline-flex items-center gap-2 px-5 py-3.5 bg-[#1B3328]/85 border border-[#C5A267]/45 text-[#F6F3EC] text-xs font-medium tracking-[0.16em] uppercase hover:bg-[#1B3328] hover:border-[#C5A267] transition-colors whitespace-nowrap shrink-0"
                 >
                   <MessageCircle className="w-4 h-4 text-[#C5A267]" aria-hidden="true" />
                   <span>WhatsApp</span>
@@ -430,7 +439,7 @@ export const HomePage: React.FC = () => {
                   <div className="aspect-[16/11] overflow-hidden bg-[#E8DFCE] shadow-[0_24px_60px_-20px_rgba(17,33,26,0.24)]">
                     <SafeImage
                       src={whoWeArePhoto}
-                      alt={whoWeAre.imageAltText || whoWeAre.heading || 'WHO WE ARE'}
+                      alt={whoWeAre.imageAltText || whoWeAre.heading || 'AMBOSELI MANJARO'}
                       fallbackTitle={whoWeAre.heading || 'AMBOSELI MANJARO'}
                       className="w-full h-full object-cover"
                     />
@@ -444,7 +453,7 @@ export const HomePage: React.FC = () => {
               </motion.div>
             </div>
           ) : (
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-16 items-start">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-16 items-start">
               <div className="lg:col-span-5">
                 <p className="text-xs font-medium tracking-[0.24em] uppercase text-[#6C523B] mb-3.5">
                   {whoWeAre.kicker || 'AMBOSELI MANJARO'}
@@ -453,12 +462,12 @@ export const HomePage: React.FC = () => {
                   {whoWeAre.heading || 'WHO WE ARE'}
                 </h2>
               </div>
-              <div className="lg:col-span-7 max-w-2xl">
-                <p className="text-lg md:text-2xl text-[#1D201D]/85 leading-[1.6] mb-5">
+              <div className="lg:col-span-7 lg:pl-8 lg:border-l lg:border-[#1D201D]/12">
+                <p className="text-xl md:text-2xl text-[#1D201D]/88 leading-[1.6] max-w-2xl mb-5">
                   {whoWeAre.body ||
                     "Amboseli Manjaro is a game lodge and camping site inside Amboseli National Park, just 3 km from the park's main gate."}
                 </p>
-                <p className="font-serif italic text-xl md:text-2xl text-[#6C523B] mb-8">
+                <p className="font-serif italic text-xl md:text-2xl text-[#6C523B] mb-7">
                   {whoWeAre.supportingLine || 'A place within the park, with Kilimanjaro in view.'}
                 </p>
                 {whoWeAre.ctaLabel && (
@@ -473,6 +482,25 @@ export const HomePage: React.FC = () => {
               </div>
             </div>
           )}
+        </div>
+      </section>
+
+      {/* SECTION C: Editorial Value Positioning Statement */}
+      <section
+        aria-labelledby="greater-value-heading"
+        className="py-14 md:py-18 bg-[#EFEAE0] border-b border-[#1D201D]/10"
+      >
+        <div className="max-w-4xl mx-auto px-6 md:px-12 text-center space-y-3">
+          <div className="w-12 h-px bg-[#C5A267] mx-auto mb-5" aria-hidden="true" />
+          <h2
+            id="greater-value-heading"
+            className="font-serif font-normal text-2xl md:text-4xl text-[#1B3328] tracking-[0.04em] uppercase text-balance"
+          >
+            MORE AMBOSELI. GREATER VALUE.
+          </h2>
+          <p className="font-serif italic text-lg md:text-xl text-[#6C523B] leading-relaxed max-w-2xl mx-auto">
+            A high-value stay, thoughtfully priced to make more of your Amboseli safari.
+          </p>
         </div>
       </section>
 
@@ -497,7 +525,7 @@ export const HomePage: React.FC = () => {
             )}
           </div>
 
-          {/* Alternating Image & Text Attractions */}
+          {/* Alternating Image & Text Attractions (text left / photo right, alternating cleanly) */}
           <div className="divide-y divide-[#1D201D]/12 border-t border-b border-[#1D201D]/12">
             {whyStay.attractions.map((attraction, idx) => {
               const attractionImg = sanitizeMediaUrl(attraction.imageUrl);
@@ -552,22 +580,16 @@ export const HomePage: React.FC = () => {
                     </>
                   ) : (
                     <>
-                      <div
-                        className={`lg:col-span-5 ${
-                          photoFirst ? 'lg:col-start-2' : ''
-                        }`}
-                      >
-                        <div className="flex items-baseline gap-4">
-                          <span className="font-mono text-xs text-[#6C523B] tabular-nums shrink-0">
-                            0{idx + 1}
-                          </span>
-                          <h3 className="font-serif font-normal text-2xl md:text-3xl text-[#1B3328] leading-[1.15] tracking-[0.015em]">
-                            {attraction.title}
-                          </h3>
-                        </div>
+                      <div className="lg:col-span-6 flex items-baseline gap-4">
+                        <span className="font-mono text-xs text-[#6C523B] tabular-nums">
+                          0{idx + 1}
+                        </span>
+                        <h3 className="font-serif font-normal text-2xl md:text-3xl text-[#1B3328] leading-[1.15] tracking-[0.015em]">
+                          {attraction.title}
+                        </h3>
                       </div>
                       <div className="lg:col-span-6">
-                        <p className="text-base md:text-lg text-[#1D201D]/80 leading-[1.7] max-w-xl">
+                        <p className="text-base md:text-lg text-[#1D201D]/80 leading-[1.7] max-w-2xl">
                           {attraction.description}
                         </p>
                       </div>
@@ -688,17 +710,15 @@ export const HomePage: React.FC = () => {
                 <div className="overflow-hidden bg-[#E8DFCE] shadow-[0_28px_64px_-22px_rgba(17,33,26,0.28)]">
                   <SafeImage
                     src={welcomeVisualUrl}
-                    alt={
-                      welcome.imageAltText ||
-                      'AMBOSELI MANJARO camp view inside Amboseli National Park'
-                    }
+                    alt={welcome.imageAltText || 'AMBOSELI MANJARO'}
                     fallbackTitle="AMBOSELI MANJARO"
                     className="w-full h-auto min-h-[280px] max-h-[72vh] object-cover block"
                   />
                 </div>
-                {welcome.imageCaption && (
+                {(welcome.imageCaption || welcomeIsIllustrative) && (
                   <figcaption className="mt-3 text-center text-xs font-serif italic text-[#6C523B]">
-                    {welcome.imageCaption}
+                    {welcome.imageCaption ||
+                      'Illustrative Amboseli landscape · Replace with camp photo in Management Portal.'}
                   </figcaption>
                 )}
               </figure>
@@ -799,7 +819,11 @@ export const HomePage: React.FC = () => {
                 <article key={suite.id} className="group flex flex-col">
                   <div className="aspect-[4/3] overflow-hidden bg-[#E8E1D3] mb-5 shadow-[0_16px_40px_-18px_rgba(17,33,26,0.2)]">
                     <SafeImage
-                      src={suite.imageUrls?.[0] || ownerUploadedCampPhoto || CAMP_ASSETS.luxuryTent}
+                      src={
+                        suite.imageUrls?.[0] ||
+                        ownerUploadedCampPhoto ||
+                        CAMP_ASSETS.luxuryTent
+                      }
                       alt={suite.name}
                       fallbackTitle={suite.name}
                       className="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-105"
@@ -836,7 +860,7 @@ export const HomePage: React.FC = () => {
             </div>
           ) : (
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-0 items-center">
-              <div className="lg:col-span-7 min-h-[340px] md:min-h-[440px] overflow-hidden bg-[#E8E1D3] shadow-[0_24px_60px_-20px_rgba(17,33,26,0.22)]">
+              <div className="lg:col-span-7 aspect-[16/10] overflow-hidden bg-[#E8E1D3] shadow-[0_24px_60px_-20px_rgba(17,33,26,0.22)]">
                 <SafeImage
                   src={ownerUploadedCampPhoto || CAMP_ASSETS.luxuryTent}
                   alt="AMBOSELI MANJARO accommodation inside Amboseli National Park"
@@ -954,7 +978,7 @@ export const HomePage: React.FC = () => {
         heading={pageCopy.homeGalleryHeading}
       />
 
-      {/* 7A. Viewing Deck Showcase — Photograph Left + Floating Editorial Text Panel Right */}
+      {/* 7A. Viewing Deck & Dining Showcase — Photograph Left + Floating Editorial Text Panel Right */}
       <section className="py-24 md:py-32 bg-[#FAF8F3]">
         <div className="max-w-[1440px] mx-auto px-6 md:px-12">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-0 items-center">
@@ -963,19 +987,17 @@ export const HomePage: React.FC = () => {
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true, amount: 0.2 }}
               transition={{ duration: 0.8, ease: [0.16, 1, 0.3, 1] }}
-              className="lg:col-span-7"
+              className="lg:col-span-7 overflow-hidden bg-[#E8DFCE] aspect-[16/11] shadow-[0_24px_60px_-20px_rgba(17,33,26,0.24)]"
             >
-              <div className="aspect-[16/11] overflow-hidden bg-[#E8DFCE] shadow-[0_24px_60px_-20px_rgba(17,33,26,0.24)]">
-                <SafeImage
-                  src={viewingDeckPhotoUrl}
-                  alt={
-                    dining.heroImageAltText ||
-                    'Viewing deck at Amboseli Manjaro with Mount Kilimanjaro in sight'
-                  }
-                  fallbackTitle={dining.headline || 'EVENINGS AT THE VIEWING DECK'}
-                  className="w-full h-full object-cover"
-                />
-              </div>
+              <SafeImage
+                src={viewingDeckPhotoUrl}
+                alt={
+                  dining.heroImageAltText ||
+                  'Amboseli Manjaro viewing deck overlooking Mount Kilimanjaro at dusk'
+                }
+                fallbackTitle={dining.headline || 'EVENINGS AT THE VIEWING DECK'}
+                className="w-full h-full object-cover"
+              />
             </motion.div>
 
             <motion.div
@@ -1038,7 +1060,7 @@ export const HomePage: React.FC = () => {
                 <div className="aspect-[16/10] overflow-hidden bg-[#E8DFCE] shadow-[0_22px_54px_-18px_rgba(17,33,26,0.22)]">
                   <SafeImage
                     src={locationHomePhoto}
-                    alt={location.homeImageAltText || location.regionName}
+                    alt={location.homeImageAltText || 'Inside Amboseli National Park'}
                     fallbackTitle="Inside Amboseli National Park"
                     className="w-full h-full object-cover"
                   />
@@ -1047,7 +1069,7 @@ export const HomePage: React.FC = () => {
                   locationHomePhoto === CAMP_ASSETS.acaciaKilimanjaro) && (
                   <figcaption className="mt-3 text-xs font-serif italic text-[#6C523B]">
                     {location.homeImageCaption ||
-                      'Illustrative view toward Mount Kilimanjaro from Amboseli.'}
+                      'Illustrative Amboseli landscape · Replace with camp view in Management Portal.'}
                   </figcaption>
                 )}
               </figure>
@@ -1056,7 +1078,16 @@ export const HomePage: React.FC = () => {
         </div>
       </section>
 
-      {/* 8. Booking Enquiry Call to Action */}
+      {/* 8. Guest Reviews */}
+      <GuestReviewsSection mode="compact" />
+
+      {/* 9. Our Community */}
+      <CommunitySection mode="compact" />
+
+      {/* 10. Careers at Amboseli Manjaro */}
+      <CareersSection mode="compact" />
+
+      {/* 11. Booking Enquiry Call to Action */}
       <section className="py-24 md:py-32 bg-[#1B3328] text-[#F6F3EC]">
         <div className="max-w-4xl mx-auto px-6 text-center">
           <div className="w-14 h-px bg-[#C5A267]/50 mx-auto mb-7" aria-hidden="true" />

@@ -265,6 +265,19 @@ export interface SiteDraftDoc<T = Record<string, unknown>> {
   updatedAt?: unknown;
 }
 
+export type ChargeCalculationType =
+  | 'per_stay'
+  | 'per_night'
+  | 'per_guest'
+  | 'per_guest_per_night';
+
+export interface AdditionalChargeConfig {
+  id: string;
+  label: string;
+  amount: number;
+  chargeType: ChargeCalculationType;
+}
+
 export interface AccommodationItem {
   id: string;
   name: string;
@@ -273,7 +286,10 @@ export interface AccommodationItem {
   capacityAdults: number;
   capacityChildren: number;
   priceDisplay?: string;
+  nightlyRate?: number | null;
   currency?: string;
+  unitCount?: number;
+  additionalCharges?: AdditionalChargeConfig[];
   facilities: string[];
   amenities: string[];
   imageUrls: string[];
@@ -487,3 +503,391 @@ export const VALIDATION_LIMITS = {
   EMAIL_REGEX: /^[^\s@]+@[^\s@]+\.[^\s@]+$/,
   DATE_REGEX: /^\d{4}-\d{2}-\d{2}$/,
 } as const;
+
+export const REVIEW_SOURCE_PLATFORMS = [
+  'MANJARO_WEBSITE',
+  'PREVIOUS_WEBSITE',
+  'GOOGLE_BUSINESS_PROFILE',
+  'FACEBOOK',
+  'TRIPADVISOR',
+  'OTHER',
+] as const;
+
+export type ReviewSourcePlatform = (typeof REVIEW_SOURCE_PLATFORMS)[number];
+
+export const REVIEW_SOURCE_LABELS: Record<ReviewSourcePlatform, string> = {
+  MANJARO_WEBSITE: 'Manjaro Website',
+  PREVIOUS_WEBSITE: 'Previous Website',
+  GOOGLE_BUSINESS_PROFILE: 'Google Reviews',
+  FACEBOOK: 'Facebook',
+  TRIPADVISOR: 'TripAdvisor',
+  OTHER: 'Other verified source',
+};
+
+export type ReviewStatus =
+  | 'pending'
+  | 'imported'
+  | 'published'
+  | 'hidden'
+  | 'rejected'
+  | 'archived';
+
+export interface GuestReview {
+  id: string;
+  sourcePlatform: ReviewSourcePlatform;
+  sourcePlatformLabel: string;
+  externalReviewId: string;
+  dedupeKey: string;
+  reviewerName: string;
+  rating: number;
+  originalReviewText: string;
+  reviewText: string;
+  visitDate: string;
+  originalDate: string;
+  originalUrl: string;
+  replyText: string;
+  replyDate: string;
+  status: ReviewStatus;
+  moderationNote: string;
+  submittedAt?: unknown;
+  importedAt?: unknown;
+  publishedAt?: unknown;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export interface ReviewSyncLog {
+  id: string;
+  sourcePlatform: ReviewSourcePlatform;
+  action: 'csv_import' | 'json_import' | 'manual_import' | 'gbp_sync' | 'moderation';
+  summary: string;
+  importedCount: number;
+  skippedDuplicatesCount: number;
+  failedCount: number;
+  locationName?: string;
+  googleAverageRating?: number | null;
+  googleTotalReviewCount?: number | null;
+  performedBy: string;
+  createdAt?: unknown;
+}
+
+export type CommunityPostStatus = 'draft' | 'published' | 'hidden' | 'archived';
+
+export interface CommunityPost {
+  id: string;
+  title: string;
+  description: string;
+  imageUrl?: string;
+  imageAltText?: string;
+  caption?: string;
+  publishedDate: string;
+  externalLinkUrl?: string;
+  externalLinkLabel?: string;
+  status: CommunityPostStatus;
+  published: boolean;
+  sortOrder: number;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export type VacancyStatus = 'draft' | 'open' | 'closed' | 'archived';
+
+export interface JobVacancy {
+  id: string;
+  title: string;
+  department: string;
+  location: string;
+  employmentType: string;
+  shortIntro: string;
+  description: string;
+  responsibilities: string[];
+  requirements: string[];
+  applicationDeadline: string;
+  privateCvInstructions?: string;
+  status: VacancyStatus;
+  published: boolean;
+  sortOrder: number;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export type ApplicationStatus =
+  | 'received'
+  | 'under_review'
+  | 'shortlisted'
+  | 'unsuccessful';
+
+export interface JobApplication {
+  id: string;
+  vacancyId: string;
+  positionTitle: string;
+  fullName: string;
+  email: string;
+  telephone: string;
+  coverMessage: string;
+  resumeUrl: string;
+  status: ApplicationStatus;
+  adminNotes: string;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export interface GoogleBusinessConnectionStatus {
+  configured: boolean;
+  connected: boolean;
+  connectedEmail: string | null;
+  connectedAt: string | null;
+  selectedLocationName: string | null;
+  selectedLocationTitle: string | null;
+  callbackUrl: string;
+}
+
+export type PaymentMethodType = 'mpesa' | 'bank_transfer' | 'card' | 'other';
+
+export interface PaymentMethodConfig {
+  id: string;
+  type: PaymentMethodType;
+  label: string;
+  enabled: boolean;
+  paybillOrTillNumber?: string;
+  instructions: string;
+  accountDetails: string;
+  referenceRules: string;
+  requireTransactionRef: boolean;
+  gatewayConfigured?: boolean;
+}
+
+export interface BookingPdfContactConfig {
+  businessName: string;
+  secondaryBrand: string;
+  email: string;
+  phone: string;
+  whatsapp: string;
+  website: string;
+  locationLine: string;
+}
+
+export interface ReservationIntegrationStatus {
+  email: {
+    configured: boolean;
+    provider: 'Resend API' | 'SMTP Server' | 'Not Configured';
+    missingEnvVars: string[];
+  };
+  sms: {
+    configured: boolean;
+    provider: 'Twilio SMS' | 'HTTPS SMS Webhook' | 'Not Configured';
+    missingEnvVars: string[];
+  };
+  otpVerification: {
+    configured: boolean;
+    note: string;
+  };
+  pmsWebhook: {
+    configured: boolean;
+  };
+  externalPmsKey: {
+    configured: boolean;
+  };
+}
+
+export interface PaymentSettingsConfig {
+  defaultCurrency: string;
+  supportedCurrencies: string[];
+  paymentHoldMinutes: number;
+  verificationDeadlineHours: number;
+  globalCharges: AdditionalChargeConfig[];
+  methods: PaymentMethodConfig[];
+  fullPaymentRequired?: boolean;
+  fullPaymentPolicyText?: string;
+  checkInTime?: string;
+  checkOutTime?: string;
+  cancellationInstructions?: string;
+  guestConfirmationMessage?: string;
+  arrivalInstructions?: string;
+  autoSendEmailOnConfirm?: boolean;
+  autoSendSmsOnConfirm?: boolean;
+  pdfContact?: BookingPdfContactConfig;
+  updatedBy?: string;
+  updatedAt?: string;
+}
+
+export type PaymentStatus =
+  | 'Awaiting Payment'
+  | 'Payment Submitted'
+  | 'Under Verification'
+  | 'Payment Verified'
+  | 'Payment Rejected';
+
+export type ReservationStatus =
+  | 'Awaiting Payment'
+  | 'Under Verification'
+  | 'Confirmed'
+  | 'Booking Expired'
+  | 'Cancelled'
+  | 'Checked In'
+  | 'Checked Out';
+
+export interface QuoteChargeLine {
+  id: string;
+  label: string;
+  chargeType: ChargeCalculationType;
+  unitAmount: number;
+  computedAmount: number;
+}
+
+export interface ReservationQuote {
+  accommodationId: string;
+  accommodationName: string;
+  checkIn: string;
+  checkOut: string;
+  nights: number;
+  adults: number;
+  children: number;
+  nightlyRate: number;
+  currency: string;
+  accommodationSubtotal: number;
+  additionalCharges: QuoteChargeLine[];
+  additionalChargesTotal: number;
+  totalAmount: number;
+  totalUnits: number;
+  occupiedUnits: number;
+  availableUnits: number;
+  available: boolean;
+}
+
+export interface PaymentEvidenceMetadata {
+  evidenceId: string;
+  fileName: string;
+  mimeType: string;
+  fileSize: number;
+  uploadedAt: string;
+}
+
+export interface PaymentSubmissionRecord {
+  id: string;
+  reservationId: string;
+  reservationReference: string;
+  guestName: string;
+  paymentMethodId: string;
+  paymentMethodLabel: string;
+  amountPaid: number;
+  currency: string;
+  transactionReference: string;
+  confirmationMessage: string;
+  evidence?: PaymentEvidenceMetadata | null;
+  status: 'submitted' | 'under_verification' | 'verified' | 'rejected';
+  rejectionReason?: string;
+  submittedAt: string;
+}
+
+export type DeliveryChannelStatus = 'not_sent' | 'sent' | 'failed' | 'unconfigured';
+
+export type TrackingDisplayStatus =
+  | 'Awaiting Payment'
+  | 'Payment Submitted'
+  | 'Under Verification'
+  | 'Confirmed — Valid Reservation'
+  | 'Payment Rejected'
+  | 'Booking Expired'
+  | 'Cancelled'
+  | 'Checked In'
+  | 'Checked Out';
+
+export interface PublicTrackedReservation {
+  reservationReference: string;
+  confirmationReference: string | null;
+  maskedGuestName: string;
+  accommodationName: string;
+  assignedUnitLabel: string | null;
+  checkIn: string;
+  checkOut: string;
+  checkInTime?: string;
+  checkOutTime?: string;
+  nights: number;
+  adults: number;
+  children: number;
+  currency: string;
+  totalAmount: number;
+  reportedAmountPaid: number | null;
+  paymentStatus: PaymentStatus;
+  reservationStatus: ReservationStatus;
+  displayStatus: TrackingDisplayStatus;
+  isValidForArrival: boolean;
+  invalidReason: string | null;
+  verifiedAt: string | null;
+  confirmationDocumentAvailable: boolean;
+  receiptDocumentAvailable: boolean;
+  fullPaymentPolicyHeading: string;
+  fullPaymentPolicyText: string;
+  arrivalInstructions?: string;
+  cancellationInstructions?: string;
+}
+
+export interface ReservationRecord {
+  id: string;
+  reservationReference: string;
+  confirmationReference: string | null;
+  confirmationDocumentNumber: string | null;
+  receiptNumber: string | null;
+  documentsGeneratedAt: string | null;
+  accommodationId: string;
+  accommodationName: string;
+  assignedUnitLabel: string | null;
+  checkIn: string;
+  checkOut: string;
+  nights: number;
+  adults: number;
+  children: number;
+  nightlyRate: number;
+  currency: string;
+  accommodationSubtotal: number;
+  additionalCharges: QuoteChargeLine[];
+  additionalChargesTotal: number;
+  totalAmount: number;
+  guestName: string;
+  guestEmail: string;
+  guestTelephone: string;
+  specialRequests: string;
+  paymentStatus: PaymentStatus;
+  reservationStatus: ReservationStatus;
+  holdExpiresAt: string;
+  verificationDeadlineAt: string;
+  paymentMethodId: string | null;
+  paymentMethodLabel: string | null;
+  reportedAmountPaid: number | null;
+  transactionReference: string | null;
+  paymentConfirmationMessage: string | null;
+  paymentSubmittedAt: string | null;
+  evidence: PaymentEvidenceMetadata | null;
+  verifiedByUid: string | null;
+  verifiedByEmail: string | null;
+  verifiedAt: string | null;
+  verificationNotes: string;
+  rejectionReason: string;
+  checkedInAt: string | null;
+  checkedOutAt: string | null;
+  notificationStatus: string;
+  notificationDetail: string;
+  emailDeliveryStatus: DeliveryChannelStatus;
+  emailDeliveryDetail: string;
+  emailDeliveredAt: string | null;
+  smsDeliveryStatus: DeliveryChannelStatus;
+  smsDeliveryDetail: string;
+  smsDeliveredAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ReservationAuditEntry {
+  id: string;
+  reservationId: string | null;
+  reservationReference: string | null;
+  action: string;
+  actorType: 'guest' | 'staff' | 'system' | 'integration';
+  actorIdentifier: string;
+  summary: string;
+  details: Record<string, unknown>;
+  createdAt: string;
+}
+
+

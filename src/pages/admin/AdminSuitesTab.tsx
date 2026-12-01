@@ -4,12 +4,23 @@ import { useCampData } from '../../contexts/CampDataContext';
 import { CAMP_ASSETS } from '../../lib/defaults';
 import { mergeUniquePhotoUrls } from '../../lib/imageUpload';
 import { validateMediaUrl } from '../../lib/mediaUrls';
-import { AccommodationItem } from '../../types/cms';
+import {
+  AccommodationItem,
+  AdditionalChargeConfig,
+  ChargeCalculationType,
+} from '../../types/cms';
 import { SafeImage } from '../../components/SafeImage';
 import { MediaUploader } from '../../components/MediaUploader';
 import { MultiPhotoListEditor } from '../../components/MultiPhotoListEditor';
 
 const MAX_SUITE_PHOTOS = 12;
+
+const CHARGE_TYPE_LABELS: Record<ChargeCalculationType, string> = {
+  per_stay: 'Flat per stay',
+  per_night: 'Per night',
+  per_guest: 'Per guest',
+  per_guest_per_night: 'Per guest / night',
+};
 
 export const AdminSuitesTab: React.FC = () => {
   const {
@@ -26,7 +37,13 @@ export const AdminSuitesTab: React.FC = () => {
   const [capacityAdults, setCapacityAdults] = useState(2);
   const [capacityChildren, setCapacityChildren] = useState(0);
   const [priceDisplay, setPriceDisplay] = useState('');
+  const [nightlyRateInput, setNightlyRateInput] = useState('');
+  const [unitCount, setUnitCount] = useState(1);
   const [currency, setCurrency] = useState('USD');
+  const [additionalCharges, setAdditionalCharges] = useState<AdditionalChargeConfig[]>([]);
+  const [newChargeLabel, setNewChargeLabel] = useState('');
+  const [newChargeAmount, setNewChargeAmount] = useState('');
+  const [newChargeType, setNewChargeType] = useState<ChargeCalculationType>('per_stay');
   const [facilitiesText, setFacilitiesText] = useState('');
   const [amenitiesText, setAmenitiesText] = useState('');
   const [imageUrls, setImageUrls] = useState<string[]>([CAMP_ASSETS.luxuryTent]);
@@ -43,7 +60,13 @@ export const AdminSuitesTab: React.FC = () => {
     setCapacityAdults(2);
     setCapacityChildren(0);
     setPriceDisplay('');
+    setNightlyRateInput('');
+    setUnitCount(1);
     setCurrency('USD');
+    setAdditionalCharges([]);
+    setNewChargeLabel('');
+    setNewChargeAmount('');
+    setNewChargeType('per_stay');
     setFacilitiesText('');
     setAmenitiesText('');
     setImageUrls([CAMP_ASSETS.luxuryTent]);
@@ -60,13 +83,52 @@ export const AdminSuitesTab: React.FC = () => {
     setCapacityAdults(item.capacityAdults);
     setCapacityChildren(item.capacityChildren);
     setPriceDisplay(item.priceDisplay || '');
+    setNightlyRateInput(
+      typeof item.nightlyRate === 'number' && Number.isFinite(item.nightlyRate)
+        ? String(item.nightlyRate)
+        : ''
+    );
+    setUnitCount(typeof item.unitCount === 'number' && item.unitCount >= 1 ? item.unitCount : 1);
     setCurrency(item.currency || 'USD');
+    setAdditionalCharges(Array.isArray(item.additionalCharges) ? item.additionalCharges : []);
+    setNewChargeLabel('');
+    setNewChargeAmount('');
+    setNewChargeType('per_stay');
     setFacilitiesText(item.facilities.join(', '));
     setAmenitiesText(item.amenities.join(', '));
     setImageUrls(item.imageUrls?.length ? item.imageUrls : [CAMP_ASSETS.luxuryTent]);
     setFeatured(item.featured);
     setPublished(item.published);
     setError(null);
+  };
+
+  const handleAddSuiteCharge = () => {
+    const label = newChargeLabel.trim();
+    const amount = Number(newChargeAmount);
+    if (!label) {
+      setError('Enter a charge label (for example: Cleaning Fee or Conservation Levy).');
+      return;
+    }
+    if (!Number.isFinite(amount) || amount < 0) {
+      setError('Enter a valid non-negative charge amount.');
+      return;
+    }
+    if (additionalCharges.length >= 10) {
+      setError('Up to 10 suite-specific charges can be configured per accommodation.');
+      return;
+    }
+    setError(null);
+    setAdditionalCharges((prev) => [
+      ...prev,
+      {
+        id: `suite_chg_${Date.now()}_${prev.length + 1}`,
+        label: label.slice(0, 120),
+        amount: Math.round(amount * 100) / 100,
+        chargeType: newChargeType,
+      },
+    ]);
+    setNewChargeLabel('');
+    setNewChargeAmount('');
   };
 
   const addSuitePhotoUrls = (urlsToAdd: string[]) => {
@@ -91,6 +153,18 @@ export const AdminSuitesTab: React.FC = () => {
       return;
     }
 
+    let parsedNightlyRate: number | null = null;
+    if (nightlyRateInput.trim() !== '') {
+      const numeric = Number(nightlyRateInput.trim());
+      if (!Number.isFinite(numeric) || numeric < 0 || numeric > 10000000) {
+        setError('Nightly rate must be a valid non-negative number (leave blank if by enquiry only).');
+        return;
+      }
+      parsedNightlyRate = Math.round(numeric * 100) / 100;
+    }
+
+    const parsedUnits = Math.max(1, Math.min(200, Math.floor(Number(unitCount) || 1)));
+
     const validatedImageUrls: string[] = [];
     for (const rawUrl of imageUrls.slice(0, MAX_SUITE_PHOTOS)) {
       const check = validateMediaUrl(rawUrl, 'image');
@@ -113,7 +187,10 @@ export const AdminSuitesTab: React.FC = () => {
           capacityAdults,
           capacityChildren,
           priceDisplay,
+          nightlyRate: parsedNightlyRate,
           currency,
+          unitCount: parsedUnits,
+          additionalCharges,
           facilities: facilitiesText
             .split(',')
             .map((s) => s.trim())
@@ -244,16 +321,18 @@ export const AdminSuitesTab: React.FC = () => {
         </div>
 
         <div className="grid grid-cols-3 gap-4">
-          <div className="col-span-2">
+          <div>
             <label className="block text-xs uppercase tracking-wider text-[#6C523B] mb-1">
-              Official Price / Rate Display
+              Nightly Rate (Numeric)
             </label>
             <input
-              type="text"
-              value={priceDisplay}
-              onChange={(e) => setPriceDisplay(e.target.value)}
-              placeholder="e.g., $950 / night or Upon Enquiry"
-              className="w-full px-3.5 py-2 bg-[#F6F3EC] border border-[#1D201D]/15 text-sm"
+              type="number"
+              min={0}
+              step="0.01"
+              value={nightlyRateInput}
+              onChange={(e) => setNightlyRateInput(e.target.value)}
+              placeholder="Not set"
+              className="w-full px-3.5 py-2 bg-[#F6F3EC] border border-[#1D201D]/15 text-sm tabular-nums"
             />
           </div>
           <div>
@@ -263,10 +342,117 @@ export const AdminSuitesTab: React.FC = () => {
             <input
               type="text"
               value={currency}
-              onChange={(e) => setCurrency(e.target.value)}
-              className="w-full px-3.5 py-2 bg-[#F6F3EC] border border-[#1D201D]/15 text-sm"
+              onChange={(e) => setCurrency(e.target.value.toUpperCase())}
+              maxLength={12}
+              className="w-full px-3.5 py-2 bg-[#F6F3EC] border border-[#1D201D]/15 text-sm uppercase"
             />
           </div>
+          <div>
+            <label className="block text-xs uppercase tracking-wider text-[#6C523B] mb-1">
+              Available Units
+            </label>
+            <input
+              type="number"
+              min={1}
+              max={200}
+              value={unitCount}
+              onChange={(e) => setUnitCount(Number(e.target.value))}
+              className="w-full px-3.5 py-2 bg-[#F6F3EC] border border-[#1D201D]/15 text-sm tabular-nums"
+            />
+          </div>
+        </div>
+
+        <div>
+          <label className="block text-xs uppercase tracking-wider text-[#6C523B] mb-1">
+            Official Price / Rate Display Label
+          </label>
+          <input
+            type="text"
+            value={priceDisplay}
+            onChange={(e) => setPriceDisplay(e.target.value)}
+            placeholder="Shown to visitors (leave empty to derive from configured nightly rate)"
+            className="w-full px-3.5 py-2 bg-[#F6F3EC] border border-[#1D201D]/15 text-sm"
+          />
+          <p className="text-[11px] text-[#1D201D]/60 mt-1">
+            Online reservations require a numeric Nightly Rate above. Suites without a numeric rate fall back to stay enquiry only.
+          </p>
+        </div>
+
+        {/* Suite-Specific Additional Charges */}
+        <div className="p-3.5 bg-[#F6F3EC] border border-[#1D201D]/12 space-y-3">
+          <div className="flex items-center justify-between">
+            <span className="text-xs uppercase tracking-wider text-[#6C523B] font-medium">
+              Suite Additional Charges (Optional)
+            </span>
+            <span className="text-[11px] font-mono text-[#1D201D]/60 tabular-nums">
+              {additionalCharges.length}/10
+            </span>
+          </div>
+
+          {additionalCharges.length > 0 && (
+            <ul className="space-y-1.5">
+              {additionalCharges.map((chg) => (
+                <li
+                  key={chg.id}
+                  className="flex items-center justify-between gap-2 bg-white border border-[#1D201D]/10 px-2.5 py-1.5 text-xs"
+                >
+                  <div className="min-w-0">
+                    <span className="font-medium text-[#1B3328]">{chg.label}</span>
+                    <span className="text-[#1D201D]/60 ml-2 font-mono tabular-nums">
+                      {currency} {chg.amount.toLocaleString()} ({CHARGE_TYPE_LABELS[chg.chargeType]})
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setAdditionalCharges((prev) => prev.filter((item) => item.id !== chg.id))
+                    }
+                    className="text-red-700 hover:text-red-900 p-1 cursor-pointer"
+                    aria-label={`Remove ${chg.label}`}
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <input
+              type="text"
+              value={newChargeLabel}
+              onChange={(e) => setNewChargeLabel(e.target.value)}
+              placeholder="Charge label"
+              className="px-2.5 py-1.5 bg-white border border-[#1D201D]/15 text-xs"
+            />
+            <input
+              type="number"
+              min={0}
+              step="0.01"
+              value={newChargeAmount}
+              onChange={(e) => setNewChargeAmount(e.target.value)}
+              placeholder="Amount"
+              className="px-2.5 py-1.5 bg-white border border-[#1D201D]/15 text-xs tabular-nums"
+            />
+            <select
+              value={newChargeType}
+              onChange={(e) => setNewChargeType(e.target.value as ChargeCalculationType)}
+              className="px-2.5 py-1.5 bg-white border border-[#1D201D]/15 text-xs"
+            >
+              <option value="per_stay">Flat per stay</option>
+              <option value="per_night">Per night</option>
+              <option value="per_guest">Per guest</option>
+              <option value="per_guest_per_night">Per guest / night</option>
+            </select>
+          </div>
+          <button
+            type="button"
+            onClick={handleAddSuiteCharge}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-[#1B3328]/35 text-[11px] uppercase tracking-wider text-[#1B3328] hover:bg-white cursor-pointer"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>Add Suite Charge</span>
+          </button>
         </div>
 
         <div>
@@ -365,7 +551,7 @@ export const AdminSuitesTab: React.FC = () => {
             </p>
             <p className="text-sm text-[#1D201D]/65">
               Use the form on the left to add and publish verified tented suites, room photo
-              galleries, capacities, facilities, and rates.
+              galleries, capacities, numeric nightly rates, inventory units, and facilities.
             </p>
           </div>
         ) : (
@@ -387,16 +573,32 @@ export const AdminSuitesTab: React.FC = () => {
                 )}
               </div>
               <div className="flex-1 min-w-0">
-                <div className="flex items-center gap-2 text-xs text-[#6C523B] mb-1 tabular-nums">
+                <div className="flex flex-wrap items-center gap-2 text-xs text-[#6C523B] mb-1 tabular-nums">
                   <span>{item.published ? 'Published' : 'Draft'}</span>
                   <span aria-hidden="true">·</span>
                   <span>
                     {item.capacityAdults}A / {item.capacityChildren}C
                   </span>
-                  {item.priceDisplay && (
+                  <span aria-hidden="true">·</span>
+                  <span>
+                    {item.unitCount ?? 1} {(item.unitCount ?? 1) === 1 ? 'unit' : 'units'}
+                  </span>
+                  {typeof item.nightlyRate === 'number' ? (
+                    <>
+                      <span aria-hidden="true">·</span>
+                      <span className="font-medium text-[#1B3328]">
+                        {item.currency || 'USD'} {item.nightlyRate.toLocaleString()} / night
+                      </span>
+                    </>
+                  ) : item.priceDisplay ? (
                     <>
                       <span aria-hidden="true">·</span>
                       <span>{item.priceDisplay}</span>
+                    </>
+                  ) : (
+                    <>
+                      <span aria-hidden="true">·</span>
+                      <span className="text-[#6C523B]/80">Rate not set</span>
                     </>
                   )}
                 </div>

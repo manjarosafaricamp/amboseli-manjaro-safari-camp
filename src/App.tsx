@@ -15,6 +15,11 @@ import { GalleryPage } from './pages/GalleryPage';
 import { DiningPage } from './pages/DiningPage';
 import { LocationPage } from './pages/LocationPage';
 import { ContactPage } from './pages/ContactPage';
+import { ReviewsPage } from './pages/ReviewsPage';
+import { CommunityPage } from './pages/CommunityPage';
+import { CareersPage } from './pages/CareersPage';
+import { ReservePage } from './pages/ReservePage';
+import { BookingTrackPage } from './pages/BookingTrackPage';
 import { AdminPortal } from './pages/admin/AdminPortal';
 
 const ScrollToTop: React.FC = () => {
@@ -237,6 +242,30 @@ export default function App() {
               }
             />
             <Route
+              path="/reserve"
+              element={
+                <PublicLayout>
+                  <ReservePage />
+                </PublicLayout>
+              }
+            />
+            <Route
+              path="/book"
+              element={
+                <PublicLayout>
+                  <ReservePage />
+                </PublicLayout>
+              }
+            />
+            <Route
+              path="/booking/track"
+              element={
+                <PublicLayout>
+                  <BookingTrackPage />
+                </PublicLayout>
+              }
+            />
+            <Route
               path="/our-camp"
               element={
                 <PublicLayout>
@@ -281,6 +310,30 @@ export default function App() {
               element={
                 <PublicLayout>
                   <ContactPage />
+                </PublicLayout>
+              }
+            />
+            <Route
+              path="/reviews"
+              element={
+                <PublicLayout>
+                  <ReviewsPage />
+                </PublicLayout>
+              }
+            />
+            <Route
+              path="/community"
+              element={
+                <PublicLayout>
+                  <CommunityPage />
+                </PublicLayout>
+              }
+            />
+            <Route
+              path="/careers"
+              element={
+                <PublicLayout>
+                  <CareersPage />
                 </PublicLayout>
               }
             />

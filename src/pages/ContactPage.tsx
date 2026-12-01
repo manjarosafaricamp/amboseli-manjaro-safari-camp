@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { CheckCircle2, Mail, MessageCircle, Phone } from 'lucide-react';
 import { useCampData } from '../contexts/CampDataContext';
 import { AmboseliMap } from '../components/AmboseliMap';
@@ -98,19 +98,25 @@ export const ContactPage: React.FC = () => {
           <p className="text-base md:text-lg text-[#1D201D]/80 max-w-2xl leading-[1.7]">
             {contact.responseNote}
           </p>
-          {whatsappHref && (
-            <div className="mt-8">
+          <div className="mt-8 flex flex-wrap gap-3">
+            <Link
+              to="/reserve"
+              className="inline-flex items-center gap-2.5 px-7 py-3.5 bg-[#1B3328] text-[#F6F3EC] text-xs font-semibold tracking-[0.18em] uppercase hover:bg-[#11211A] transition-colors"
+            >
+              <span>Reserve &amp; Pay Online</span>
+            </Link>
+            {whatsappHref && (
               <a
                 href={whatsappHref}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-2.5 px-7 py-3.5 bg-[#1B3328] text-[#F6F3EC] text-xs font-semibold tracking-[0.18em] uppercase hover:bg-[#11211A] transition-colors"
+                className="inline-flex items-center gap-2.5 px-7 py-3.5 border border-[#1B3328] text-[#1B3328] text-xs font-semibold tracking-[0.18em] uppercase hover:bg-[#EFEAE0] transition-colors"
               >
-                <MessageCircle className="w-4 h-4 text-[#C5A267]" aria-hidden="true" />
+                <MessageCircle className="w-4 h-4 text-[#6C523B]" aria-hidden="true" />
                 <span>Chat with Camp on WhatsApp</span>
               </a>
-            </div>
-          )}
+            )}
+          </div>
         </div>
       </section>
 

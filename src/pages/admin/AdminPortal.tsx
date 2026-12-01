@@ -1,22 +1,29 @@
 import React, { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
+  BadgeCheck,
   BedDouble,
   Binoculars,
+  Briefcase,
   Check,
   Compass,
+  CreditCard,
   Eye,
   FileEdit,
   Globe,
+  HeartHandshake,
   Image as ImageIcon,
   Inbox,
   LayoutDashboard,
   LayoutTemplate,
   LogOut,
+  MessageSquareQuote,
   Users,
 } from 'lucide-react';
 import { useCampData } from '../../contexts/CampDataContext';
 import { AdminEnquiriesTab } from './AdminEnquiriesTab';
+import { AdminPaymentVerificationTab } from './AdminPaymentVerificationTab';
+import { AdminPaymentSettingsTab } from './AdminPaymentSettingsTab';
 import { AdminContentTab } from './AdminContentTab';
 import { AdminWildlifeTab } from './AdminWildlifeTab';
 import { AdminSiteChromeTab } from './AdminSiteChromeTab';
@@ -24,16 +31,24 @@ import { AdminSuitesTab } from './AdminSuitesTab';
 import { AdminExperiencesTab } from './AdminExperiencesTab';
 import { AdminGalleryTab } from './AdminGalleryTab';
 import { AdminSeoStaffTab } from './AdminSeoStaffTab';
+import { AdminReviewsTab } from './AdminReviewsTab';
+import { AdminCommunityTab } from './AdminCommunityTab';
+import { AdminCareersTab } from './AdminCareersTab';
 
 type AdminTab =
   | 'overview'
+  | 'reservations'
   | 'enquiries'
+  | 'paymentSettings'
   | 'content'
   | 'wildlife'
   | 'chrome'
   | 'suites'
   | 'experiences'
   | 'gallery'
+  | 'reviews'
+  | 'community'
+  | 'careers'
   | 'seo'
   | 'staff';
 
@@ -60,6 +75,10 @@ export const AdminPortal: React.FC = () => {
     staffAccounts,
     seo,
     wildlife,
+    reviews,
+    communityPosts,
+    jobVacancies,
+    jobApplications,
     draftSectionKeys,
     setPreviewMode,
     publishAllDrafts,
@@ -80,10 +99,22 @@ export const AdminPortal: React.FC = () => {
         allowed: isActiveStaff,
       },
       {
+        id: 'reservations',
+        label: 'Reservations & Payments',
+        icon: <BadgeCheck className="w-4 h-4" />,
+        allowed: canManageBookings,
+      },
+      {
         id: 'enquiries',
         label: 'Booking Enquiries',
         icon: <Inbox className="w-4 h-4" />,
         allowed: canManageBookings,
+      },
+      {
+        id: 'paymentSettings',
+        label: 'Booking & Payment Settings',
+        icon: <CreditCard className="w-4 h-4" />,
+        allowed: isOwner,
       },
       {
         id: 'content',
@@ -122,6 +153,24 @@ export const AdminPortal: React.FC = () => {
         allowed: canManageMedia,
       },
       {
+        id: 'reviews',
+        label: 'Guest Reviews',
+        icon: <MessageSquareQuote className="w-4 h-4" />,
+        allowed: canManageContent,
+      },
+      {
+        id: 'community',
+        label: 'Our Community',
+        icon: <HeartHandshake className="w-4 h-4" />,
+        allowed: canManageContent,
+      },
+      {
+        id: 'careers',
+        label: 'Careers & Applications',
+        icon: <Briefcase className="w-4 h-4" />,
+        allowed: canManageContent,
+      },
+      {
         id: 'seo',
         label: 'SEO & Publishing',
         icon: <Globe className="w-4 h-4" />,
@@ -135,7 +184,7 @@ export const AdminPortal: React.FC = () => {
       },
     ];
     return list.filter((item) => item.allowed);
-  }, [isActiveStaff, canManageBookings, canManageContent, canManageMedia, canManageSeo, isPrimaryOwner]);
+  }, [isActiveStaff, canManageBookings, isOwner, canManageContent, canManageMedia, canManageSeo, isPrimaryOwner]);
 
   if (!authReady) {
     return (
@@ -229,6 +278,12 @@ export const AdminPortal: React.FC = () => {
   const newEnquiriesCount = enquiries.filter((e) => e.status === 'new').length;
   const publishedSuitesCount = accommodations.filter((a) => a.published).length;
   const verifiedExpCount = experiences.filter((e) => e.verifiedByManagement).length;
+  const pendingReviewsCount = reviews.filter(
+    (r) => r.status === 'pending' || r.status === 'imported'
+  ).length;
+  const publishedCommunityCount = communityPosts.filter((p) => p.published).length;
+  const openVacanciesCount = jobVacancies.filter((v) => v.status === 'open').length;
+  const receivedApplicationsCount = jobApplications.filter((a) => a.status === 'received').length;
 
   return (
     <div className="min-h-screen bg-[#F6F3EC] text-[#1D201D] flex flex-col md:flex-row">
@@ -428,26 +483,106 @@ export const AdminPortal: React.FC = () => {
                     {isOwner ? `${staffAccounts.length} staff active` : 'Curated assets'}
                   </p>
                 </div>
+
+                {canManageContent && (
+                  <>
+                    <div className="bg-white border border-[#1D201D]/12 p-6">
+                      <p className="text-xs uppercase tracking-wider text-[#6C523B] mb-2">
+                        Guest Reviews
+                      </p>
+                      <p className="font-mono text-3xl text-[#1B3328] tabular-nums">
+                        {pendingReviewsCount}
+                      </p>
+                      <p className="text-xs text-[#1D201D]/60 mt-1 tabular-nums">
+                        pending approval · {reviews.filter((r) => r.status === 'published').length}{' '}
+                        published
+                      </p>
+                    </div>
+
+                    <div className="bg-white border border-[#1D201D]/12 p-6">
+                      <p className="text-xs uppercase tracking-wider text-[#6C523B] mb-2">
+                        Our Community
+                      </p>
+                      <p className="font-mono text-3xl text-[#1B3328] tabular-nums">
+                        {publishedCommunityCount}
+                      </p>
+                      <p className="text-xs text-[#1D201D]/60 mt-1 tabular-nums">
+                        published · {communityPosts.length} total stories
+                      </p>
+                    </div>
+
+                    <div className="bg-white border border-[#1D201D]/12 p-6">
+                      <p className="text-xs uppercase tracking-wider text-[#6C523B] mb-2">
+                        Careers &amp; Applicants
+                      </p>
+                      <p className="font-mono text-3xl text-[#1B3328] tabular-nums">
+                        {receivedApplicationsCount}
+                      </p>
+                      <p className="text-xs text-[#1D201D]/60 mt-1 tabular-nums">
+                        new applications · {openVacanciesCount} open roles
+                      </p>
+                    </div>
+                  </>
+                )}
               </div>
 
               <div className="bg-white border border-[#1D201D]/12 p-6 md:p-8 space-y-4">
                 <h2 className="font-serif text-2xl text-[#1B3328]">Quick Management Actions</h2>
                 <div className="flex flex-wrap gap-3">
                   {canManageBookings && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab('reservations')}
+                        className="px-5 py-2.5 bg-[#1B3328] text-[#F6F3EC] text-xs tracking-[0.14em] uppercase cursor-pointer"
+                      >
+                        Verify Payments &amp; Reservations
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab('enquiries')}
+                        className="px-5 py-2.5 border border-[#1B3328] text-[#1B3328] text-xs tracking-[0.14em] uppercase cursor-pointer"
+                      >
+                        Review Enquiries
+                      </button>
+                    </>
+                  )}
+                  {isOwner && (
                     <button
                       type="button"
-                      onClick={() => setActiveTab('enquiries')}
-                      className="px-5 py-2.5 bg-[#1B3328] text-[#F6F3EC] text-xs tracking-[0.14em] uppercase cursor-pointer"
+                      onClick={() => setActiveTab('paymentSettings')}
+                      className="px-5 py-2.5 border border-[#C5A267] text-[#6C523B] text-xs tracking-[0.14em] uppercase cursor-pointer"
                     >
-                      Review Enquiries
+                      Booking &amp; Payment Settings
                     </button>
                   )}
                   {canManageContent && (
                     <>
                       <button
                         type="button"
-                        onClick={() => setActiveTab('content')}
+                        onClick={() => setActiveTab('reviews')}
                         className="px-5 py-2.5 border border-[#1B3328] text-[#1B3328] text-xs tracking-[0.14em] uppercase cursor-pointer"
+                      >
+                        Moderate Guest Reviews
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab('community')}
+                        className="px-5 py-2.5 border border-[#1D201D]/25 text-xs tracking-[0.14em] uppercase cursor-pointer"
+                      >
+                        Our Community
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab('careers')}
+                        className="px-5 py-2.5 border border-[#1D201D]/25 text-xs tracking-[0.14em] uppercase cursor-pointer"
+                      >
+                        Careers &amp; Applications
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab('content')}
+                        className="px-5 py-2.5 border border-[#1D201D]/25 text-xs tracking-[0.14em] uppercase cursor-pointer"
                       >
                         Edit Hero, Who We Are &amp; Attractions
                       </button>
@@ -488,13 +623,18 @@ export const AdminPortal: React.FC = () => {
             </div>
           )}
 
+          {activeTab === 'reservations' && canManageBookings && <AdminPaymentVerificationTab />}
           {activeTab === 'enquiries' && canManageBookings && <AdminEnquiriesTab />}
+          {activeTab === 'paymentSettings' && isOwner && <AdminPaymentSettingsTab />}
           {activeTab === 'content' && canManageContent && <AdminContentTab />}
           {activeTab === 'wildlife' && canManageContent && <AdminWildlifeTab />}
           {activeTab === 'chrome' && canManageContent && <AdminSiteChromeTab />}
           {activeTab === 'suites' && canManageContent && <AdminSuitesTab />}
           {activeTab === 'experiences' && canManageContent && <AdminExperiencesTab />}
           {activeTab === 'gallery' && canManageMedia && <AdminGalleryTab />}
+          {activeTab === 'reviews' && canManageContent && <AdminReviewsTab />}
+          {activeTab === 'community' && canManageContent && <AdminCommunityTab />}
+          {activeTab === 'careers' && canManageContent && <AdminCareersTab />}
           {activeTab === 'seo' && canManageSeo && <AdminSeoStaffTab mode="seo" />}
           {activeTab === 'staff' && isPrimaryOwner && <AdminSeoStaffTab mode="staff" />}
         </main>

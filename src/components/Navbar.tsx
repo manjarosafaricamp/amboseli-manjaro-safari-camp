@@ -44,7 +44,7 @@ export const Navbar: React.FC = () => {
         {/* Zone 2: Concise single-line nav links */}
         <nav
           aria-label="Primary navigation"
-          className="hidden lg:flex items-center gap-5 xl:gap-8 text-[12px] xl:text-[13px] tracking-[0.13em] uppercase"
+          className="hidden lg:flex items-center gap-4 xl:gap-6 text-[11px] xl:text-[12px] tracking-[0.11em] uppercase"
         >
           {navigation.links.map((item) => {
             const active =
@@ -100,6 +100,7 @@ export const Navbar: React.FC = () => {
               { to: '/', label: 'Home' },
               ...navigation.links,
               { to: '/dining', label: 'Dining' },
+              { to: '/booking/track', label: 'Check Reservation' },
               { to: navigation.ctaTo || '/contact', label: navigation.ctaLabel || 'Contact & Booking' },
             ]
               .filter((item, idx, arr) => arr.findIndex((other) => other.to === item.to) === idx)

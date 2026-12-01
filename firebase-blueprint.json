@@ -121,9 +121,18 @@
           "type": "string",
           "maxLength": 120
         },
+        "nightlyRate": {
+          "type": "number"
+        },
         "currency": {
           "type": "string",
           "maxLength": 12
+        },
+        "unitCount": {
+          "type": "integer"
+        },
+        "additionalCharges": {
+          "type": "array"
         },
         "facilities": {
           "type": "array"
@@ -460,6 +469,153 @@
         }
       },
       "required": ["uid", "email", "role", "permissions", "status", "createdAt", "updatedAt"]
+    },
+    "GuestReview": {
+      "title": "GuestReview",
+      "description": "Genuine guest review from website submission, previous website import, Google Business Profile, or verified social/travel source.",
+      "type": "object",
+      "properties": {
+        "sourcePlatform": {
+          "type": "string",
+          "enum": ["MANJARO_WEBSITE", "PREVIOUS_WEBSITE", "GOOGLE_BUSINESS_PROFILE", "FACEBOOK", "TRIPADVISOR", "OTHER"]
+        },
+        "sourcePlatformLabel": { "type": "string", "maxLength": 60 },
+        "externalReviewId": { "type": "string", "maxLength": 160 },
+        "dedupeKey": { "type": "string", "maxLength": 180 },
+        "reviewerName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "rating": { "type": "integer" },
+        "originalReviewText": { "type": "string", "minLength": 10, "maxLength": 3000 },
+        "reviewText": { "type": "string", "minLength": 10, "maxLength": 3000 },
+        "visitDate": { "type": "string", "maxLength": 10 },
+        "originalDate": { "type": "string", "maxLength": 10 },
+        "originalUrl": { "type": "string", "maxLength": 2048 },
+        "replyText": { "type": "string", "maxLength": 2000 },
+        "replyDate": { "type": "string", "maxLength": 10 },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "imported", "published", "hidden", "rejected", "archived"]
+        },
+        "moderationNote": { "type": "string", "maxLength": 1000 },
+        "submittedAt": { "type": "string", "format": "date-time" },
+        "importedAt": { "type": "string", "format": "date-time" },
+        "publishedAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["sourcePlatform", "sourcePlatformLabel", "reviewerName", "rating", "originalReviewText", "reviewText", "status", "createdAt", "updatedAt"]
+    },
+    "ReviewSyncLog": {
+      "title": "ReviewSyncLog",
+      "description": "Immutable audit log of review imports, Google Business Profile syncs, and moderation batches.",
+      "type": "object",
+      "properties": {
+        "sourcePlatform": {
+          "type": "string",
+          "enum": ["MANJARO_WEBSITE", "PREVIOUS_WEBSITE", "GOOGLE_BUSINESS_PROFILE", "FACEBOOK", "TRIPADVISOR", "OTHER"]
+        },
+        "action": {
+          "type": "string",
+          "enum": ["csv_import", "json_import", "manual_import", "gbp_sync", "moderation"]
+        },
+        "summary": { "type": "string", "minLength": 2, "maxLength": 500 },
+        "importedCount": { "type": "integer" },
+        "skippedDuplicatesCount": { "type": "integer" },
+        "failedCount": { "type": "integer" },
+        "locationName": { "type": "string", "maxLength": 200 },
+        "googleAverageRating": { "type": "number" },
+        "googleTotalReviewCount": { "type": "integer" },
+        "performedBy": { "type": "string", "maxLength": 160 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["sourcePlatform", "action", "summary", "importedCount", "skippedDuplicatesCount", "failedCount", "performedBy", "createdAt"]
+    },
+    "CommunityPost": {
+      "title": "CommunityPost",
+      "description": "Community stories, people, and Amboseli activities published by camp management.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "description": { "type": "string", "minLength": 10, "maxLength": 5000 },
+        "imageUrl": { "type": "string", "maxLength": 2048 },
+        "imageAltText": { "type": "string", "maxLength": 240 },
+        "caption": { "type": "string", "maxLength": 400 },
+        "publishedDate": { "type": "string", "maxLength": 10 },
+        "externalLinkUrl": { "type": "string", "maxLength": 2048 },
+        "externalLinkLabel": { "type": "string", "maxLength": 80 },
+        "status": {
+          "type": "string",
+          "enum": ["draft", "published", "hidden", "archived"]
+        },
+        "published": { "type": "boolean" },
+        "sortOrder": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "description", "publishedDate", "status", "published", "createdAt", "updatedAt"]
+    },
+    "JobVacancy": {
+      "title": "JobVacancy",
+      "description": "Camp job vacancies managed and published by Amboseli Manjaro leadership.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "department": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "location": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "employmentType": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "shortIntro": { "type": "string", "maxLength": 500 },
+        "description": { "type": "string", "minLength": 10, "maxLength": 5000 },
+        "responsibilities": { "type": "array" },
+        "requirements": { "type": "array" },
+        "applicationDeadline": { "type": "string", "maxLength": 10 },
+        "privateCvInstructions": { "type": "string", "maxLength": 500 },
+        "status": {
+          "type": "string",
+          "enum": ["draft", "open", "closed", "archived"]
+        },
+        "published": { "type": "boolean" },
+        "sortOrder": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "department", "location", "employmentType", "description", "status", "published", "createdAt", "updatedAt"]
+    },
+    "JobApplication": {
+      "title": "JobApplication",
+      "description": "Confidential candidate application submitted for an open Amboseli Manjaro vacancy.",
+      "type": "object",
+      "properties": {
+        "vacancyId": { "type": "string", "maxLength": 128 },
+        "positionTitle": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "fullName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "email": { "type": "string", "minLength": 5, "maxLength": 160 },
+        "telephone": { "type": "string", "minLength": 5, "maxLength": 40 },
+        "coverMessage": { "type": "string", "maxLength": 2500 },
+        "resumeUrl": { "type": "string", "minLength": 10, "maxLength": 2048 },
+        "status": {
+          "type": "string",
+          "enum": ["received", "under_review", "shortlisted", "unsuccessful"]
+        },
+        "adminNotes": { "type": "string", "maxLength": 2000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["vacancyId", "positionTitle", "fullName", "email", "telephone", "resumeUrl", "status", "createdAt", "updatedAt"]
+    },
+    "PaymentSettingsPublic": {
+      "title": "PaymentSettingsPublic",
+      "description": "Owner-configured public payment instructions, currencies, hold deadlines, and global charges (no secret credentials).",
+      "type": "object",
+      "properties": {
+        "defaultCurrency": { "type": "string", "maxLength": 12 },
+        "supportedCurrencies": { "type": "array" },
+        "paymentHoldMinutes": { "type": "integer" },
+        "verificationDeadlineHours": { "type": "integer" },
+        "globalCharges": { "type": "array" },
+        "methods": { "type": "array" },
+        "updatedBy": { "type": "string", "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["defaultCurrency", "supportedCurrencies", "paymentHoldMinutes", "verificationDeadlineHours", "methods", "updatedAt"]
     }
   },
   "firestore": {
@@ -498,6 +654,30 @@
     "/staff/{uid}": {
       "schema": { "$ref": "#/entities/StaffAccount" },
       "description": "Active and suspended staff accounts keyed by Auth UID."
+    },
+    "/reviews/{reviewId}": {
+      "schema": { "$ref": "#/entities/GuestReview" },
+      "description": "Multi-source guest reviews with public read limited strictly to published entries."
+    },
+    "/reviewSyncLogs/{logId}": {
+      "schema": { "$ref": "#/entities/ReviewSyncLog" },
+      "description": "Staff-only immutable audit logs for review imports and Google Business Profile sync runs."
+    },
+    "/communityPosts/{postId}": {
+      "schema": { "$ref": "#/entities/CommunityPost" },
+      "description": "Our Community posts managed from the Admin Portal."
+    },
+    "/jobVacancies/{vacancyId}": {
+      "schema": { "$ref": "#/entities/JobVacancy" },
+      "description": "Camp job vacancies; public visitors see published open/closed postings only."
+    },
+    "/jobApplications/{applicationId}": {
+      "schema": { "$ref": "#/entities/JobApplication" },
+      "description": "Confidential job applications strictly restricted to authorized camp administrators."
+    },
+    "/paymentSettings/{settingId}": {
+      "schema": { "$ref": "#/entities/PaymentSettingsPublic" },
+      "description": "Owner-configured public payment methods, instructions, currencies, hold limits, and extra charges."
     }
   }
 }
