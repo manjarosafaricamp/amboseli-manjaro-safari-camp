@@ -1,12 +1,15 @@
 import React, { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
+  AlertCircle,
   ArrowRight,
   Briefcase,
   Calendar,
   ChevronDown,
   ChevronUp,
+  Loader2,
   MapPin,
+  RefreshCw,
   X,
 } from 'lucide-react';
 import { useCampData } from '../contexts/CampDataContext';
@@ -25,7 +28,13 @@ export function isVacancyAcceptingApplications(vacancy: JobVacancy, todayIso: st
 export const CareersSection: React.FC<CareersSectionProps> = ({
   mode = 'compact',
 }) => {
-  const { jobVacancies, submitJobApplication } = useCampData();
+  const {
+    jobVacancies,
+    jobVacanciesLoaded,
+    jobVacanciesError,
+    retryJobVacancies,
+    submitJobApplication,
+  } = useCampData();
   const todayIso = new Date().toISOString().slice(0, 10);
 
   const openVacancies = useMemo(
@@ -130,8 +139,54 @@ export const CareersSection: React.FC<CareersSectionProps> = ({
           )}
         </div>
 
-        {/* Empty State Required Copy when NO active vacancies exist */}
-        {openVacancies.length === 0 ? (
+        {/* Loading / Error / Empty / Published Open Vacancies */}
+        {!jobVacanciesLoaded ? (
+          <div
+            role="status"
+            aria-live="polite"
+            className="bg-white border border-[#1D201D]/12 p-10 md:p-14 text-center max-w-2xl mx-auto"
+          >
+            <Loader2
+              className="w-7 h-7 text-[#6C523B] mx-auto mb-4 animate-spin"
+              aria-hidden="true"
+            />
+            <h3 className="font-serif text-2xl md:text-3xl tracking-[0.04em] uppercase text-[#1B3328] mb-3">
+              LOADING CURRENT VACANCIES
+            </h3>
+            <p className="text-sm md:text-base text-[#1D201D]/75 leading-relaxed">
+              Retrieving open roles at Amboseli Manjaro...
+            </p>
+          </div>
+        ) : jobVacanciesError ? (
+          <div
+            role="alert"
+            className="bg-white border border-red-200 p-10 md:p-14 text-center max-w-2xl mx-auto space-y-4"
+          >
+            <AlertCircle className="w-7 h-7 text-red-700 mx-auto" aria-hidden="true" />
+            <h3 className="font-serif text-2xl md:text-3xl tracking-[0.04em] uppercase text-[#1B3328]">
+              UNABLE TO LOAD VACANCIES
+            </h3>
+            <p className="text-sm md:text-base text-[#1D201D]/80 leading-relaxed">
+              {jobVacanciesError}
+            </p>
+            <div className="pt-2 flex flex-wrap items-center justify-center gap-3">
+              <button
+                type="button"
+                onClick={retryJobVacancies}
+                className="inline-flex items-center gap-2 px-6 py-3 bg-[#1B3328] text-[#F6F3EC] text-xs font-semibold tracking-[0.16em] uppercase hover:bg-[#11211A] transition-colors cursor-pointer"
+              >
+                <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Try Again</span>
+              </button>
+              <Link
+                to="/contact"
+                className="px-6 py-3 border border-[#1D201D]/25 text-xs tracking-[0.16em] uppercase text-[#1B3328] hover:border-[#1B3328] transition-colors"
+              >
+                Contact Our Team
+              </Link>
+            </div>
+          </div>
+        ) : openVacancies.length === 0 ? (
           <div className="bg-white border border-[#1D201D]/12 p-10 md:p-14 text-center max-w-2xl mx-auto">
             <Briefcase className="w-7 h-7 text-[#6C523B] mx-auto mb-4" aria-hidden="true" />
             <h3 className="font-serif text-2xl md:text-3xl tracking-[0.04em] uppercase text-[#1B3328] mb-3">
@@ -169,12 +224,13 @@ export const CareersSection: React.FC<CareersSectionProps> = ({
                           <MapPin className="w-3.5 h-3.5 text-[#6C523B]" aria-hidden="true" />
                           <span>{vacancy.location}</span>
                         </span>
-                        {vacancy.applicationDeadline && (
-                          <span className="inline-flex items-center gap-1.5">
-                            <Calendar className="w-3.5 h-3.5 text-[#6C523B]" aria-hidden="true" />
-                            <span>Deadline: {vacancy.applicationDeadline}</span>
+                        <span className="inline-flex items-center gap-1.5">
+                          <Calendar className="w-3.5 h-3.5 text-[#6C523B]" aria-hidden="true" />
+                          <span>
+                            Application Deadline:{' '}
+                            {vacancy.applicationDeadline || 'Open until filled'}
                           </span>
-                        )}
+                        </span>
                       </div>
 
                       {vacancy.shortIntro && (

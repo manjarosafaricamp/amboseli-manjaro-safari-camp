@@ -256,7 +256,12 @@ interface CampDataContextValue {
   reviews: GuestReview[];
   reviewSyncLogs: ReviewSyncLog[];
   communityPosts: CommunityPost[];
+  communityPostsLoaded: boolean;
+  communityPostsError: string | null;
   jobVacancies: JobVacancy[];
+  jobVacanciesLoaded: boolean;
+  jobVacanciesError: string | null;
+  retryJobVacancies: () => void;
   jobApplications: JobApplication[];
   staffInvites: StaffInvite[];
   staffAccounts: StaffAccount[];
@@ -423,11 +428,20 @@ export const CampDataProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const [reviews, setReviews] = useState<GuestReview[]>([]);
   const [reviewSyncLogs, setReviewSyncLogs] = useState<ReviewSyncLog[]>([]);
   const [communityPosts, setCommunityPosts] = useState<CommunityPost[]>([]);
+  const [communityPostsLoaded, setCommunityPostsLoaded] = useState(false);
+  const [communityPostsError, setCommunityPostsError] = useState<string | null>(null);
   const [jobVacancies, setJobVacancies] = useState<JobVacancy[]>([]);
+  const [jobVacanciesLoaded, setJobVacanciesLoaded] = useState(false);
+  const [jobVacanciesError, setJobVacanciesError] = useState<string | null>(null);
+  const [vacancyRetryCounter, setVacancyRetryCounter] = useState(0);
   const [jobApplications, setJobApplications] = useState<JobApplication[]>([]);
   const [staffInvites, setStaffInvites] = useState<StaffInvite[]>([]);
   const [staffAccounts, setStaffAccounts] = useState<StaffAccount[]>([]);
   const [dataLoaded, setDataLoaded] = useState(false);
+
+  const retryJobVacancies = useCallback(() => {
+    setVacancyRetryCounter((n) => n + 1);
+  }, []);
 
   const callStaffApi = useCallback(
     async <T = Record<string, unknown>>(
@@ -936,7 +950,11 @@ export const CampDataProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
     const communityQuery = isActiveStaff
       ? collection(db, 'communityPosts')
-      : query(collection(db, 'communityPosts'), where('published', '==', true));
+      : query(
+          collection(db, 'communityPosts'),
+          where('published', '==', true),
+          where('status', '==', 'published')
+        );
 
     const unsubCommunity = onSnapshot(
       communityQuery,
@@ -951,28 +969,13 @@ export const CampDataProvider: React.FC<{ children: React.ReactNode }> = ({ chil
           return (b.publishedDate || '').localeCompare(a.publishedDate || '');
         });
         setCommunityPosts(list);
+        setCommunityPostsError(null);
+        setCommunityPostsLoaded(true);
       },
       (error) => {
+        setCommunityPostsError('Unable to load community updates right now.');
+        setCommunityPostsLoaded(true);
         handleFirestoreError(error, OperationType.LIST, 'communityPosts');
-      }
-    );
-
-    const vacancyQuery = isActiveStaff
-      ? collection(db, 'jobVacancies')
-      : query(collection(db, 'jobVacancies'), where('published', '==', true));
-
-    const unsubVacancies = onSnapshot(
-      vacancyQuery,
-      (snapshot) => {
-        const list = snapshot.docs.map((d) => ({
-          id: d.id,
-          ...(d.data() as Omit<JobVacancy, 'id'>),
-        }));
-        list.sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
-        setJobVacancies(list);
-      },
-      (error) => {
-        handleFirestoreError(error, OperationType.LIST, 'jobVacancies');
       }
     );
 
@@ -984,9 +987,47 @@ export const CampDataProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       unsubGal();
       unsubReviews();
       unsubCommunity();
-      unsubVacancies();
     };
   }, [authReady, isActiveStaff]);
+
+  // Dedicated public & staff job vacancies listener with explicit loading, error, and retry state
+  useEffect(() => {
+    if (!authReady) return;
+
+    setJobVacanciesLoaded(false);
+    setJobVacanciesError(null);
+
+    const vacancyQuery = isActiveStaff
+      ? collection(db, 'jobVacancies')
+      : query(
+          collection(db, 'jobVacancies'),
+          where('published', '==', true),
+          where('status', 'in', ['open', 'closed'])
+        );
+
+    const unsubVacancies = onSnapshot(
+      vacancyQuery,
+      (snapshot) => {
+        const list = snapshot.docs.map((d) => ({
+          id: d.id,
+          ...(d.data() as Omit<JobVacancy, 'id'>),
+        }));
+        list.sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
+        setJobVacancies(list);
+        setJobVacanciesError(null);
+        setJobVacanciesLoaded(true);
+      },
+      (error) => {
+        setJobVacanciesError(
+          'Unable to load current career opportunities right now. Please try again in a moment.'
+        );
+        setJobVacanciesLoaded(true);
+        handleFirestoreError(error, OperationType.LIST, 'jobVacancies');
+      }
+    );
+
+    return () => unsubVacancies();
+  }, [authReady, isActiveStaff, vacancyRetryCounter]);
 
   // Staff-only persistent CMS drafts listener (never exposed publicly)
   useEffect(() => {
@@ -2688,7 +2729,12 @@ export const CampDataProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     reviews,
     reviewSyncLogs,
     communityPosts,
+    communityPostsLoaded,
+    communityPostsError,
     jobVacancies,
+    jobVacanciesLoaded,
+    jobVacanciesError,
+    retryJobVacancies,
     jobApplications,
     staffInvites,
     staffAccounts,

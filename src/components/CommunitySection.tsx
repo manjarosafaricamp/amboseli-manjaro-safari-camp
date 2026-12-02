@@ -12,7 +12,13 @@ interface CommunitySectionProps {
 export const CommunitySection: React.FC<CommunitySectionProps> = ({
   mode = 'compact',
 }) => {
-  const { communityPosts, previewMode, isActiveStaff } = useCampData();
+  const {
+    communityPosts,
+    communityPostsLoaded,
+    communityPostsError,
+    previewMode,
+    isActiveStaff,
+  } = useCampData();
 
   const visiblePosts = useMemo(() => {
     const filtered = communityPosts.filter((post) => {
@@ -59,7 +65,32 @@ export const CommunitySection: React.FC<CommunitySectionProps> = ({
           )}
         </div>
 
-        {visiblePosts.length === 0 ? (
+        {!communityPostsLoaded ? (
+          <div
+            role="status"
+            aria-live="polite"
+            className="border border-[#1D201D]/12 bg-white p-10 md:p-12 text-center max-w-2xl mx-auto"
+          >
+            <p className="font-serif text-2xl text-[#1B3328] mb-2">
+              Loading Community Updates
+            </p>
+            <p className="text-sm text-[#1D201D]/75 leading-relaxed">
+              Retrieving published stories from Amboseli Manjaro...
+            </p>
+          </div>
+        ) : communityPostsError ? (
+          <div
+            role="alert"
+            className="border border-red-200 bg-white p-10 md:p-12 text-center max-w-2xl mx-auto"
+          >
+            <p className="font-serif text-2xl text-[#1B3328] mb-2">
+              Unable to Load Community Stories
+            </p>
+            <p className="text-sm text-[#1D201D]/75 leading-relaxed">
+              {communityPostsError}
+            </p>
+          </div>
+        ) : visiblePosts.length === 0 ? (
           <div className="border border-[#1D201D]/12 bg-white p-10 md:p-12 text-center max-w-2xl mx-auto">
             <p className="font-serif text-2xl text-[#1B3328] mb-2">
               Community Updates Coming Soon

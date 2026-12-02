@@ -1452,6 +1452,18 @@ async function runFirestoreRulesTests() {
       })
     );
     await assertSucceeds(getDoc(doc(anonDb, 'communityPosts', 'comm_draft')));
+    await assertFails(
+      getDocs(query(collection(anonDb, 'communityPosts'), where('published', '==', true)))
+    );
+    await assertSucceeds(
+      getDocs(
+        query(
+          collection(anonDb, 'communityPosts'),
+          where('published', '==', true),
+          where('status', '==', 'published')
+        )
+      )
+    );
     await assertSucceeds(deleteDoc(doc(webAdminDb, 'communityPosts', 'comm_draft')));
 
     // JobVacancies & JobApplications: open vacancy accepts valid HTTPS CV application; closed blocks it; PII isolated
@@ -1491,6 +1503,42 @@ async function runFirestoreRulesTests() {
         updatedAt: serverTimestamp(),
       })
     );
+    await assertSucceeds(
+      setDoc(doc(webAdminDb, 'jobVacancies', 'job_draft'), {
+        title: 'Draft Maintenance Technician',
+        department: 'Maintenance',
+        location: 'Amboseli National Park',
+        employmentType: 'Full-time',
+        shortIntro: 'Internal draft role.',
+        description: 'Draft solar & camp maintenance role not yet published.',
+        responsibilities: [],
+        requirements: [],
+        applicationDeadline: '',
+        status: 'draft',
+        published: false,
+        sortOrder: 3,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      })
+    );
+
+    // Public list query enforcement: unfiltered or status-omitted list queries fail; matched public query succeeds without leaking drafts
+    await assertFails(getDocs(collection(anonDb, 'jobVacancies')));
+    await assertFails(
+      getDocs(query(collection(anonDb, 'jobVacancies'), where('published', '==', true)))
+    );
+    await assertFails(getDoc(doc(anonDb, 'jobVacancies', 'job_draft')));
+    const anonVacanciesSnap = await assertSucceeds(
+      getDocs(
+        query(
+          collection(anonDb, 'jobVacancies'),
+          where('published', '==', true),
+          where('status', 'in', ['open', 'closed'])
+        )
+      )
+    );
+    assert.equal(anonVacanciesSnap.docs.some((d) => d.id === 'job_open'), true);
+    assert.equal(anonVacanciesSnap.docs.some((d) => d.id === 'job_draft'), false);
 
     await assertSucceeds(
       setDoc(doc(anonDb, 'jobApplications', 'app_valid_1'), {
@@ -1556,6 +1604,7 @@ async function runFirestoreRulesTests() {
     await assertSucceeds(deleteDoc(doc(ownerDb, 'jobApplications', 'app_valid_1')));
     await assertSucceeds(deleteDoc(doc(webAdminDb, 'jobVacancies', 'job_open')));
     await assertSucceeds(deleteDoc(doc(webAdminDb, 'jobVacancies', 'job_closed')));
+    await assertSucceeds(deleteDoc(doc(webAdminDb, 'jobVacancies', 'job_draft')));
     console.log(
       '✓ 13. Guest reviews, immutable sync logs, community stories, job vacancies & isolated applications verified'
     );
