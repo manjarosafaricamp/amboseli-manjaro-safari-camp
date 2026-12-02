@@ -615,15 +615,54 @@ async function runConfirmationAndTrackingTests() {
     };
     const srvUnconf = await startTestServer(unconfiguredDeps);
     try {
-      // Public OTP request returns honest 503 OTP_DELIVERY_UNAVAILABLE when unconfigured
+      // Optional integrations check: /api/booking/track/capabilities reports false without blocking
+      const capsUnconfRes = await fetch(`${srvUnconf.baseUrl}/api/booking/track/capabilities`);
+      assert.equal(capsUnconfRes.status, 200);
+      const capsUnconfBody = (await capsUnconfRes.json()) as {
+        emailConfigured: boolean;
+        smsConfigured: boolean;
+        anyConfigured: boolean;
+      };
+      assert.deepEqual(capsUnconfBody, {
+        emailConfigured: false,
+        smsConfigured: false,
+        anyConfigured: false,
+      });
+
+      const unconfSettingsRes = await fetch(`${srvUnconf.baseUrl}/api/admin/payment-settings`, {
+        headers: { Authorization: 'Bearer owner-token' },
+      });
+      assert.equal(unconfSettingsRes.status, 200);
+      const unconfSettingsBody = (await unconfSettingsRes.json()) as {
+        integrations: {
+          email: { configured: boolean };
+          sms: { configured: boolean };
+          otpVerification: { configured: boolean; note: string };
+          pmsWebhook: { configured: boolean };
+          externalPmsKey: { configured: boolean };
+        };
+      };
+      assert.equal(unconfSettingsBody.integrations.email.configured, false);
+      assert.equal(unconfSettingsBody.integrations.sms.configured, false);
+      assert.equal(unconfSettingsBody.integrations.otpVerification.configured, false);
+      assert.equal(
+        unconfSettingsBody.integrations.otpVerification.note.includes('NOT CONFIGURED'),
+        true
+      );
+      assert.equal(unconfSettingsBody.integrations.pmsWebhook.configured, false);
+      assert.equal(unconfSettingsBody.integrations.externalPmsKey.configured, false);
+
+      // Public OTP request returns honest 503 OTP_DELIVERY_UNAVAILABLE without leaking env var names
       const unconfOtpRes = await fetch(`${srvUnconf.baseUrl}/api/booking/track/request-otp`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ identifier: 'AMJ-20261205-TEST01', channel: 'email' }),
       });
       assert.equal(unconfOtpRes.status, 503);
-      const unconfOtpBody = (await unconfOtpRes.json()) as { code: string };
+      const unconfOtpBody = (await unconfOtpRes.json()) as { code: string; error: string };
       assert.equal(unconfOtpBody.code, 'OTP_DELIVERY_UNAVAILABLE');
+      assert.equal(unconfOtpBody.error.includes('RESEND_'), false);
+      assert.equal(unconfOtpBody.error.includes('TWILIO_'), false);
 
       // Tariff, hold, pay, accept with unconfigured providers -> reports 'unconfigured' honestly
       await fetch(`${srvUnconf.baseUrl}/api/admin/tariffs/sync`, {
@@ -727,15 +766,91 @@ async function runConfirmationAndTrackingTests() {
       assert.equal(acceptUnconf.reservation.emailDeliveryStatus, 'unconfigured');
       assert.equal(acceptUnconf.reservation.smsDeliveryStatus, 'unconfigured');
 
-      // Admin PDF download STILL works even when Email/SMS providers aren't configured
+      // Admin PDF download STILL works even when Email/SMS/Webhook/GBP/PMS providers aren't configured
       const adminPdfUnconf = await fetch(
         `${srvUnconf.baseUrl}/api/admin/reservations/${h2.reservation.id}/documents/confirmation`,
         { headers: { Authorization: 'Bearer booking-mgr-token' } }
       );
       assert.equal(adminPdfUnconf.status, 200);
+
+      // Internal check-in & check-out also succeed with zero optional external integrations
+      const checkInUnconf = await fetch(
+        `${srvUnconf.baseUrl}/api/admin/reservations/${h2.reservation.id}/check-in`,
+        {
+          method: 'POST',
+          headers: { Authorization: 'Bearer booking-mgr-token', 'Content-Type': 'application/json' },
+          body: '{}',
+        }
+      );
+      assert.equal(checkInUnconf.status, 200);
+      const checkOutUnconf = await fetch(
+        `${srvUnconf.baseUrl}/api/admin/reservations/${h2.reservation.id}/check-out`,
+        {
+          method: 'POST',
+          headers: { Authorization: 'Bearer booking-mgr-token', 'Content-Type': 'application/json' },
+          body: '{}',
+        }
+      );
+      assert.equal(checkOutUnconf.status, 200);
     } finally {
       await srvUnconf.close();
     }
+
+    // 7b. Partial channel server (Email configured, SMS NOT configured)
+    const emailOnlyDeps: ReservationServiceDeps = {
+      dbPath: path.join(tmpDir, 'email-only.db'),
+      evidenceDir: path.join(tmpDir, 'evidence-email-only'),
+      trackingTokenSecret: 'test-tracking-hmac-secret-at-least-32-chars',
+      skipFirestoreMirror: true,
+      now: () => simulatedNowMs,
+      fetchImpl: (async () => new Response('{}', { status: 404 })) as typeof fetch,
+      auth: makeAuthMock(),
+      firestoreDb: makeFirestoreMock(),
+      sendEmail: deps.sendEmail,
+    };
+    const srvEmailOnly = await startTestServer(emailOnlyDeps);
+    try {
+      const capsRes = await fetch(`${srvEmailOnly.baseUrl}/api/booking/track/capabilities`);
+      assert.equal(capsRes.status, 200);
+      const caps = (await capsRes.json()) as {
+        emailConfigured: boolean;
+        smsConfigured: boolean;
+        anyConfigured: boolean;
+      };
+      assert.deepEqual(caps, {
+        emailConfigured: true,
+        smsConfigured: false,
+        anyConfigured: true,
+      });
+
+      const smsBlockedRes = await fetch(`${srvEmailOnly.baseUrl}/api/booking/track/request-otp`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ identifier: 'AMJ-20261205-TEST01', channel: 'sms' }),
+      });
+      assert.equal(smsBlockedRes.status, 503);
+      const smsBlockedBody = (await smsBlockedRes.json()) as { code: string; error: string };
+      assert.equal(smsBlockedBody.code, 'OTP_CHANNEL_UNAVAILABLE');
+      assert.equal(smsBlockedBody.error.includes('TWILIO_'), false);
+
+      const emailAllowedRes = await fetch(`${srvEmailOnly.baseUrl}/api/booking/track/request-otp`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ identifier: 'AMJ-20261205-TEST01', channel: 'email' }),
+      });
+      assert.equal(emailAllowedRes.status, 200);
+    } finally {
+      await srvEmailOnly.close();
+    }
+
+    // Configured server capabilities endpoint check
+    const capsFullRes = await fetch(`${srv.baseUrl}/api/booking/track/capabilities`);
+    assert.equal(capsFullRes.status, 200);
+    assert.deepEqual(await capsFullRes.json(), {
+      emailConfigured: true,
+      smsConfigured: true,
+      anyConfigured: true,
+    });
 
     // 8. Owner Booking, Payment & Booking Confirmation Settings + Integrations + PDF Refresh + Auto-Send Controls
     const getInitialSettingsRes = await fetch(`${srv.baseUrl}/api/admin/payment-settings`, {

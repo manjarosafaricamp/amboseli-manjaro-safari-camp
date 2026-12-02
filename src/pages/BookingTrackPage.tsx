@@ -14,8 +14,10 @@ import {
 } from 'lucide-react';
 import { useCampData } from '../contexts/CampDataContext';
 import {
+  PublicTrackingCapabilities,
   ReservationApiError,
   downloadTrackedBookingPdfBlob,
+  fetchPublicTrackingCapabilities,
   fetchTrackedBookingSession,
   requestPublicTrackingOtp,
   verifyPublicTrackingOtp,
@@ -95,12 +97,33 @@ export const BookingTrackPage: React.FC = () => {
   const [downloadingDoc, setDownloadingDoc] = useState<'confirmation' | 'receipt' | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [deliveryUnavailable, setDeliveryUnavailable] = useState(false);
+  const [capabilities, setCapabilities] = useState<PublicTrackingCapabilities | null>(null);
 
   useEffect(() => {
     if (initialRef && !identifier && !trackingToken) {
       setIdentifier(initialRef);
     }
   }, [initialRef, identifier, trackingToken]);
+
+  useEffect(() => {
+    let active = true;
+    fetchPublicTrackingCapabilities()
+      .then((caps) => {
+        if (!active) return;
+        setCapabilities(caps);
+        if (!caps.emailConfigured && caps.smsConfigured) {
+          setChannel('sms');
+        } else if (!caps.smsConfigured && caps.emailConfigured) {
+          setChannel('email');
+        }
+      })
+      .catch(() => {
+        // Optional capabilities check must never block the page
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const handleRequestOtp = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -527,6 +550,32 @@ export const BookingTrackPage: React.FC = () => {
 
               {!challengeSent ? (
                 <form onSubmit={handleRequestOtp} className="space-y-5 max-w-xl">
+                  {capabilities && !capabilities.anyConfigured && (
+                    <div
+                      role="status"
+                      className="p-4 bg-amber-50 border border-amber-300 text-amber-950 text-xs space-y-1.5"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="font-semibold uppercase tracking-wider">
+                          Automated OTP Verification
+                        </p>
+                        <span className="px-2 py-0.5 text-[10px] font-mono uppercase bg-white text-amber-950 border border-amber-300">
+                          NOT CONFIGURED
+                        </span>
+                      </div>
+                      <p className="leading-relaxed">
+                        Automated Email and SMS OTP delivery is currently not configured on this
+                        server. Contact camp management directly for reservation verification
+                        assistance
+                        {contact.officialEmail ? ` at ${contact.officialEmail}` : ''}
+                        {contact.officialPhone || contact.whatsappNumber
+                          ? ` (${contact.officialPhone || contact.whatsappNumber})`
+                          : ''}
+                        .
+                      </p>
+                    </div>
+                  )}
+
                   <div>
                     <label
                       htmlFor="trackBookingRef"
@@ -551,51 +600,74 @@ export const BookingTrackPage: React.FC = () => {
                     </p>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <label
-                        className={`flex items-center gap-3 p-3.5 border cursor-pointer ${
-                          channel === 'email'
-                            ? 'border-[#1B3328] bg-[#FAF8F3]'
-                            : 'border-[#1D201D]/15'
+                        className={`flex items-center justify-between gap-2 p-3.5 border ${
+                          capabilities && !capabilities.emailConfigured
+                            ? 'border-[#1D201D]/10 bg-[#F6F3EC]/60 opacity-65 cursor-not-allowed'
+                            : channel === 'email'
+                            ? 'border-[#1B3328] bg-[#FAF8F3] cursor-pointer'
+                            : 'border-[#1D201D]/15 cursor-pointer'
                         }`}
                       >
-                        <input
-                          type="radio"
-                          name="otpChannel"
-                          value="email"
-                          checked={channel === 'email'}
-                          onChange={() => setChannel('email')}
-                        />
-                        <Mail className="w-4 h-4 text-[#6C523B]" />
-                        <span className="text-xs uppercase tracking-wider font-medium">
-                          Registered Email
+                        <span className="flex items-center gap-3">
+                          <input
+                            type="radio"
+                            name="otpChannel"
+                            value="email"
+                            disabled={Boolean(capabilities && !capabilities.emailConfigured)}
+                            checked={channel === 'email'}
+                            onChange={() => setChannel('email')}
+                          />
+                          <Mail className="w-4 h-4 text-[#6C523B]" />
+                          <span className="text-xs uppercase tracking-wider font-medium">
+                            Registered Email
+                          </span>
                         </span>
+                        {capabilities && !capabilities.emailConfigured && (
+                          <span className="text-[10px] font-mono uppercase px-1.5 py-0.5 bg-amber-50 text-amber-950 border border-amber-300 shrink-0">
+                            NOT CONFIGURED
+                          </span>
+                        )}
                       </label>
 
                       <label
-                        className={`flex items-center gap-3 p-3.5 border cursor-pointer ${
-                          channel === 'sms'
-                            ? 'border-[#1B3328] bg-[#FAF8F3]'
-                            : 'border-[#1D201D]/15'
+                        className={`flex items-center justify-between gap-2 p-3.5 border ${
+                          capabilities && !capabilities.smsConfigured
+                            ? 'border-[#1D201D]/10 bg-[#F6F3EC]/60 opacity-65 cursor-not-allowed'
+                            : channel === 'sms'
+                            ? 'border-[#1B3328] bg-[#FAF8F3] cursor-pointer'
+                            : 'border-[#1D201D]/15 cursor-pointer'
                         }`}
                       >
-                        <input
-                          type="radio"
-                          name="otpChannel"
-                          value="sms"
-                          checked={channel === 'sms'}
-                          onChange={() => setChannel('sms')}
-                        />
-                        <MessageSquare className="w-4 h-4 text-[#6C523B]" />
-                        <span className="text-xs uppercase tracking-wider font-medium">
-                          Registered SMS
+                        <span className="flex items-center gap-3">
+                          <input
+                            type="radio"
+                            name="otpChannel"
+                            value="sms"
+                            disabled={Boolean(capabilities && !capabilities.smsConfigured)}
+                            checked={channel === 'sms'}
+                            onChange={() => setChannel('sms')}
+                          />
+                          <MessageSquare className="w-4 h-4 text-[#6C523B]" />
+                          <span className="text-xs uppercase tracking-wider font-medium">
+                            Registered SMS
+                          </span>
                         </span>
+                        {capabilities && !capabilities.smsConfigured && (
+                          <span className="text-[10px] font-mono uppercase px-1.5 py-0.5 bg-amber-50 text-amber-950 border border-amber-300 shrink-0">
+                            NOT CONFIGURED
+                          </span>
+                        )}
                       </label>
                     </div>
                   </div>
 
                   <button
                     type="submit"
-                    disabled={requestingOtp}
-                    className="min-h-[48px] px-7 py-3 bg-[#1B3328] text-[#F6F3EC] text-xs font-semibold tracking-[0.18em] uppercase hover:bg-[#11211A] disabled:opacity-50 cursor-pointer inline-flex items-center gap-2"
+                    disabled={
+                      requestingOtp ||
+                      Boolean(capabilities && !capabilities.anyConfigured)
+                    }
+                    className="min-h-[48px] px-7 py-3 bg-[#1B3328] text-[#F6F3EC] text-xs font-semibold tracking-[0.18em] uppercase hover:bg-[#11211A] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer inline-flex items-center gap-2"
                   >
                     <span>
                       {requestingOtp ? 'Sending Verification Code...' : 'Request Verification Code'}

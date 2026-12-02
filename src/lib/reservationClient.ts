@@ -456,6 +456,17 @@ export async function cancelReservation(
 // ---------------------------------------------------------------------------
 // Public Booking Tracking (OTP-verified session kept in React memory only)
 // ---------------------------------------------------------------------------
+export interface PublicTrackingCapabilities {
+  emailConfigured: boolean;
+  smsConfigured: boolean;
+  anyConfigured: boolean;
+}
+
+export async function fetchPublicTrackingCapabilities(): Promise<PublicTrackingCapabilities> {
+  const res = await fetch('/api/booking/track/capabilities');
+  return parseApiResponse(res);
+}
+
 export async function requestPublicTrackingOtp(
   identifier: string,
   channel: 'email' | 'sms'

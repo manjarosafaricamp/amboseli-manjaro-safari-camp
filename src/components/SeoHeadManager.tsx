@@ -10,13 +10,14 @@ interface RouteSeoMeta {
   noindex?: boolean;
 }
 
-const KNOWN_PUBLIC_ROUTES = new Set([
+const CANONICAL_PUBLIC_ORIGIN = 'https://manjarowildlife.com';
+
+const INDEXABLE_PUBLIC_ROUTES = new Set([
   '/',
   '/about',
   '/accommodation',
   '/reserve',
   '/book',
-  '/booking/track',
   '/our-camp',
   '/experiences',
   '/dining',
@@ -27,6 +28,17 @@ const KNOWN_PUBLIC_ROUTES = new Set([
   '/location',
   '/contact',
 ]);
+
+function normalizeCanonicalBase(rawUrl: string | undefined): string {
+  const trimmed = (rawUrl || '').trim().replace(/\/+$/, '');
+  if (!trimmed || !/^https?:\/\/[^/\s]+/i.test(trimmed)) {
+    return CANONICAL_PUBLIC_ORIGIN;
+  }
+  if (/^https?:\/\/(www\.)?manjarowildlife\.com$/i.test(trimmed)) {
+    return CANONICAL_PUBLIC_ORIGIN;
+  }
+  return trimmed;
+}
 
 function upsertMetaTag(attrName: 'name' | 'property', attrValue: string, content: string): void {
   if (typeof document === 'undefined') return;
@@ -50,6 +62,11 @@ function upsertLinkTag(rel: string, href: string): void {
   el.setAttribute('href', href);
 }
 
+function removeLinkTag(rel: string): void {
+  if (typeof document === 'undefined') return;
+  document.querySelectorAll(`link[rel="${rel}"]`).forEach((el) => el.remove());
+}
+
 export const SeoHeadManager: React.FC = () => {
   const { pathname } = useLocation();
   const { seo, hero, location, contact } = useCampData();
@@ -57,111 +74,120 @@ export const SeoHeadManager: React.FC = () => {
   useEffect(() => {
     const cleanPath = pathname.length > 1 ? pathname.replace(/\/+$/, '') : '/';
     const isAdmin = cleanPath.startsWith('/admin');
-    const isKnownPublic = KNOWN_PUBLIC_ROUTES.has(cleanPath);
+    const isPrivateTracking = cleanPath.startsWith('/booking/track');
+    const isKnownPublic = INDEXABLE_PUBLIC_ROUTES.has(cleanPath);
 
     const pageOverrides = seo.pageSeo || {};
     const routeMetaMap: Record<string, RouteSeoMeta> = {
       '/': {
-        title: seo.siteTitle || 'AMBOSELI MANJARO – Game Lodge & Camping Site',
+        title: seo.siteTitle || 'AMBOSELI MANJARO — GAME LODGE & CAMPING SITE',
         description:
           seo.metaDescription ||
-          'AMBOSELI MANJARO – Game Lodge & Camping Site, home of Manjaro Wildlife Eco Camp inside Amboseli National Park, 3 km from the park main gate, with Mount Kilimanjaro in full view.',
+          'AMBOSELI MANJARO — Game Lodge & Camping Site inside Amboseli National Park, 3 km from the main gate, offering Amboseli accommodation, camping, wildlife, birdwatching & Mount Kilimanjaro views.',
       },
       '/about': {
         title:
           pageOverrides['/about']?.title ||
-          'About | AMBOSELI MANJARO – Game Lodge & Camping Site',
+          'About | AMBOSELI MANJARO — GAME LODGE & CAMPING SITE',
         description:
           pageOverrides['/about']?.description ||
-          'AMBOSELI MANJARO – Game Lodge & Camping Site, home of Manjaro Wildlife Eco Camp inside Amboseli National Park, 3 km from the park main gate, with Mount Kilimanjaro in full view.',
+          'Learn about AMBOSELI MANJARO — Game Lodge & Camping Site, home of Manjaro Wildlife Eco Camp inside Amboseli National Park with Mount Kilimanjaro views.',
       },
       '/accommodation': {
         title:
           pageOverrides['/accommodation']?.title ||
-          'Accommodation | AMBOSELI MANJARO – Game Lodge & Camping Site',
+          'Amboseli Accommodation & Camping | AMBOSELI MANJARO — GAME LODGE & CAMPING SITE',
         description:
           pageOverrides['/accommodation']?.description ||
-          'Game Lodge & Camping Site inside Amboseli National Park, 3 km from the park main gate, with Mount Kilimanjaro in full view from within the camp.',
+          'Explore luxury tents, game lodge suites, and camping in Amboseli National Park at AMBOSELI MANJARO, 3 km from the park main gate.',
       },
       '/our-camp': {
         title:
-          pageOverrides['/our-camp']?.title || 'Our Camp & Rare Wildlife | AMBOSELI MANJARO',
+          pageOverrides['/our-camp']?.title ||
+          'Our Camp & Viewing Deck | AMBOSELI MANJARO — GAME LODGE & CAMPING SITE',
         description:
           pageOverrides['/our-camp']?.description ||
-          'Evenings at the Viewing Deck, Mount Kilimanjaro in full view, and rare wildlife around camp at AMBOSELI MANJARO inside Amboseli National Park.',
+          'Experience our Amboseli safari lodge inside the park, evenings at the Viewing Deck, Mount Kilimanjaro views from Amboseli, and wildlife around camp.',
       },
       '/experiences': {
         title:
-          pageOverrides['/experiences']?.title || 'Wildlife & Experiences | AMBOSELI MANJARO',
+          pageOverrides['/experiences']?.title ||
+          'Wildlife & Birdwatching in Amboseli | AMBOSELI MANJARO — GAME LODGE & CAMPING SITE',
         description:
           pageOverrides['/experiences']?.description ||
-          'Around 70% chance of spotting rare wildlife around camp during your stay at AMBOSELI MANJARO, plus evenings at the Viewing Deck.',
+          'Discover Amboseli wildlife experiences, elephant sightings, and birdwatching in Amboseli from AMBOSELI MANJARO inside Amboseli National Park.',
       },
       '/dining': {
-        title: pageOverrides['/dining']?.title || 'Viewing Deck & Dining | AMBOSELI MANJARO',
+        title:
+          pageOverrides['/dining']?.title ||
+          'Viewing Deck & Dining | AMBOSELI MANJARO — GAME LODGE & CAMPING SITE',
         description:
           pageOverrides['/dining']?.description ||
-          'Evenings at the Viewing Deck at AMBOSELI MANJARO: watch the sun set over Amboseli, with Mount Kilimanjaro in sight.',
+          'Enjoy camp dining and golden evenings at the Viewing Deck overlooking Amboseli National Park with Mount Kilimanjaro views from Amboseli.',
       },
       '/gallery': {
         title:
-          pageOverrides['/gallery']?.title || 'Gallery | AMBOSELI MANJARO – Amboseli National Park',
+          pageOverrides['/gallery']?.title ||
+          'Photo & Video Gallery | AMBOSELI MANJARO — GAME LODGE & CAMPING SITE',
         description:
           pageOverrides['/gallery']?.description ||
-          'Photographs of AMBOSELI MANJARO – Game Lodge & Camping Site and Manjaro Wildlife Eco Camp inside Amboseli National Park.',
+          'Browse photographs and videos of AMBOSELI MANJARO — Game Lodge & Camping Site, wildlife, suites, and Mount Kilimanjaro views in Amboseli.',
       },
       '/location': {
         title:
           pageOverrides['/location']?.title ||
-          'Our Location | AMBOSELI MANJARO – Inside Amboseli National Park',
+          'Location & Directions | AMBOSELI MANJARO — GAME LODGE & CAMPING SITE',
         description:
           pageOverrides['/location']?.description ||
-          'Inside Amboseli National Park, 3 km from the park main gate. Travel information and directions for AMBOSELI MANJARO.',
+          'Find AMBOSELI MANJARO inside Amboseli National Park, 3 km from the park main gate, with road and airstrip access details in southern Kenya.',
       },
       '/contact': {
-        title: pageOverrides['/contact']?.title || 'Contact & Booking | AMBOSELI MANJARO',
+        title:
+          pageOverrides['/contact']?.title ||
+          'Contact & Enquiries | AMBOSELI MANJARO — GAME LODGE & CAMPING SITE',
         description:
           pageOverrides['/contact']?.description ||
-          'Book your stay or enquire directly with AMBOSELI MANJARO – Game Lodge & Camping Site inside Amboseli National Park.',
+          'Contact AMBOSELI MANJARO — Game Lodge & Camping Site for Amboseli accommodation bookings, camping enquiries, and safari planning.',
       },
       '/reviews': {
-        title: pageOverrides['/reviews']?.title || 'Guest Reviews | AMBOSELI MANJARO',
+        title:
+          pageOverrides['/reviews']?.title ||
+          'Guest Reviews | AMBOSELI MANJARO — GAME LODGE & CAMPING SITE',
         description:
           pageOverrides['/reviews']?.description ||
-          'Experiences shared by guests who have visited AMBOSELI MANJARO – Game Lodge & Camping Site inside Amboseli National Park.',
+          'Read verified guest experiences shared by visitors to AMBOSELI MANJARO — Game Lodge & Camping Site inside Amboseli National Park.',
       },
       '/community': {
-        title: pageOverrides['/community']?.title || 'Our Community | AMBOSELI MANJARO',
+        title:
+          pageOverrides['/community']?.title ||
+          'Our Community | AMBOSELI MANJARO — GAME LODGE & CAMPING SITE',
         description:
           pageOverrides['/community']?.description ||
-          'Stories, people and activities connected to Amboseli at AMBOSELI MANJARO.',
+          'Discover community stories, people, and conservation stewardship connected to Amboseli National Park at AMBOSELI MANJARO.',
       },
       '/careers': {
-        title: pageOverrides['/careers']?.title || 'Careers | AMBOSELI MANJARO',
+        title:
+          pageOverrides['/careers']?.title ||
+          'Careers & Vacancies | AMBOSELI MANJARO — GAME LODGE & CAMPING SITE',
         description:
           pageOverrides['/careers']?.description ||
-          'Explore opportunities to work with our team in Amboseli at AMBOSELI MANJARO.',
+          'Explore current hospitality and safari camp job opportunities with AMBOSELI MANJARO in Amboseli National Park, Kenya.',
       },
       '/reserve': {
         title:
-          pageOverrides['/reserve']?.title || 'Reserve & Confirm Full Payment | AMBOSELI MANJARO',
+          pageOverrides['/reserve']?.title ||
+          'Reserve Your Stay | AMBOSELI MANJARO — GAME LODGE & CAMPING SITE',
         description:
           pageOverrides['/reserve']?.description ||
-          'Reserve accommodation and submit full 100% upfront payment confirmation at AMBOSELI MANJARO.',
+          'Check availability and book Amboseli accommodation or camping at AMBOSELI MANJARO inside Amboseli National Park with full-payment reservation confirmation.',
       },
       '/book': {
         title:
-          pageOverrides['/reserve']?.title || 'Reserve & Confirm Full Payment | AMBOSELI MANJARO',
+          pageOverrides['/reserve']?.title ||
+          'Reserve Your Stay | AMBOSELI MANJARO — GAME LODGE & CAMPING SITE',
         description:
           pageOverrides['/reserve']?.description ||
-          'Reserve accommodation and submit full 100% upfront payment confirmation at AMBOSELI MANJARO.',
-      },
-      '/booking/track': {
-        title:
-          pageOverrides['/booking/track']?.title || 'Check Your Reservation | AMBOSELI MANJARO',
-        description:
-          pageOverrides['/booking/track']?.description ||
-          'Verify your reservation reference or booking verification code and download your Official Booking Confirmation PDF.',
+          'Check availability and book Amboseli accommodation or camping at AMBOSELI MANJARO inside Amboseli National Park with full-payment reservation confirmation.',
       },
     };
 
@@ -171,29 +197,32 @@ export const SeoHeadManager: React.FC = () => {
           description: 'Private management portal for AMBOSELI MANJARO.',
           noindex: true,
         }
+      : isPrivateTracking
+      ? {
+          title: 'Check Your Reservation | AMBOSELI MANJARO',
+          description: 'Private guest reservation verification portal for AMBOSELI MANJARO.',
+          noindex: true,
+        }
       : routeMetaMap[cleanPath] || {
-          title: 'Page Not Found | AMBOSELI MANJARO',
-          description: 'AMBOSELI MANJARO – Game Lodge & Camping Site inside Amboseli National Park.',
+          title: 'Page Not Found | AMBOSELI MANJARO — GAME LODGE & CAMPING SITE',
+          description:
+            'AMBOSELI MANJARO — Game Lodge & Camping Site inside Amboseli National Park.',
           noindex: true,
         };
 
     document.title = meta.title;
 
-    const configuredBase = (seo.canonicalUrl || '').trim().replace(/\/+$/, '');
-    const origin =
-      configuredBase || (typeof window !== 'undefined' ? window.location.origin.replace(/\/+$/, '') : '');
-    const canonicalHref = isAdmin
-      ? `${origin}/admin`
-      : isKnownPublic
-      ? `${origin}${cleanPath === '/' ? '/' : cleanPath}`
-      : `${origin}/`;
+    const origin = normalizeCanonicalBase(seo.canonicalUrl);
+    const canonicalPath = cleanPath === '/book' ? '/reserve' : cleanPath;
+    const canonicalHref =
+      !meta.noindex && isKnownPublic
+        ? `${origin}${canonicalPath === '/' ? '/' : canonicalPath}`
+        : `${origin}/`;
 
     const primaryImg = sanitizeMediaUrl(hero.fallbackImageUrl) || CAMP_ASSETS.luxuryTent;
     const absoluteOgImage = primaryImg.startsWith('https://')
       ? primaryImg
-      : origin
-      ? `${origin}${primaryImg.startsWith('/') ? '' : '/'}${primaryImg}`
-      : primaryImg;
+      : `${origin}${primaryImg.startsWith('/') ? '' : '/'}${primaryImg}`;
 
     const robotsValue = meta.noindex || !seo.sitePublished ? 'noindex, nofollow' : 'index, follow';
 
@@ -202,9 +231,10 @@ export const SeoHeadManager: React.FC = () => {
       'name',
       'keywords',
       seo.keywords ||
-        'Amboseli Manjaro, Manjaro Wildlife Eco Camp, Game Lodge and Camping Site, Amboseli National Park, Mount Kilimanjaro view'
+        'AMBOSELI MANJARO, Amboseli accommodation, camping in Amboseli National Park, Amboseli safari lodge, Amboseli wildlife experiences, birdwatching in Amboseli, Mount Kilimanjaro views from Amboseli'
     );
     upsertMetaTag('name', 'robots', robotsValue);
+    upsertMetaTag('property', 'og:site_name', 'AMBOSELI MANJARO — GAME LODGE & CAMPING SITE');
     upsertMetaTag('property', 'og:title', cleanPath === '/' && seo.ogTitle ? seo.ogTitle : meta.title);
     upsertMetaTag(
       'property',
@@ -219,20 +249,22 @@ export const SeoHeadManager: React.FC = () => {
     upsertMetaTag('name', 'twitter:title', meta.title);
     upsertMetaTag('name', 'twitter:description', meta.description);
 
-    if (!isAdmin && isKnownPublic && origin) {
+    if (!meta.noindex && isKnownPublic) {
       upsertLinkTag('canonical', canonicalHref);
+    } else {
+      removeLinkTag('canonical');
     }
 
     // Dynamic Schema.org LodgingBusiness structured data
     const structuredData: Record<string, unknown> = {
       '@context': 'https://schema.org',
       '@type': 'LodgingBusiness',
-      name: 'AMBOSELI MANJARO',
+      name: 'AMBOSELI MANJARO — GAME LODGE & CAMPING SITE',
       description:
         seo.metaDescription ||
-        'Game Lodge & Camping Site, home of Manjaro Wildlife Eco Camp inside Amboseli National Park, 3 km from the park main gate, with Mount Kilimanjaro in full view.',
+        'AMBOSELI MANJARO — Game Lodge & Camping Site inside Amboseli National Park, 3 km from the park main gate, offering Amboseli accommodation, camping, wildlife experiences, birdwatching, and Mount Kilimanjaro views.',
       slogan: hero.subheadline || 'Inside Amboseli. Kilimanjaro in view.',
-      url: origin ? `${origin}/` : undefined,
+      url: `${origin}/`,
       image: absoluteOgImage || undefined,
       email: contact.officialEmail || undefined,
       telephone: contact.officialPhone || contact.whatsappNumber || undefined,

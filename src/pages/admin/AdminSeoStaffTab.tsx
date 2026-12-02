@@ -20,6 +20,10 @@ const EDITABLE_SEO_ROUTES = [
   { path: '/gallery', label: 'Gallery Page (/gallery)' },
   { path: '/location', label: 'Location Page (/location)' },
   { path: '/contact', label: 'Contact & Booking (/contact)' },
+  { path: '/reviews', label: 'Guest Reviews (/reviews)' },
+  { path: '/community', label: 'Our Community (/community)' },
+  { path: '/careers', label: 'Careers Page (/careers)' },
+  { path: '/reserve', label: 'Reservations Page (/reserve)' },
 ] as const;
 
 export const AdminSeoStaffTab: React.FC<{ mode: 'seo' | 'staff' }> = ({ mode }) => {

@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
+import path from 'node:path';
 import type { DecodedIdToken } from 'firebase-admin/auth';
 import { createApp } from '../server.ts';
 import {
@@ -411,14 +413,86 @@ async function runTests() {
     assert.equal(syncJson.reviews[1].rating, 4);
     assert.equal(syncJson.reviews[1].replyText, 'Thank you for visiting Amboseli Manjaro!');
 
-    // Sitemap exposes /reviews, /community, /careers
+    // SEO & Google Search Console: dynamic + static sitemap.xml & robots.txt
+    const expectedCanonicalRoutes = [
+      '/',
+      '/about',
+      '/accommodation',
+      '/our-camp',
+      '/experiences',
+      '/dining',
+      '/gallery',
+      '/location',
+      '/contact',
+      '/reviews',
+      '/community',
+      '/careers',
+      '/reserve',
+    ];
     const sitemapRes = await fetch(`${baseUrl}/sitemap.xml`);
+    assert.equal(sitemapRes.status, 200);
+    assert.equal(
+      (sitemapRes.headers.get('content-type') || '').includes('application/xml'),
+      true
+    );
     const sitemapXml = await sitemapRes.text();
-    assert.equal(sitemapXml.includes('/reviews'), true);
-    assert.equal(sitemapXml.includes('/community'), true);
-    assert.equal(sitemapXml.includes('/careers'), true);
+    for (const routePath of expectedCanonicalRoutes) {
+      const expectedLoc =
+        routePath === '/'
+          ? '<loc>https://manjarowildlife.com/</loc>'
+          : `<loc>https://manjarowildlife.com${routePath}</loc>`;
+      assert.equal(
+        sitemapXml.includes(expectedLoc),
+        true,
+        `Dynamic /sitemap.xml missing ${expectedLoc}`
+      );
+    }
+    // Zero relative <loc>/...</loc> and no www or private routes in sitemap
+    assert.equal(/<loc>\s*\/[^<]*<\/loc>/i.test(sitemapXml), false);
+    assert.equal(sitemapXml.includes('www.manjarowildlife.com'), false);
+    assert.equal(sitemapXml.includes('/admin'), false);
+    assert.equal(sitemapXml.includes('/booking/track'), false);
+    assert.equal(sitemapXml.includes('/api/'), false);
+    assert.equal(sitemapXml.includes('/auth/'), false);
 
-    console.log('✓ 4. Google Business Profile OAuth CSRF, location listing, paginated sync & sitemap routes verified');
+    const robotsRes = await fetch(`${baseUrl}/robots.txt`);
+    assert.equal(robotsRes.status, 200);
+    assert.equal((robotsRes.headers.get('content-type') || '').includes('text/plain'), true);
+    const robotsTxt = await robotsRes.text();
+    assert.equal(robotsTxt.includes('Sitemap: https://manjarowildlife.com/sitemap.xml'), true);
+    assert.equal(robotsTxt.includes('Disallow: /admin'), true);
+    assert.equal(robotsTxt.includes('Disallow: /api/'), true);
+    assert.equal(robotsTxt.includes('Disallow: /auth/'), true);
+    assert.equal(robotsTxt.includes('Disallow: /booking/track'), true);
+
+    const staticSitemapXml = fs.readFileSync(
+      path.resolve(process.cwd(), 'public/sitemap.xml'),
+      'utf8'
+    );
+    const staticRobotsTxt = fs.readFileSync(
+      path.resolve(process.cwd(), 'public/robots.txt'),
+      'utf8'
+    );
+    for (const routePath of expectedCanonicalRoutes) {
+      const expectedLoc =
+        routePath === '/'
+          ? '<loc>https://manjarowildlife.com/</loc>'
+          : `<loc>https://manjarowildlife.com${routePath}</loc>`;
+      assert.equal(
+        staticSitemapXml.includes(expectedLoc),
+        true,
+        `public/sitemap.xml missing ${expectedLoc}`
+      );
+    }
+    assert.equal(/<loc>\s*\/[^<]*<\/loc>/i.test(staticSitemapXml), false);
+    assert.equal(staticSitemapXml.includes('/booking/track'), false);
+    assert.equal(staticSitemapXml.includes('/admin'), false);
+    assert.equal(staticRobotsTxt.includes('Sitemap: https://manjarowildlife.com/sitemap.xml'), true);
+    assert.equal(staticRobotsTxt.includes('Disallow: /booking/track'), true);
+
+    console.log(
+      '✓ 4. Google Business Profile OAuth CSRF, location listing, paginated sync, sitemap.xml & robots.txt verified'
+    );
   } finally {
     await new Promise<void>((resolve) => server.close(() => resolve()));
     clearGbpTestStores();

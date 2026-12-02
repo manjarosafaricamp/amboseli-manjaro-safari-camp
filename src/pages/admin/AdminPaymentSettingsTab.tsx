@@ -1010,33 +1010,67 @@ export const AdminPaymentSettingsTab: React.FC = () => {
               <h4 className="font-serif text-lg text-[#1B3328]">
                 Email &amp; SMS Notification Settings
               </h4>
-              <label className="flex items-start gap-2.5 text-xs text-[#1D201D] cursor-pointer">
+              <label
+                className={`flex items-start gap-2.5 text-xs text-[#1D201D] ${
+                  integrations && !integrations.email.configured
+                    ? 'opacity-70 cursor-not-allowed'
+                    : 'cursor-pointer'
+                }`}
+              >
                 <input
                   type="checkbox"
+                  disabled={Boolean(integrations && !integrations.email.configured)}
                   checked={settings.autoSendEmailOnConfirm !== false}
                   onChange={(e) =>
                     setSettings({ ...settings, autoSendEmailOnConfirm: e.target.checked })
                   }
                   className="mt-0.5"
                 />
-                <span>
-                  <strong>Auto-send Confirmation Email with PDFs</strong> (Official Confirmation PDF
-                  + Official Payment Receipt PDF) when management verifies full payment.
+                <span className="space-y-1">
+                  <span className="flex flex-wrap items-center gap-2">
+                    <strong>Auto-send Confirmation Email with PDFs</strong>
+                    {integrations && !integrations.email.configured && (
+                      <span className="px-1.5 py-0.5 text-[10px] font-mono uppercase bg-amber-50 text-amber-950 border border-amber-300">
+                        NOT CONFIGURED
+                      </span>
+                    )}
+                  </span>
+                  <span className="block text-[#1D201D]/75">
+                    Official Confirmation PDF + Official Payment Receipt PDF dispatched when
+                    management verifies full payment.
+                  </span>
                 </span>
               </label>
-              <label className="flex items-start gap-2.5 text-xs text-[#1D201D] cursor-pointer">
+              <label
+                className={`flex items-start gap-2.5 text-xs text-[#1D201D] ${
+                  integrations && !integrations.sms.configured
+                    ? 'opacity-70 cursor-not-allowed'
+                    : 'cursor-pointer'
+                }`}
+              >
                 <input
                   type="checkbox"
+                  disabled={Boolean(integrations && !integrations.sms.configured)}
                   checked={settings.autoSendSmsOnConfirm !== false}
                   onChange={(e) =>
                     setSettings({ ...settings, autoSendSmsOnConfirm: e.target.checked })
                   }
                   className="mt-0.5"
                 />
-                <span>
-                  <strong>Auto-send Confirmation SMS</strong> with the unique verification code (
-                  <code className="font-mono">AMJ-XXXX-XXXXXX</code>) and{' '}
-                  <code className="font-mono">/booking/track</code> link upon acceptance.
+                <span className="space-y-1">
+                  <span className="flex flex-wrap items-center gap-2">
+                    <strong>Auto-send Confirmation SMS</strong>
+                    {integrations && !integrations.sms.configured && (
+                      <span className="px-1.5 py-0.5 text-[10px] font-mono uppercase bg-amber-50 text-amber-950 border border-amber-300">
+                        NOT CONFIGURED
+                      </span>
+                    )}
+                  </span>
+                  <span className="block text-[#1D201D]/75">
+                    Sends the unique verification code (
+                    <code className="font-mono">AMJ-XXXX-XXXXXX</code>) and{' '}
+                    <code className="font-mono">/booking/track</code> link upon acceptance.
+                  </span>
                 </span>
               </label>
             </div>
@@ -1044,7 +1078,7 @@ export const AdminPaymentSettingsTab: React.FC = () => {
             {integrations && (
               <div className="p-5 bg-white border border-[#1D201D]/15 space-y-3">
                 <h4 className="font-serif text-lg text-[#1B3328]">
-                  Server Delivery Gateway Status (Environment Variables)
+                  Optional Server Integrations &amp; Delivery Status
                 </h4>
                 <div className="space-y-2 text-xs">
                   <div className="flex items-center justify-between gap-2 py-1 border-b border-[#1D201D]/8">
@@ -1059,7 +1093,7 @@ export const AdminPaymentSettingsTab: React.FC = () => {
                           : 'bg-amber-50 text-amber-950 border-amber-300'
                       }`}
                     >
-                      {integrations.email.configured ? 'Connected' : 'Awaiting Env Key'}
+                      {integrations.email.configured ? 'CONNECTED' : 'NOT CONFIGURED'}
                     </span>
                   </div>
                   <div className="flex items-center justify-between gap-2 py-1 border-b border-[#1D201D]/8">
@@ -1074,7 +1108,22 @@ export const AdminPaymentSettingsTab: React.FC = () => {
                           : 'bg-amber-50 text-amber-950 border-amber-300'
                       }`}
                     >
-                      {integrations.sms.configured ? 'Connected' : 'Awaiting Env Key'}
+                      {integrations.sms.configured ? 'CONNECTED' : 'NOT CONFIGURED'}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between gap-2 py-1 border-b border-[#1D201D]/8">
+                    <span className="flex items-center gap-1.5 font-medium text-[#1B3328]">
+                      <Send className="w-3.5 h-3.5 text-[#6C523B]" />
+                      <span>Reservation Webhook</span>
+                    </span>
+                    <span
+                      className={`px-2 py-0.5 text-[10px] font-mono uppercase border ${
+                        integrations.pmsWebhook.configured
+                          ? 'bg-[#1B3328] text-[#F6F3EC] border-[#1B3328]'
+                          : 'bg-amber-50 text-amber-950 border-amber-300'
+                      }`}
+                    >
+                      {integrations.pmsWebhook.configured ? 'CONNECTED' : 'NOT CONFIGURED'}
                     </span>
                   </div>
                   <div className="flex items-center justify-between gap-2 py-1">
@@ -1089,15 +1138,16 @@ export const AdminPaymentSettingsTab: React.FC = () => {
                           : 'bg-amber-50 text-amber-950 border-amber-300'
                       }`}
                     >
-                      {integrations.otpVerification.configured ? 'Ready' : 'Needs Email/SMS'}
+                      {integrations.otpVerification.configured ? 'READY' : 'NOT CONFIGURED'}
                     </span>
                   </div>
                   <p className="text-[11px] text-[#1D201D]/65 pt-1">
-                    Credentials stay strictly in server environment variables (
+                    All external credentials remain optional and strictly server-side (
                     <code className="font-mono">RESEND_API_KEY</code> /{' '}
                     <code className="font-mono">SMTP_HOST</code>,{' '}
-                    <code className="font-mono">TWILIO_*</code>). Confirmed booking PDFs are always
-                    preserved regardless of gateway status.
+                    <code className="font-mono">TWILIO_*</code>,{' '}
+                    <code className="font-mono">RESERVATION_WEBHOOK_URL</code>). Internal bookings,
+                    payment verification, and official PDFs work without any external providers.
                   </p>
                 </div>
               </div>
@@ -1170,14 +1220,20 @@ export const AdminPaymentSettingsTab: React.FC = () => {
                         rec.emailDeliveryStatus
                       )}`}
                     >
-                      Email: {rec.emailDeliveryStatus}
+                      Email:{' '}
+                      {rec.emailDeliveryStatus === 'unconfigured'
+                        ? 'NOT CONFIGURED'
+                        : rec.emailDeliveryStatus}
                     </span>
                     <span
                       className={`px-2 py-0.5 border font-mono text-[10px] uppercase ${deliveryBadgeClasses(
                         rec.smsDeliveryStatus
                       )}`}
                     >
-                      SMS: {rec.smsDeliveryStatus}
+                      SMS:{' '}
+                      {rec.smsDeliveryStatus === 'unconfigured'
+                        ? 'NOT CONFIGURED'
+                        : rec.smsDeliveryStatus}
                     </span>
                     {(rec.emailDeliveryDetail || rec.smsDeliveryDetail) && (
                       <span className="text-[11px] text-[#1D201D]/65 truncate max-w-xl">
@@ -1207,9 +1263,16 @@ export const AdminPaymentSettingsTab: React.FC = () => {
                   </button>
                   <button
                     type="button"
-                    disabled={resendingId === rec.id}
+                    disabled={
+                      resendingId === rec.id ||
+                      Boolean(
+                        integrations &&
+                          !integrations.email.configured &&
+                          !integrations.sms.configured
+                      )
+                    }
                     onClick={() => void handleResendConfirmation(rec)}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-[#1B3328] text-[#F6F3EC] text-[11px] uppercase tracking-wider hover:bg-[#11211A] disabled:opacity-50 cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-[#1B3328] text-[#F6F3EC] text-[11px] uppercase tracking-wider hover:bg-[#11211A] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
                   >
                     <Send className="w-3.5 h-3.5" />
                     <span>
@@ -1351,8 +1414,8 @@ export const AdminPaymentSettingsTab: React.FC = () => {
               }`}
             >
               {integrations.externalPmsKey.configured
-                ? 'CAMP_INTEGRATION_API_KEY: Active'
-                : 'CAMP_INTEGRATION_API_KEY: Not Configured'}
+                ? 'CAMP_INTEGRATION_API_KEY: ACTIVE'
+                : 'CAMP_INTEGRATION_API_KEY: NOT CONFIGURED'}
             </span>
           )}
         </div>

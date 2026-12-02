@@ -796,15 +796,34 @@ export const AdminReviewsTab: React.FC = () => {
                 Connect &amp; Sync Authentic Google Reviews
               </h3>
             </div>
-            <button
-              type="button"
-              onClick={() => void loadGbpStatus()}
-              disabled={gbpLoading}
-              className="inline-flex items-center gap-1.5 text-xs uppercase tracking-wider text-[#6C523B] hover:text-[#1B3328] cursor-pointer"
-            >
-              <RefreshCw className={`w-3.5 h-3.5 ${gbpLoading ? 'animate-spin' : ''}`} />
-              <span>Refresh Status</span>
-            </button>
+            <div className="flex items-center gap-3">
+              {gbpStatus && (
+                <span
+                  className={`px-2.5 py-1 text-[10px] font-mono uppercase tracking-wider border ${
+                    !gbpStatus.configured
+                      ? 'bg-amber-50 text-amber-950 border-amber-300'
+                      : gbpStatus.connected
+                      ? 'bg-[#1B3328] text-[#F6F3EC] border-[#1B3328]'
+                      : 'bg-[#FAF8F3] text-[#1B3328] border-[#1B3328]/30'
+                  }`}
+                >
+                  {!gbpStatus.configured
+                    ? 'NOT CONFIGURED'
+                    : gbpStatus.connected
+                    ? 'CONNECTED'
+                    : 'READY'}
+                </span>
+              )}
+              <button
+                type="button"
+                onClick={() => void loadGbpStatus()}
+                disabled={gbpLoading}
+                className="inline-flex items-center gap-1.5 text-xs uppercase tracking-wider text-[#6C523B] hover:text-[#1B3328] cursor-pointer"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${gbpLoading ? 'animate-spin' : ''}`} />
+                <span>Refresh Status</span>
+              </button>
+            </div>
           </div>
 
           {gbpError && (
@@ -829,7 +848,7 @@ export const AdminReviewsTab: React.FC = () => {
                     ? gbpStatus.connected
                       ? `Connected as ${gbpStatus.connectedEmail}`
                       : 'Server credentials configured · Account not yet connected'
-                    : 'Not configured (GOOGLE_GBP_CLIENT_ID / GOOGLE_GBP_CLIENT_SECRET missing on server)'
+                    : 'NOT CONFIGURED — Optional Google Business Profile OAuth credentials are not set on the server.'
                   : 'Checking server configuration...'}
               </p>
               {gbpStatus?.connectedAt && (
@@ -846,8 +865,8 @@ export const AdminReviewsTab: React.FC = () => {
                 {gbpStatus?.callbackUrl || `${window.location.origin}/auth/google-gbp/callback`}
               </code>
               <p className="text-[11px] text-[#1D201D]/65 mt-1">
-                Requires Google Cloud OAuth 2.0 credentials and Google Business Profile API
-                access.
+                Optional integration: requires Google Cloud OAuth 2.0 credentials and Google Business
+                Profile API access only when automated Google review sync is activated.
               </p>
             </div>
           </div>
@@ -855,9 +874,9 @@ export const AdminReviewsTab: React.FC = () => {
           <div className="flex flex-wrap items-center gap-3">
             <button
               type="button"
-              disabled={gbpLoading || (gbpStatus ? !gbpStatus.configured : false)}
+              disabled={gbpLoading || !gbpStatus?.configured}
               onClick={() => void handleConnectGbp()}
-              className="px-4 py-2.5 bg-[#1B3328] text-[#F6F3EC] text-xs uppercase tracking-wider hover:bg-[#11211A] disabled:opacity-50 cursor-pointer inline-flex items-center gap-2"
+              className="px-4 py-2.5 bg-[#1B3328] text-[#F6F3EC] text-xs uppercase tracking-wider hover:bg-[#11211A] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer inline-flex items-center gap-2"
             >
               {gbpLoading && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
               <span>

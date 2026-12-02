@@ -1251,7 +1251,9 @@ export const AdminPaymentVerificationTab: React.FC = () => {
                                 : 'bg-amber-50 text-amber-900 border-amber-300'
                             }`}
                           >
-                            {selected.emailDeliveryStatus}
+                            {selected.emailDeliveryStatus === 'unconfigured'
+                              ? 'NOT CONFIGURED'
+                              : selected.emailDeliveryStatus}
                           </span>
                         </div>
                         <p className="text-[#1D201D]/75">{selected.emailDeliveryDetail || 'Not dispatched yet.'}</p>
@@ -1277,7 +1279,9 @@ export const AdminPaymentVerificationTab: React.FC = () => {
                                 : 'bg-amber-50 text-amber-900 border-amber-300'
                             }`}
                           >
-                            {selected.smsDeliveryStatus}
+                            {selected.smsDeliveryStatus === 'unconfigured'
+                              ? 'NOT CONFIGURED'
+                              : selected.smsDeliveryStatus}
                           </span>
                         </div>
                         <p className="text-[#1D201D]/75">{selected.smsDeliveryDetail || 'Not dispatched yet.'}</p>

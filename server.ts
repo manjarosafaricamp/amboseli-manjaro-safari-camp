@@ -33,6 +33,7 @@ import {
   expireOverdueHolds,
   getPrivateEvidenceFileForStaff,
   getPublicAvailabilityOverview,
+  getPublicTrackingCapabilities,
   getReservationDocumentPdf,
   getReservationForIntegration,
   getServerIntegrationStatus,
@@ -60,21 +61,22 @@ import {
   type ReservationServiceDeps,
 } from './server/reservationService.ts';
 
+const CANONICAL_SEO_ORIGIN = 'https://manjarowildlife.com';
+
 const PUBLIC_SITEMAP_ROUTES = [
   { path: '/', changefreq: 'weekly', priority: '1.0' },
   { path: '/about', changefreq: 'monthly', priority: '0.8' },
   { path: '/accommodation', changefreq: 'weekly', priority: '0.9' },
-  { path: '/reserve', changefreq: 'weekly', priority: '0.9' },
-  { path: '/booking/track', changefreq: 'weekly', priority: '0.8' },
   { path: '/our-camp', changefreq: 'weekly', priority: '0.9' },
-  { path: '/experiences', changefreq: 'monthly', priority: '0.7' },
+  { path: '/experiences', changefreq: 'monthly', priority: '0.8' },
   { path: '/dining', changefreq: 'monthly', priority: '0.7' },
   { path: '/gallery', changefreq: 'weekly', priority: '0.8' },
+  { path: '/location', changefreq: 'monthly', priority: '0.8' },
+  { path: '/contact', changefreq: 'monthly', priority: '0.9' },
   { path: '/reviews', changefreq: 'weekly', priority: '0.8' },
   { path: '/community', changefreq: 'weekly', priority: '0.8' },
   { path: '/careers', changefreq: 'weekly', priority: '0.7' },
-  { path: '/location', changefreq: 'monthly', priority: '0.8' },
-  { path: '/contact', changefreq: 'monthly', priority: '0.9' },
+  { path: '/reserve', changefreq: 'weekly', priority: '0.9' },
 ] as const;
 
 function resolveClientIp(req: express.Request): string {
@@ -96,6 +98,14 @@ function resolveSiteOrigin(req: express.Request): string {
   const forwardedHost = (req.get('x-forwarded-host') || req.get('host') || 'localhost:3000').split(',')[0].trim();
   const forwardedProto = (req.get('x-forwarded-proto') || req.protocol || 'https').split(',')[0].trim();
   return `${forwardedProto}://${forwardedHost}`;
+}
+
+function resolveCanonicalSeoOrigin(): string {
+  const configured = (process.env.APP_URL || '').trim().replace(/\/+$/, '');
+  if (configured && /^https:\/\/manjarowildlife\.com$/i.test(configured.replace(/^https:\/\/www\./i, 'https://'))) {
+    return CANONICAL_SEO_ORIGIN;
+  }
+  return CANONICAL_SEO_ORIGIN;
 }
 
 function handleRouteError(res: express.Response, err: unknown): void {
@@ -156,16 +166,19 @@ export function createApp(
     next();
   });
 
-  // Dynamic robots.txt & sitemap.xml for custom domains and search crawlers
-  app.get('/robots.txt', (req, res) => {
-    const origin = resolveSiteOrigin(req);
-    res.type('text/plain');
+  // Dynamic robots.txt & sitemap.xml using official canonical domain https://manjarowildlife.com
+  app.get('/robots.txt', (_req, res) => {
+    const origin = resolveCanonicalSeoOrigin();
+    res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+    res.setHeader('Cache-Control', 'public, max-age=3600');
     res.send(
       [
         'User-agent: *',
         'Allow: /',
         'Disallow: /admin',
         'Disallow: /api/',
+        'Disallow: /auth/',
+        'Disallow: /booking/track',
         '',
         `Sitemap: ${origin}/sitemap.xml`,
         '',
@@ -173,14 +186,15 @@ export function createApp(
     );
   });
 
-  app.get('/sitemap.xml', (req, res) => {
-    const origin = resolveSiteOrigin(req);
+  app.get('/sitemap.xml', (_req, res) => {
+    const origin = resolveCanonicalSeoOrigin();
     const urlsXml = PUBLIC_SITEMAP_ROUTES.map(
       (entry) =>
-        `  <url>\n    <loc>${origin}${entry.path}</loc>\n    <changefreq>${entry.changefreq}</changefreq>\n    <priority>${entry.priority}</priority>\n  </url>`
+        `  <url>\n    <loc>${origin}${entry.path === '/' ? '/' : entry.path}</loc>\n    <changefreq>${entry.changefreq}</changefreq>\n    <priority>${entry.priority}</priority>\n  </url>`
     ).join('\n');
 
-    res.type('application/xml');
+    res.setHeader('Content-Type', 'application/xml; charset=utf-8');
+    res.setHeader('Cache-Control', 'public, max-age=3600');
     res.send(
       `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urlsXml}\n</urlset>\n`
     );
@@ -559,6 +573,10 @@ export function createApp(
   });
 
   // Public Verified Booking Tracking & PDF Download Routes (OTP-verified Bearer session)
+  app.get('/api/booking/track/capabilities', (_req, res) => {
+    res.json(getPublicTrackingCapabilities(effectiveReservationDeps));
+  });
+
   app.post('/api/booking/track/request-otp', async (req, res) => {
     try {
       const body = (req.body ?? {}) as Record<string, unknown>;

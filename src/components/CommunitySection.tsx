@@ -34,9 +34,15 @@ export const CommunitySection: React.FC<CommunitySectionProps> = ({
             <p className="text-xs font-medium tracking-[0.24em] uppercase text-[#6C523B] mb-3">
               AMBOSELI MANJARO · PEOPLE &amp; STEWARDSHIP
             </p>
-            <h2 className="font-serif font-normal text-3xl md:text-5xl text-[#1B3328] leading-[1.08] tracking-[0.02em] text-balance mb-4">
-              OUR COMMUNITY
-            </h2>
+            {mode === 'full' ? (
+              <h1 className="font-serif font-normal text-4xl md:text-6xl text-[#1B3328] leading-[1.06] tracking-[0.02em] text-balance mb-4">
+                OUR COMMUNITY
+              </h1>
+            ) : (
+              <h2 className="font-serif font-normal text-3xl md:text-5xl text-[#1B3328] leading-[1.08] tracking-[0.02em] text-balance mb-4">
+                OUR COMMUNITY
+              </h2>
+            )}
             <p className="text-base md:text-lg text-[#1D201D]/80 leading-[1.65]">
               Stories, people and activities connected to Amboseli.
             </p>
