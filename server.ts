@@ -160,9 +160,17 @@ export function createApp(
     express.json({ limit: '32kb' })(req, res, next);
   });
 
-  app.use((_req, res, next) => {
+  app.use((req, res, next) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    if (
+      req.path === '/booking/track' ||
+      req.path.startsWith('/booking/track/') ||
+      req.path === '/admin' ||
+      req.path.startsWith('/admin/')
+    ) {
+      res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+    }
     next();
   });
 
@@ -170,15 +178,15 @@ export function createApp(
   app.get('/robots.txt', (_req, res) => {
     const origin = resolveCanonicalSeoOrigin();
     res.setHeader('Content-Type', 'text/plain; charset=utf-8');
-    res.setHeader('Cache-Control', 'public, max-age=3600');
+    res.setHeader('Cache-Control', 'public, max-age=300, must-revalidate');
     res.send(
       [
         'User-agent: *',
         'Allow: /',
+        '',
         'Disallow: /admin',
         'Disallow: /api/',
         'Disallow: /auth/',
-        'Disallow: /booking/track',
         '',
         `Sitemap: ${origin}/sitemap.xml`,
         '',
@@ -194,7 +202,7 @@ export function createApp(
     ).join('\n');
 
     res.setHeader('Content-Type', 'application/xml; charset=utf-8');
-    res.setHeader('Cache-Control', 'public, max-age=3600');
+    res.setHeader('Cache-Control', 'public, max-age=300, must-revalidate');
     res.send(
       `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urlsXml}\n</urlset>\n`
     );

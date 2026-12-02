@@ -1,8 +1,8 @@
 User-agent: *
 Allow: /
+
 Disallow: /admin
 Disallow: /api/
 Disallow: /auth/
-Disallow: /booking/track
 
 Sitemap: https://manjarowildlife.com/sitemap.xml

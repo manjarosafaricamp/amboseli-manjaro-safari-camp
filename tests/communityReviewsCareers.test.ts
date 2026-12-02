@@ -459,11 +459,23 @@ async function runTests() {
     assert.equal(robotsRes.status, 200);
     assert.equal((robotsRes.headers.get('content-type') || '').includes('text/plain'), true);
     const robotsTxt = await robotsRes.text();
-    assert.equal(robotsTxt.includes('Sitemap: https://manjarowildlife.com/sitemap.xml'), true);
+    assert.equal(robotsTxt.includes('User-agent: *'), true);
+    assert.equal(robotsTxt.includes('Allow: /'), true);
     assert.equal(robotsTxt.includes('Disallow: /admin'), true);
     assert.equal(robotsTxt.includes('Disallow: /api/'), true);
     assert.equal(robotsTxt.includes('Disallow: /auth/'), true);
-    assert.equal(robotsTxt.includes('Disallow: /booking/track'), true);
+    assert.equal(robotsTxt.includes('Sitemap: https://manjarowildlife.com/sitemap.xml'), true);
+
+    const robotsHead = await fetch(`${baseUrl}/robots.txt`, { method: 'HEAD' });
+    assert.equal(robotsHead.status, 200);
+    assert.equal((robotsHead.headers.get('content-type') || '').includes('text/plain'), true);
+
+    const sitemapHead = await fetch(`${baseUrl}/sitemap.xml`, { method: 'HEAD' });
+    assert.equal(sitemapHead.status, 200);
+    assert.equal((sitemapHead.headers.get('content-type') || '').includes('application/xml'), true);
+
+    const trackHeaderProbe = await fetch(`${baseUrl}/booking/track`);
+    assert.equal(trackHeaderProbe.headers.get('x-robots-tag'), 'noindex, nofollow');
 
     const staticSitemapXml = fs.readFileSync(
       path.resolve(process.cwd(), 'public/sitemap.xml'),
@@ -471,6 +483,14 @@ async function runTests() {
     );
     const staticRobotsTxt = fs.readFileSync(
       path.resolve(process.cwd(), 'public/robots.txt'),
+      'utf8'
+    );
+    const staticHeaders = fs.readFileSync(
+      path.resolve(process.cwd(), 'public/_headers'),
+      'utf8'
+    );
+    const staticRedirects = fs.readFileSync(
+      path.resolve(process.cwd(), 'public/_redirects'),
       'utf8'
     );
     for (const routePath of expectedCanonicalRoutes) {
@@ -488,7 +508,11 @@ async function runTests() {
     assert.equal(staticSitemapXml.includes('/booking/track'), false);
     assert.equal(staticSitemapXml.includes('/admin'), false);
     assert.equal(staticRobotsTxt.includes('Sitemap: https://manjarowildlife.com/sitemap.xml'), true);
-    assert.equal(staticRobotsTxt.includes('Disallow: /booking/track'), true);
+    assert.equal(staticRobotsTxt.includes('Disallow: /admin'), true);
+    assert.equal(staticRobotsTxt.includes('Disallow: /api/'), true);
+    assert.equal(staticRobotsTxt.includes('Disallow: /auth/'), true);
+    assert.equal(staticHeaders.includes('X-Robots-Tag: noindex, nofollow'), true);
+    assert.equal(staticRedirects.includes('/robots.txt/   /robots.txt   301'), true);
 
     console.log(
       '✓ 4. Google Business Profile OAuth CSRF, location listing, paginated sync, sitemap.xml & robots.txt verified'
