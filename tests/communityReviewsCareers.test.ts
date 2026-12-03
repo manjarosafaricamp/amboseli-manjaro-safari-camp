@@ -11,7 +11,15 @@ import {
   normalizeGoogleDateString,
   type GbpServiceDeps,
 } from '../server/googleBusinessService.ts';
-import { PRIMARY_OWNER_EMAIL } from '../server/staffAuthService.ts';
+import {
+  fetchPartnerWebsiteMetadata,
+  extractPartnerMetadataFromHtml,
+} from '../server/partnerMetadataService.ts';
+import {
+  AuthorizationError,
+  PRIMARY_OWNER_EMAIL,
+  type StaffAuthDeps,
+} from '../server/staffAuthService.ts';
 import {
   computeReviewDedupeKey,
   computeSeparateSourceRatings,
@@ -313,7 +321,13 @@ async function runTests() {
   };
 
   const gbpDeps = createMockGbpDeps({ fetchImpl: mockFetch });
-  const app = createApp(undefined, gbpDeps);
+  const app = createApp(
+    {
+      auth: gbpDeps.auth as StaffAuthDeps['auth'],
+      db: gbpDeps.db as StaffAuthDeps['db'],
+    },
+    gbpDeps
+  );
   const server = http.createServer(app);
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', () => resolve()));
 
@@ -418,10 +432,13 @@ async function runTests() {
       '/',
       '/about',
       '/accommodation',
+      '/camping',
       '/our-camp',
       '/experiences',
       '/dining',
       '/gallery',
+      '/rates',
+      '/partners',
       '/location',
       '/contact',
       '/reviews',
@@ -516,6 +533,98 @@ async function runTests() {
 
     console.log(
       '✓ 4. Google Business Profile OAuth CSRF, location listing, paginated sync, sitemap.xml & robots.txt verified'
+    );
+
+    // ---------------------------------------------------------------------------
+    // 5. Travel Partner Metadata Fetch Endpoint & SSRF Defense
+    // ---------------------------------------------------------------------------
+    const unauthPartnerRes = await fetch(`${baseUrl}/api/admin/partners/fetch-metadata`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ websiteUrl: 'https://safari-partner.example' }),
+    });
+    assert.equal(unauthPartnerRes.status, 401);
+
+    const strangerPartnerRes = await fetch(`${baseUrl}/api/admin/partners/fetch-metadata`, {
+      method: 'POST',
+      headers: {
+        Authorization: 'Bearer stranger-token',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ websiteUrl: 'https://safari-partner.example' }),
+    });
+    assert.equal(strangerPartnerRes.status, 403);
+
+    for (const unsafeUrl of [
+      'http://127.0.0.1/admin',
+      'http://localhost:3000',
+      'http://169.254.169.254/latest/meta-data',
+      'https://10.0.0.1',
+      'javascript:alert(1)',
+      'https://example.com:8443',
+    ]) {
+      const ssrfRes = await fetch(`${baseUrl}/api/admin/partners/fetch-metadata`, {
+        method: 'POST',
+        headers: {
+          Authorization: 'Bearer owner-token',
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ websiteUrl: unsafeUrl }),
+      });
+      assert.equal(ssrfRes.status, 400, `Expected 400 SSRF block for ${unsafeUrl}`);
+    }
+
+    await assert.rejects(
+      () =>
+        fetchPartnerWebsiteMetadata('https://private-dns.example', {
+          dnsLookup: async () => [{ address: '192.168.1.10', family: 4 }],
+          fetchImpl: async () => new Response('<html></html>', { status: 200 }),
+        }),
+      (err: unknown) => err instanceof AuthorizationError && err.statusCode === 400
+    );
+
+    const extracted = extractPartnerMetadataFromHtml(
+      `<!doctype html><html><head>
+        <title>Savannah &amp; Co Safaris | Home</title>
+        <meta property="og:site_name" content="Savannah &amp; Co Safaris" />
+        <meta property="og:image:secure_url" content="/assets/hero-card.jpg" />
+        <link rel="icon" href="/favicon.ico" />
+        <link rel="apple-touch-icon" href="http://cdn.savannah.example/apple-icon.png" />
+      </head></html>`,
+      'https://savannah.example/en'
+    );
+    assert.equal(extracted.companyName, 'Savannah & Co Safaris');
+    assert.equal(extracted.previewImageUrl, 'https://savannah.example/assets/hero-card.jpg');
+    assert.equal(extracted.logoUrl, 'https://cdn.savannah.example/apple-icon.png');
+
+    await assert.rejects(
+      () =>
+        fetchPartnerWebsiteMetadata('https://public-redirect.example', {
+          dnsLookup: async (host) =>
+            host === '127.0.0.1'
+              ? [{ address: '127.0.0.1', family: 4 }]
+              : [{ address: '93.184.216.34', family: 4 }],
+          fetchImpl: async () =>
+            new Response('', {
+              status: 302,
+              headers: { Location: 'http://127.0.0.1/secret' },
+            }),
+        }),
+      (err: unknown) => err instanceof AuthorizationError && err.statusCode === 400
+    );
+
+    const fallbackMeta = await fetchPartnerWebsiteMetadata('https://www.kibo-expeditions.com', {
+      dnsLookup: async () => [{ address: '93.184.216.34', family: 4 }],
+      fetchImpl: async () => new Response('Forbidden', { status: 403 }),
+    });
+    assert.equal(fallbackMeta.fetchStatus, 'fallback');
+    assert.equal(fallbackMeta.companyName, 'Kibo Expeditions');
+    assert.equal(fallbackMeta.websiteUrl, 'https://www.kibo-expeditions.com/');
+    assert.equal(fallbackMeta.logoUrl, '');
+    assert.equal(fallbackMeta.previewImageUrl, '');
+
+    console.log(
+      '✓ 5. Travel partner metadata extraction, SSRF protections & fallback behavior verified'
     );
   } finally {
     await new Promise<void>((resolve) => server.close(() => resolve()));

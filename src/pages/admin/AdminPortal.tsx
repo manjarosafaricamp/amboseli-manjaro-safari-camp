@@ -18,6 +18,7 @@ import {
   LayoutTemplate,
   LogOut,
   MessageSquareQuote,
+  Tags,
   Users,
 } from 'lucide-react';
 import { useCampData } from '../../contexts/CampDataContext';
@@ -34,6 +35,8 @@ import { AdminSeoStaffTab } from './AdminSeoStaffTab';
 import { AdminReviewsTab } from './AdminReviewsTab';
 import { AdminCommunityTab } from './AdminCommunityTab';
 import { AdminCareersTab } from './AdminCareersTab';
+import { AdminRatesPackagesTab } from './AdminRatesPackagesTab';
+import { AdminPartnersTab } from './AdminPartnersTab';
 
 type AdminTab =
   | 'overview'
@@ -44,8 +47,10 @@ type AdminTab =
   | 'wildlife'
   | 'chrome'
   | 'suites'
+  | 'ratesPackages'
   | 'experiences'
   | 'gallery'
+  | 'partners'
   | 'reviews'
   | 'community'
   | 'careers'
@@ -141,6 +146,12 @@ export const AdminPortal: React.FC = () => {
         allowed: canManageContent,
       },
       {
+        id: 'ratesPackages',
+        label: 'Rates & Packages',
+        icon: <Tags className="w-4 h-4" />,
+        allowed: canManageContent,
+      },
+      {
         id: 'experiences',
         label: 'Experiences',
         icon: <Compass className="w-4 h-4" />,
@@ -151,6 +162,12 @@ export const AdminPortal: React.FC = () => {
         label: 'Gallery & Media',
         icon: <ImageIcon className="w-4 h-4" />,
         allowed: canManageMedia,
+      },
+      {
+        id: 'partners',
+        label: 'Travel Partners',
+        icon: <HeartHandshake className="w-4 h-4" />,
+        allowed: canManageContent,
       },
       {
         id: 'reviews',
@@ -607,6 +624,20 @@ export const AdminPortal: React.FC = () => {
                       >
                         Manage Accommodation
                       </button>
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab('ratesPackages')}
+                        className="px-5 py-2.5 border border-[#1D201D]/25 text-xs tracking-[0.14em] uppercase cursor-pointer"
+                      >
+                        Rates &amp; Packages
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab('partners')}
+                        className="px-5 py-2.5 border border-[#1D201D]/25 text-xs tracking-[0.14em] uppercase cursor-pointer"
+                      >
+                        Travel Partners
+                      </button>
                     </>
                   )}
                   {canManageMedia && (
@@ -630,8 +661,10 @@ export const AdminPortal: React.FC = () => {
           {activeTab === 'wildlife' && canManageContent && <AdminWildlifeTab />}
           {activeTab === 'chrome' && canManageContent && <AdminSiteChromeTab />}
           {activeTab === 'suites' && canManageContent && <AdminSuitesTab />}
+          {activeTab === 'ratesPackages' && canManageContent && <AdminRatesPackagesTab />}
           {activeTab === 'experiences' && canManageContent && <AdminExperiencesTab />}
           {activeTab === 'gallery' && canManageMedia && <AdminGalleryTab />}
+          {activeTab === 'partners' && canManageContent && <AdminPartnersTab />}
           {activeTab === 'reviews' && canManageContent && <AdminReviewsTab />}
           {activeTab === 'community' && canManageContent && <AdminCommunityTab />}
           {activeTab === 'careers' && canManageContent && <AdminCareersTab />}

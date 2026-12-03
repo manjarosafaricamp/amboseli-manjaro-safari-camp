@@ -3,10 +3,13 @@ import { Link } from 'react-router-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
   ArrowRight,
+  BedDouble,
   ChevronLeft,
   ChevronRight,
+  Compass,
   MapPin,
   MessageCircle,
+  Tent,
   Utensils,
 } from 'lucide-react';
 import { useCampData } from '../contexts/CampDataContext';
@@ -20,11 +23,8 @@ import { mergeUniquePhotoUrls } from '../lib/imageUpload';
 import { parseVideoSource } from '../lib/mediaUrls';
 import { buildWhatsAppUrl } from '../lib/whatsapp';
 import { SafeImage } from '../components/SafeImage';
-import { FloatingGallerySection } from '../components/FloatingGallerySection';
-import { PremiumPhotoGallery } from '../components/PremiumPhotoGallery';
+import { TravelPartnersSection } from '../components/TravelPartnersSection';
 import { GuestReviewsSection } from '../components/GuestReviewsSection';
-import { CommunitySection } from '../components/CommunitySection';
-import { CareersSection } from '../components/CareersSection';
 
 export const HomePage: React.FC = () => {
   const {
@@ -32,12 +32,13 @@ export const HomePage: React.FC = () => {
     whoWeAre,
     whyStay,
     wildlife,
-    welcome,
     dining,
     location,
     contact,
     pageCopy,
     accommodations,
+    campingRates,
+    safariPackages,
     experiences,
     gallery,
   } = useCampData();
@@ -132,19 +133,6 @@ export const HomePage: React.FC = () => {
     '--hero-focal-mobile': `${mobileFocalX}% ${mobileFocalY}%`,
   } as React.CSSProperties;
 
-  const welcomeVisualUrl = useMemo(() => {
-    const clean = sanitizeMediaUrl(welcome.imageUrl);
-    if (clean && clean !== CAMP_ASSETS.luxuryTent) return clean;
-    return ownerUploadedCampPhoto || clean || CAMP_ASSETS.luxuryTent;
-  }, [welcome.imageUrl, ownerUploadedCampPhoto]);
-
-  const welcomeGallery = useMemo(
-    () =>
-      mergeUniquePhotoUrls(welcomeVisualUrl ? [welcomeVisualUrl] : [], welcome.imageUrls || []),
-    [welcomeVisualUrl, welcome.imageUrls]
-  );
-
-  // Locate the real Viewing Deck with Mount Kilimanjaro photograph from existing site data
   const viewingDeckPhotoUrl = useMemo(() => {
     const viewpointMatch = (location.viewpointsImageUrls || []).find((url) =>
       url.includes('t6lpvc1vrscxippxxdiz') || url.includes('c5tjqmnogz10gjc3qj9o')
@@ -176,19 +164,84 @@ export const HomePage: React.FC = () => {
     [wildlife]
   );
 
-  const publishedAccommodations = accommodations.filter((a) => a.published);
-  const featuredAccommodations = (
-    publishedAccommodations.some((a) => a.featured)
+  const publishedAccommodations = useMemo(
+    () => accommodations.filter((a) => a.published),
+    [accommodations]
+  );
+
+  const featuredAccommodations = useMemo(() => {
+    const base = publishedAccommodations.some((a) => a.featured)
       ? publishedAccommodations.filter((a) => a.featured)
-      : publishedAccommodations
-  ).slice(0, 3);
+      : publishedAccommodations;
+    return base.slice(0, 3);
+  }, [publishedAccommodations]);
 
-  const verifiedExperiences = experiences
-    .filter((e) => e.published && e.verifiedByManagement)
-    .slice(0, 3);
+  const publishedCampingRates = useMemo(
+    () => campingRates.filter((c) => c.published),
+    [campingRates]
+  );
 
-  const heroIsIllustrative = isIllustrativeWildlifeAssetUrl(activeHeroPhotoUrl);
-  const welcomeIsIllustrative = isIllustrativeWildlifeAssetUrl(welcomeVisualUrl);
+  const publishedSafariPackages = useMemo(
+    () => safariPackages.filter((s) => s.published),
+    [safariPackages]
+  );
+
+  const verifiedExperiences = useMemo(
+    () => experiences.filter((e) => e.published && e.verifiedByManagement).slice(0, 3),
+    [experiences]
+  );
+
+  const previewGalleryPhotos = useMemo(
+    () =>
+      gallery
+        .filter((item) => item.published && item.mediaType === 'image')
+        .slice(0, 4),
+    [gallery]
+  );
+
+  // Derive strictly from CMS data (never invent unapproved prices)
+  const accommodationPreviewRate = useMemo(() => {
+    const priced = publishedAccommodations.filter(
+      (a) => typeof a.nightlyRate === 'number' && a.nightlyRate > 0
+    );
+    if (priced.length > 0) {
+      const lowest = priced.reduce((min, cur) =>
+        (cur.nightlyRate ?? Infinity) < (min.nightlyRate ?? Infinity) ? cur : min
+      );
+      return `From ${lowest.currency || 'USD'} ${lowest.nightlyRate!.toLocaleString()} / night`;
+    }
+    const textDisplay = publishedAccommodations.find((a) => a.priceDisplay?.trim());
+    return textDisplay?.priceDisplay?.trim() || 'Rates on request';
+  }, [publishedAccommodations]);
+
+  const campingPreviewRate = useMemo(() => {
+    const priced = publishedCampingRates.filter(
+      (c) => typeof c.nightlyRate === 'number' && c.nightlyRate > 0
+    );
+    if (priced.length > 0) {
+      const lowest = priced.reduce((min, cur) =>
+        (cur.nightlyRate ?? Infinity) < (min.nightlyRate ?? Infinity) ? cur : min
+      );
+      return `From ${lowest.currency || 'USD'} ${lowest.nightlyRate!.toLocaleString()} / night`;
+    }
+    const textDisplay = publishedCampingRates.find((c) => c.rateDisplay?.trim());
+    return textDisplay?.rateDisplay?.trim() || 'Rates on request';
+  }, [publishedCampingRates]);
+
+  const packagePreviewRate = useMemo(() => {
+    const priced = publishedSafariPackages.filter(
+      (s) => typeof s.packageRate === 'number' && s.packageRate > 0
+    );
+    if (priced.length > 0) {
+      const lowest = priced.reduce((min, cur) =>
+        (cur.packageRate ?? Infinity) < (min.packageRate ?? Infinity) ? cur : min
+      );
+      return `From ${lowest.currency || 'USD'} ${lowest.packageRate!.toLocaleString()}`;
+    }
+    const textDisplay = publishedSafariPackages.find((s) => s.rateDisplay?.trim());
+    return textDisplay?.rateDisplay?.trim() || 'Rates on request';
+  }, [publishedSafariPackages]);
+
   const isUploadedHeroPhoto =
     !showVideo &&
     Boolean(activeHeroPhotoUrl) &&
@@ -198,13 +251,15 @@ export const HomePage: React.FC = () => {
     hero.heroPhotoAltText ||
     'AMBOSELI MANJARO – Game Lodge & Camping Site inside Amboseli National Park';
 
+  const heroIsIllustrative = isIllustrativeWildlifeAssetUrl(activeHeroPhotoUrl);
+
   return (
     <div className="bg-[#F6F3EC] text-[#1D201D]">
-      {/* 1. Full-Screen Atmospheric Hero */}
+      {/* 1. Atmospheric Hero */}
       <section
         onMouseEnter={() => setHeroHovered(true)}
         onMouseLeave={() => setHeroHovered(false)}
-        className={`relative z-10 min-h-[92vh] md:min-h-screen flex items-end overflow-hidden bg-[#11211A] ${
+        className={`relative z-10 min-h-[82vh] md:min-h-[88vh] flex items-end overflow-hidden bg-[#11211A] ${
           isUploadedHeroPhoto ? 'hero-section-floating' : ''
         }`}
       >
@@ -280,7 +335,6 @@ export const HomePage: React.FC = () => {
             />
           )}
 
-          {/* Soft gradient scrim for clean editorial legibility */}
           <div
             className={`absolute inset-0 pointer-events-none ${
               showVideo
@@ -294,7 +348,6 @@ export const HomePage: React.FC = () => {
           />
         </div>
 
-        {/* Hero Photo Gallery Controls */}
         {!showVideo && heroSlideUrls.length > 1 && (
           <div className="absolute right-6 md:right-12 bottom-6 md:bottom-8 z-20 flex items-center gap-2">
             <button
@@ -325,44 +378,44 @@ export const HomePage: React.FC = () => {
           </div>
         )}
 
-        <div className="relative z-10 w-full max-w-[1440px] mx-auto px-6 md:px-12 pb-16 md:pb-24 pt-32">
+        <div className="relative z-10 w-full max-w-[1440px] mx-auto px-6 md:px-12 pb-14 md:pb-20 pt-28">
           <motion.div
-            initial={prefersReducedMotion ? false : { opacity: 0, y: 20 }}
+            initial={prefersReducedMotion ? false : { opacity: 0, y: 16 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.85, ease: [0.16, 1, 0.3, 1] }}
+            transition={{ duration: 0.7, ease: [0.16, 1, 0.3, 1] }}
             className="max-w-4xl"
           >
-            <p className="text-xs md:text-[13px] font-medium tracking-[0.28em] uppercase text-[#C5A267] mb-3.5">
+            <p className="text-xs md:text-[13px] font-medium tracking-[0.26em] uppercase text-[#C5A267] mb-3">
               {hero.eyebrowLabel || 'GAME LODGE & CAMPING SITE'}
             </p>
-            <h1 className="font-serif font-normal text-[clamp(2.55rem,5.8vw,4.9rem)] leading-[1.03] tracking-[0.04em] uppercase text-[#F6F3EC] text-balance mb-4">
+            <h1 className="font-serif font-normal text-[clamp(2.5rem,5.5vw,4.6rem)] leading-[1.03] tracking-[0.04em] uppercase text-[#F6F3EC] text-balance mb-3.5">
               {hero.headline || 'AMBOSELI MANJARO'}
             </h1>
-            <p className="font-serif text-xl md:text-[1.85rem] text-[#F6F3EC]/95 leading-[1.35] max-w-2xl mb-3">
+            <p className="font-serif text-xl md:text-[1.75rem] text-[#F6F3EC]/95 leading-[1.35] max-w-2xl mb-2.5">
               {hero.subheadline || 'Inside Amboseli. Kilimanjaro in view.'}
             </p>
-            <p className="text-xs md:text-sm tracking-[0.18em] uppercase text-[#C5A267] mb-8">
+            <p className="text-xs md:text-sm tracking-[0.18em] uppercase text-[#C5A267] mb-7">
               {hero.tagline || 'INSIDE AMBOSELI NATIONAL PARK · 3 KM FROM THE PARK MAIN GATE'}
             </p>
 
-            <div className="flex flex-wrap items-center gap-3.5 md:gap-4">
+            <div className="flex flex-wrap items-center gap-3 md:gap-4">
               <Link
                 to="/contact"
-                className="px-7 py-3.5 bg-[#C5A267] text-[#11211A] text-xs font-semibold tracking-[0.18em] uppercase hover:bg-[#D6B780] transition-colors whitespace-nowrap shrink-0"
+                className="px-6 py-3.5 bg-[#C5A267] text-[#11211A] text-xs font-semibold tracking-[0.18em] uppercase hover:bg-[#D6B780] transition-colors whitespace-nowrap shrink-0"
               >
                 {hero.primaryCtaLabel || 'Book Your Stay'}
               </Link>
               <Link
-                to="/our-camp"
-                className="px-6 py-3.5 border border-[#F6F3EC]/50 text-[#F6F3EC] text-xs font-medium tracking-[0.18em] uppercase hover:border-[#C5A267] hover:text-[#C5A267] transition-colors whitespace-nowrap shrink-0"
+                to="/rates"
+                className="px-6 py-3.5 border border-[#F6F3EC]/55 text-[#F6F3EC] text-xs font-medium tracking-[0.18em] uppercase hover:border-[#C5A267] hover:text-[#C5A267] transition-colors whitespace-nowrap shrink-0"
               >
-                {hero.secondaryCtaLabel || 'Explore Our Camp'}
+                Rates &amp; Packages
               </Link>
               <Link
-                to="/experiences"
+                to="/our-camp"
                 className="inline-flex items-center gap-2 px-5 py-3.5 border border-[#C5A267]/45 text-[#E8DFCE] text-xs tracking-[0.16em] uppercase hover:border-[#C5A267] hover:text-[#F6F3EC] transition-colors whitespace-nowrap shrink-0"
               >
-                <span>{hero.tertiaryCtaLabel || 'Wildlife & Experiences'}</span>
+                <span>{hero.secondaryCtaLabel || 'Explore Our Camp'}</span>
                 <ArrowRight className="w-4 h-4" />
               </Link>
               {whatsappHref && (
@@ -379,488 +432,379 @@ export const HomePage: React.FC = () => {
             </div>
 
             {hero.heroPhotoCaption && (
-              <p className="mt-5 text-xs text-[#E8DFCE]/80">{hero.heroPhotoCaption}</p>
+              <p className="mt-4 text-xs text-[#E8DFCE]/80">{hero.heroPhotoCaption}</p>
             )}
             {heroIsIllustrative && !showVideo && (
-              <p className="mt-4 text-[11px] tracking-wide text-[#E8DFCE]/65">
-                Illustrative Amboseli landscape imagery · Replace anytime with your camp photo in Management Portal.
+              <p className="mt-3 text-[11px] tracking-wide text-[#E8DFCE]/65">
+                Illustrative Amboseli landscape imagery · Replace anytime with your camp photo in
+                Management Portal.
               </p>
             )}
           </motion.div>
         </div>
       </section>
 
-      {/* SECTION 1 (Immediately Below Hero): WHO WE ARE — Asymmetric Editorial Composition */}
-      <section id="who-we-are" className="py-24 md:py-32 bg-[#FAF8F3] border-b border-[#1D201D]/10">
+      {/* 2. Short Intro — Who We Are */}
+      <section
+        id="who-we-are"
+        className="py-14 md:py-20 bg-[#FAF8F3] border-b border-[#1D201D]/10"
+      >
         <div className="max-w-[1440px] mx-auto px-6 md:px-12">
-          {whoWeArePhoto ? (
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-0 items-center">
-              <motion.div
-                initial={prefersReducedMotion ? false : { opacity: 0, y: 20 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true, amount: 0.2 }}
-                transition={{ duration: 0.7, ease: [0.16, 1, 0.3, 1] }}
-                className="lg:col-span-5 relative z-10"
-              >
-                <p className="text-xs font-medium tracking-[0.24em] uppercase text-[#6C523B] mb-3.5">
-                  {whoWeAre.kicker || 'AMBOSELI MANJARO'}
-                </p>
-                <h2 className="font-serif font-normal text-3xl md:text-5xl text-[#1B3328] leading-[1.08] tracking-[0.02em] text-balance mb-6 lg:pr-8">
-                  {whoWeAre.heading || 'WHO WE ARE'}
-                </h2>
-                <div className="bg-[#FAF8F3]/95 backdrop-blur-xs lg:-mr-14 lg:p-9 lg:shadow-[0_22px_52px_-20px_rgba(17,33,26,0.16)]">
-                  <p className="text-lg md:text-xl text-[#1D201D]/85 leading-[1.68] mb-5">
-                    {whoWeAre.body ||
-                      "Amboseli Manjaro is a game lodge and camping site inside Amboseli National Park, just 3 km from the park's main gate."}
-                  </p>
-                  <p className="font-serif italic text-xl md:text-2xl text-[#6C523B] mb-7">
-                    {whoWeAre.supportingLine || 'A place within the park, with Kilimanjaro in view.'}
-                  </p>
-                  {whoWeAre.ctaLabel && (
-                    <Link
-                      to={whoWeAre.ctaTo || '/about'}
-                      className="inline-flex items-center gap-3 text-xs tracking-[0.18em] uppercase text-[#1B3328] font-semibold hover:text-[#6C523B] transition-colors group"
-                    >
-                      <span>{whoWeAre.ctaLabel}</span>
-                      <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
-                    </Link>
-                  )}
-                </div>
-              </motion.div>
-
-              <motion.div
-                initial={prefersReducedMotion ? false : { opacity: 0, y: 24 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true, amount: 0.2 }}
-                transition={{ duration: 0.8, ease: [0.16, 1, 0.3, 1] }}
-                className="lg:col-span-7"
-              >
-                <figure>
-                  <div className="aspect-[16/11] overflow-hidden bg-[#E8DFCE] shadow-[0_24px_60px_-20px_rgba(17,33,26,0.24)]">
-                    <SafeImage
-                      src={whoWeArePhoto}
-                      alt={whoWeAre.imageAltText || whoWeAre.heading || 'AMBOSELI MANJARO'}
-                      fallbackTitle={whoWeAre.heading || 'AMBOSELI MANJARO'}
-                      className="w-full h-full object-cover"
-                    />
-                  </div>
-                  {whoWeAre.imageCaption && (
-                    <figcaption className="mt-3 text-xs font-serif italic text-[#6C523B] lg:text-right">
-                      {whoWeAre.imageCaption}
-                    </figcaption>
-                  )}
-                </figure>
-              </motion.div>
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-16 items-start">
-              <div className="lg:col-span-5">
-                <p className="text-xs font-medium tracking-[0.24em] uppercase text-[#6C523B] mb-3.5">
-                  {whoWeAre.kicker || 'AMBOSELI MANJARO'}
-                </p>
-                <h2 className="font-serif font-normal text-3xl md:text-5xl text-[#1B3328] leading-[1.08] tracking-[0.02em] text-balance">
-                  {whoWeAre.heading || 'WHO WE ARE'}
-                </h2>
-              </div>
-              <div className="lg:col-span-7 lg:pl-8 lg:border-l lg:border-[#1D201D]/12">
-                <p className="text-xl md:text-2xl text-[#1D201D]/88 leading-[1.6] max-w-2xl mb-5">
-                  {whoWeAre.body ||
-                    "Amboseli Manjaro is a game lodge and camping site inside Amboseli National Park, just 3 km from the park's main gate."}
-                </p>
-                <p className="font-serif italic text-xl md:text-2xl text-[#6C523B] mb-7">
-                  {whoWeAre.supportingLine || 'A place within the park, with Kilimanjaro in view.'}
-                </p>
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
+            <div className={whoWeArePhoto ? 'lg:col-span-6 space-y-4' : 'lg:col-span-7 space-y-4'}>
+              <p className="text-xs font-medium tracking-[0.24em] uppercase text-[#6C523B]">
+                {whoWeAre.kicker || 'AMBOSELI MANJARO'}
+              </p>
+              <h2 className="font-serif font-normal text-3xl md:text-5xl text-[#1B3328] leading-[1.08] tracking-[0.02em] text-balance">
+                {whoWeAre.heading || 'WHO WE ARE'}
+              </h2>
+              <p className="text-base md:text-lg text-[#1D201D]/85 leading-[1.68] max-w-2xl">
+                {whoWeAre.body ||
+                  "Amboseli Manjaro is a game lodge and camping site inside Amboseli National Park, just 3 km from the park's main gate."}
+              </p>
+              <p className="font-serif italic text-xl text-[#6C523B]">
+                {whoWeAre.supportingLine || 'A place within the park, with Kilimanjaro in view.'}
+              </p>
+              <div className="pt-2 flex flex-wrap items-center gap-6">
                 {whoWeAre.ctaLabel && (
                   <Link
                     to={whoWeAre.ctaTo || '/about'}
-                    className="inline-flex items-center gap-3 text-xs tracking-[0.18em] uppercase text-[#1B3328] font-semibold hover:text-[#6C523B] transition-colors group"
+                    className="inline-flex items-center gap-2.5 text-xs tracking-[0.18em] uppercase text-[#1B3328] font-semibold hover:text-[#6C523B] transition-colors group"
                   >
                     <span>{whoWeAre.ctaLabel}</span>
                     <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
                   </Link>
                 )}
+                <Link
+                  to="/location"
+                  className="inline-flex items-center gap-2 text-xs tracking-[0.16em] uppercase text-[#6C523B] hover:text-[#1B3328]"
+                >
+                  <MapPin className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Location &amp; Directions</span>
+                </Link>
               </div>
             </div>
-          )}
-        </div>
-      </section>
 
-      {/* SECTION C: Editorial Value Positioning Statement */}
-      <section
-        aria-labelledby="greater-value-heading"
-        className="py-14 md:py-18 bg-[#EFEAE0] border-b border-[#1D201D]/10"
-      >
-        <div className="max-w-4xl mx-auto px-6 md:px-12 text-center space-y-3">
-          <div className="w-12 h-px bg-[#C5A267] mx-auto mb-5" aria-hidden="true" />
-          <h2
-            id="greater-value-heading"
-            className="font-serif font-normal text-2xl md:text-4xl text-[#1B3328] tracking-[0.04em] uppercase text-balance"
-          >
-            MORE AMBOSELI. GREATER VALUE.
-          </h2>
-          <p className="font-serif italic text-lg md:text-xl text-[#6C523B] leading-relaxed max-w-2xl mx-auto">
-            A high-value stay, thoughtfully priced to make more of your Amboseli safari.
-          </p>
-        </div>
-      </section>
-
-      {/* SECTION 2: WHY STAY AT AMBOSELI MANJARO? — Alternating Editorial Rows & Compact Wildlife Ledger */}
-      <section id="why-stay" className="py-24 md:py-32 bg-[#F6F3EC] border-b border-[#1D201D]/10">
-        <div className="max-w-[1440px] mx-auto px-6 md:px-12">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-end mb-14 md:mb-16">
-            <div className="lg:col-span-7">
-              <p className="text-xs font-medium tracking-[0.24em] uppercase text-[#6C523B] mb-3">
-                {whyStay.kicker || 'AMBOSELI MANJARO'}
-              </p>
-              <h2 className="font-serif font-normal text-3xl md:text-5xl text-[#1B3328] leading-[1.08] tracking-[0.02em] text-balance">
-                {whyStay.heading || 'WHY STAY AT AMBOSELI MANJARO?'}
-              </h2>
-            </div>
-            {whyStay.intro && (
-              <div className="lg:col-span-5">
-                <p className="text-base md:text-lg text-[#1D201D]/78 leading-[1.65]">
-                  {whyStay.intro}
+            {whoWeArePhoto ? (
+              <div className="lg:col-span-6">
+                <div className="aspect-[16/10] overflow-hidden bg-[#E8DFCE] shadow-[0_20px_50px_-18px_rgba(17,33,26,0.2)]">
+                  <SafeImage
+                    src={whoWeArePhoto}
+                    alt={whoWeAre.imageAltText || whoWeAre.heading || 'AMBOSELI MANJARO'}
+                    fallbackTitle={whoWeAre.heading || 'AMBOSELI MANJARO'}
+                    className="w-full h-full object-cover"
+                  />
+                </div>
+                {whoWeAre.imageCaption && (
+                  <p className="mt-2.5 text-xs font-serif italic text-[#6C523B] lg:text-right">
+                    {whoWeAre.imageCaption}
+                  </p>
+                )}
+              </div>
+            ) : (
+              <div className="lg:col-span-5 bg-[#EFEAE0] border border-[#1D201D]/10 p-7 md:p-9 space-y-3">
+                <div className="w-10 h-px bg-[#C5A267]" aria-hidden="true" />
+                <p className="font-serif text-2xl text-[#1B3328] uppercase tracking-[0.04em]">
+                  More Amboseli. Greater Value.
+                </p>
+                <p className="font-serif italic text-lg text-[#6C523B] leading-relaxed">
+                  A high-value stay inside Amboseli National Park, thoughtfully structured for lodge
+                  guests, campers, and safari groups.
                 </p>
               </div>
             )}
           </div>
+        </div>
+      </section>
 
-          {/* Alternating Image & Text Attractions (text left / photo right, alternating cleanly) */}
-          <div className="divide-y divide-[#1D201D]/12 border-t border-b border-[#1D201D]/12">
-            {whyStay.attractions.map((attraction, idx) => {
-              const attractionImg = sanitizeMediaUrl(attraction.imageUrl);
-              const photoFirst = idx % 2 === 1;
-
-              return (
-                <div
-                  key={attraction.id || idx}
-                  className="py-12 md:py-16 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-14 items-center"
-                >
-                  {attractionImg ? (
-                    <>
-                      <div
-                        className={`lg:col-span-5 ${
-                          photoFirst ? 'lg:order-2 lg:pl-4' : 'lg:order-1 lg:pr-4'
-                        }`}
-                      >
-                        <div className="flex items-baseline gap-4 mb-3.5">
-                          <span className="font-mono text-xs text-[#6C523B] tabular-nums">
-                            0{idx + 1}
-                          </span>
-                          <h3 className="font-serif font-normal text-2xl md:text-4xl text-[#1B3328] leading-[1.12] tracking-[0.015em] text-balance">
-                            {attraction.title}
-                          </h3>
-                        </div>
-                        <p className="text-base md:text-lg text-[#1D201D]/80 leading-[1.7] pl-8 max-w-xl">
-                          {attraction.description}
-                        </p>
-                      </div>
-
-                      <div
-                        className={`lg:col-span-7 ${
-                          photoFirst ? 'lg:order-1' : 'lg:order-2'
-                        }`}
-                      >
-                        <figure>
-                          <div className="aspect-[16/10] overflow-hidden bg-[#E8DFCE] shadow-[0_20px_50px_-18px_rgba(17,33,26,0.22)]">
-                            <SafeImage
-                              src={attractionImg}
-                              alt={attraction.imageAltText || attraction.title}
-                              fallbackTitle={attraction.title}
-                              className="w-full h-full object-cover"
-                            />
-                          </div>
-                          {attraction.imageCaption && (
-                            <figcaption className="mt-2.5 text-xs font-serif italic text-[#6C523B]">
-                              {attraction.imageCaption}
-                            </figcaption>
-                          )}
-                        </figure>
-                      </div>
-                    </>
-                  ) : (
-                    <>
-                      <div className="lg:col-span-6 flex items-baseline gap-4">
-                        <span className="font-mono text-xs text-[#6C523B] tabular-nums">
-                          0{idx + 1}
-                        </span>
-                        <h3 className="font-serif font-normal text-2xl md:text-3xl text-[#1B3328] leading-[1.15] tracking-[0.015em]">
-                          {attraction.title}
-                        </h3>
-                      </div>
-                      <div className="lg:col-span-6">
-                        <p className="text-base md:text-lg text-[#1D201D]/80 leading-[1.7] max-w-2xl">
-                          {attraction.description}
-                        </p>
-                      </div>
-                    </>
-                  )}
-                </div>
-              );
-            })}
+      {/* 3. Rates & Packages Preview */}
+      <section
+        id="rates-preview"
+        className="py-14 md:py-20 bg-[#EFEAE0] border-b border-[#1D201D]/10"
+      >
+        <div className="max-w-[1440px] mx-auto px-6 md:px-12">
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-10">
+            <div>
+              <p className="text-xs font-medium tracking-[0.24em] uppercase text-[#6C523B] mb-2.5">
+                STAY OPTIONS · AMBOSELI NATIONAL PARK
+              </p>
+              <h2 className="font-serif font-normal text-3xl md:text-5xl text-[#1B3328] leading-[1.08] tracking-[0.02em]">
+                Rates &amp; Packages
+              </h2>
+            </div>
+            <Link
+              to="/rates"
+              className="inline-flex items-center gap-2.5 px-6 py-3 bg-[#1B3328] text-[#F6F3EC] text-xs font-semibold tracking-[0.18em] uppercase hover:bg-[#11211A] transition-colors whitespace-nowrap shrink-0"
+            >
+              <span>VIEW ALL RATES</span>
+              <ArrowRight className="w-4 h-4" aria-hidden="true" />
+            </Link>
           </div>
 
-          {/* Compact Special Wildlife Around Camp Display */}
-          {publishedWildlife.length > 0 && (
-            <div className="pt-16 md:pt-20">
-              <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-12">
-                <div className="max-w-2xl">
-                  <p className="text-xs font-medium tracking-[0.24em] uppercase text-[#6C523B] mb-2.5">
-                    {whyStay.wildlifeKicker || 'SPECIAL SIGHTINGS AROUND CAMP'}
-                  </p>
-                  <h3 className="font-serif font-normal text-2xl md:text-4xl text-[#1B3328] leading-[1.1] tracking-[0.015em] mb-3 text-balance">
-                    {whyStay.wildlifeHeading || 'Less-Seen Wildlife Around Camp'}
-                  </h3>
-                  <p className="text-sm md:text-base text-[#1D201D]/80 leading-[1.65]">
-                    {whyStay.wildlifeIntro ||
-                      'Around 70% chance of spotting at least one of these special animals during your stay:'}
-                  </p>
-                </div>
-                <Link
-                  to="/our-camp"
-                  className="inline-flex items-center gap-2.5 text-xs tracking-[0.18em] uppercase text-[#1B3328] font-medium hover:text-[#6C523B] transition-colors whitespace-nowrap shrink-0 group"
-                >
-                  <span>{whyStay.wildlifeCtaLabel || 'Explore Our Camp'}</span>
-                  <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
-                </Link>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-x-8 gap-y-10">
-                {publishedWildlife.map((animal, idx) => {
-                  const animalPhoto = sanitizeMediaUrl(animal.imageUrl);
-                  return (
-                    <article
-                      key={animal.id}
-                      className="border-t border-[#1D201D]/15 pt-5 flex flex-col"
-                    >
-                      {animalPhoto && (
-                        <figure className="mb-4">
-                          <div className="aspect-[4/3] overflow-hidden bg-[#E8DFCE]">
-                            <SafeImage
-                              src={animalPhoto}
-                              alt={animal.altText || animal.name}
-                              fallbackTitle={animal.name}
-                              className="w-full h-full object-cover"
-                            />
-                          </div>
-                          {animal.caption && (
-                            <figcaption className="pt-2 text-[11px] font-serif italic text-[#6C523B]">
-                              {animal.caption}
-                            </figcaption>
-                          )}
-                        </figure>
-                      )}
-                      <span className="font-mono text-xs text-[#6C523B] tabular-nums mb-2">
-                        {idx < 9 ? `0${idx + 1}` : `${idx + 1}`}
-                      </span>
-                      <h4 className="font-serif text-xl text-[#1B3328] leading-snug mb-2">
-                        {animal.name}
-                      </h4>
-                      {animal.description && (
-                        <p className="text-xs text-[#1D201D]/75 leading-relaxed">
-                          {animal.description}
-                        </p>
-                      )}
-                    </article>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-        </div>
-      </section>
-
-      {/* 3. Mount Kilimanjaro From Camp — Centred Photograph Statement + Floating Text Panel */}
-      <section id="welcome-section" className="py-24 md:py-36 bg-[#FAF8F3]">
-        <div className="max-w-[1440px] mx-auto px-6 md:px-12">
-          <motion.div
-            initial={prefersReducedMotion ? false : { opacity: 0, y: 18 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true, amount: 0.25 }}
-            transition={{ duration: 0.7, ease: [0.16, 1, 0.3, 1] }}
-            className="max-w-3xl mx-auto text-center mb-10 md:mb-14"
-          >
-            <p className="text-xs font-medium tracking-[0.24em] uppercase text-[#6C523B] mb-4">
-              {welcome.kicker || 'INSIDE AMBOSELI NATIONAL PARK · 3 KM FROM THE PARK MAIN GATE'}
-            </p>
-            <h2 className="font-serif font-normal text-3xl md:text-5xl text-[#1B3328] leading-[1.08] tracking-[0.02em] text-balance">
-              {welcome.title || 'MOUNT KILIMANJARO, FROM THE CAMP'}
-            </h2>
-          </motion.div>
-
-          <motion.div
-            initial={prefersReducedMotion ? false : { opacity: 0, y: 24 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true, amount: 0.15 }}
-            transition={{ duration: 0.85, ease: [0.16, 1, 0.3, 1] }}
-            className="max-w-5xl mx-auto"
-          >
-            {welcomeGallery.length > 1 ? (
-              <div className="shadow-[0_28px_64px_-22px_rgba(17,33,26,0.28)]">
-                <PremiumPhotoGallery
-                  images={welcomeGallery}
-                  title={welcome.title || 'MOUNT KILIMANJARO, FROM THE CAMP'}
-                  categoryLabel="AMBOSELI MANJARO"
-                  aspectClass="aspect-[16/10]"
-                  showThumbnails={false}
-                />
-              </div>
-            ) : (
-              <figure>
-                <div className="overflow-hidden bg-[#E8DFCE] shadow-[0_28px_64px_-22px_rgba(17,33,26,0.28)]">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 md:gap-8">
+            {/* A. Accommodation */}
+            <article className="bg-[#FAF8F3] border border-[#1D201D]/12 flex flex-col justify-between">
+              <div>
+                <div className="aspect-[16/10] overflow-hidden bg-[#E8DFCE]">
                   <SafeImage
-                    src={welcomeVisualUrl}
-                    alt={welcome.imageAltText || 'AMBOSELI MANJARO'}
-                    fallbackTitle="AMBOSELI MANJARO"
-                    className="w-full h-auto min-h-[280px] max-h-[72vh] object-cover block"
+                    src={
+                      featuredAccommodations[0]?.imageUrls?.[0] ||
+                      ownerUploadedCampPhoto ||
+                      CAMP_ASSETS.luxuryTent
+                    }
+                    alt="Accommodation suites at AMBOSELI MANJARO"
+                    fallbackTitle="Accommodation"
+                    className="w-full h-full object-cover"
                   />
                 </div>
-                {(welcome.imageCaption || welcomeIsIllustrative) && (
-                  <figcaption className="mt-3 text-center text-xs font-serif italic text-[#6C523B]">
-                    {welcome.imageCaption ||
-                      'Illustrative Amboseli landscape · Replace with camp photo in Management Portal.'}
-                  </figcaption>
-                )}
-              </figure>
-            )}
+                <div className="p-6 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2 text-xs text-[#6C523B]">
+                    <span className="inline-flex items-center gap-1.5 uppercase tracking-[0.16em]">
+                      <BedDouble className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>01 · Lodge &amp; Suites</span>
+                    </span>
+                    <span className="font-mono font-semibold text-[#1B3328] tabular-nums">
+                      {accommodationPreviewRate}
+                    </span>
+                  </div>
+                  <h3 className="font-serif text-2xl text-[#1B3328]">Accommodation</h3>
+                  <p className="text-sm text-[#1D201D]/75 leading-relaxed">
+                    Lodge rooms and tented accommodation inside Amboseli National Park, 3 km from
+                    the main gate.
+                  </p>
+                </div>
+              </div>
+              <div className="px-6 pb-6 pt-2 flex items-center justify-between gap-3 border-t border-[#1D201D]/8 mx-6 px-0 mt-2">
+                <Link
+                  to="/rates#accommodation-rates"
+                  className="inline-flex items-center gap-2 text-xs font-semibold tracking-[0.16em] uppercase text-[#1B3328] hover:text-[#6C523B] pt-3"
+                >
+                  <span>Accommodation Rates</span>
+                  <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                </Link>
+              </div>
+            </article>
 
-            {/* Elevated Floating Description Panel */}
-            <div className="relative z-10 max-w-2xl mx-auto mt-6 md:-mt-14 bg-[#FAF8F3]/95 backdrop-blur-xs px-6 py-7 sm:px-10 md:px-12 md:py-9 shadow-[0_22px_52px_-18px_rgba(17,33,26,0.18)] text-center">
-              <p className="text-base md:text-xl text-[#1D201D]/85 leading-[1.7] mb-6">
-                {welcome.body || 'Mount Kilimanjaro is in full view from within the camp.'}
-              </p>
-              <Link
-                to="/about"
-                className="inline-flex items-center gap-3 text-xs tracking-[0.18em] uppercase text-[#1B3328] font-semibold hover:text-[#6C523B] transition-colors group"
-              >
-                <span>{welcome.ctaLabel || 'About Manjaro Wildlife Eco Camp'}</span>
-                <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
-              </Link>
-            </div>
-          </motion.div>
+            {/* B. Camping */}
+            <article className="bg-[#FAF8F3] border border-[#1D201D]/12 flex flex-col justify-between">
+              <div>
+                <div className="aspect-[16/10] overflow-hidden bg-[#E8DFCE]">
+                  <SafeImage
+                    src={sanitizeMediaUrl(location.facilitiesImageUrls?.[0]) || viewingDeckPhotoUrl}
+                    alt="Camping grounds inside Amboseli National Park at AMBOSELI MANJARO"
+                    fallbackTitle="Camping Site"
+                    className="w-full h-full object-cover"
+                  />
+                </div>
+                <div className="p-6 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2 text-xs text-[#6C523B]">
+                    <span className="inline-flex items-center gap-1.5 uppercase tracking-[0.16em]">
+                      <Tent className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>02 · Camping Site</span>
+                    </span>
+                    <span className="font-mono font-semibold text-[#1B3328] tabular-nums">
+                      {campingPreviewRate}
+                    </span>
+                  </div>
+                  <h3 className="font-serif text-2xl text-[#1B3328]">Camping</h3>
+                  <p className="text-sm text-[#1D201D]/75 leading-relaxed">
+                    Designated camp pitches and overland site facilities inside the park with Mount
+                    Kilimanjaro views.
+                  </p>
+                </div>
+              </div>
+              <div className="px-6 pb-6 pt-2 flex items-center justify-between gap-3 border-t border-[#1D201D]/8 mx-6 px-0 mt-2">
+                <Link
+                  to="/rates#camping-rates"
+                  className="inline-flex items-center gap-2 text-xs font-semibold tracking-[0.16em] uppercase text-[#1B3328] hover:text-[#6C523B] pt-3"
+                >
+                  <span>Camping Rates</span>
+                  <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                </Link>
+              </div>
+            </article>
+
+            {/* C. Safari Packages */}
+            <article className="bg-[#FAF8F3] border border-[#1D201D]/12 flex flex-col justify-between">
+              <div>
+                <div className="aspect-[16/10] overflow-hidden bg-[#E8DFCE]">
+                  <SafeImage
+                    src={verifiedExperiences[0]?.imageUrl || locationHomePhoto}
+                    alt="Safari packages and wildlife game drives in Amboseli"
+                    fallbackTitle="Safari Packages"
+                    className="w-full h-full object-cover"
+                  />
+                </div>
+                <div className="p-6 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2 text-xs text-[#6C523B]">
+                    <span className="inline-flex items-center gap-1.5 uppercase tracking-[0.16em]">
+                      <Compass className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>03 · Game Drives</span>
+                    </span>
+                    <span className="font-mono font-semibold text-[#1B3328] tabular-nums">
+                      {packagePreviewRate}
+                    </span>
+                  </div>
+                  <h3 className="font-serif text-2xl text-[#1B3328]">Safari Packages</h3>
+                  <p className="text-sm text-[#1D201D]/75 leading-relaxed">
+                    Multi-day stays, guided Amboseli wildlife drives, and birdwatching excursions
+                    arranged from camp.
+                  </p>
+                </div>
+              </div>
+              <div className="px-6 pb-6 pt-2 flex items-center justify-between gap-3 border-t border-[#1D201D]/8 mx-6 px-0 mt-2">
+                <Link
+                  to="/rates#safari-packages"
+                  className="inline-flex items-center gap-2 text-xs font-semibold tracking-[0.16em] uppercase text-[#1B3328] hover:text-[#6C523B] pt-3"
+                >
+                  <span>Safari Packages</span>
+                  <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                </Link>
+              </div>
+            </article>
+          </div>
         </div>
       </section>
 
-      {/* 4. Featured Accommodation */}
-      <section className="py-24 md:py-32 bg-[#EFEAE0] border-t border-b border-[#1D201D]/8">
+      {/* 4. Compact Accommodation Highlights */}
+      <section className="py-14 md:py-20 bg-[#F6F3EC] border-b border-[#1D201D]/10">
         <div className="max-w-[1440px] mx-auto px-6 md:px-12">
-          <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-14">
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-10">
             <div>
-              <p className="text-xs font-medium tracking-[0.24em] uppercase text-[#6C523B] mb-3">
+              <p className="text-xs font-medium tracking-[0.24em] uppercase text-[#6C523B] mb-2.5">
                 {pageCopy.homeAccommodationEyebrow || 'Accommodation'}
               </p>
               <h2 className="font-serif font-normal text-3xl md:text-5xl text-[#1B3328] leading-[1.08] tracking-[0.015em] text-balance">
                 {pageCopy.homeAccommodationHeading || 'Game Lodge & Camping Site'}
               </h2>
             </div>
-            <Link
-              to="/accommodation"
-              className="inline-flex items-center gap-2.5 text-xs tracking-[0.18em] uppercase text-[#1B3328] font-medium hover:text-[#6C523B] transition-colors whitespace-nowrap shrink-0 group"
-            >
-              <span>View Accommodation</span>
-              <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
-            </Link>
+            <div className="flex flex-wrap items-center gap-4">
+              <Link
+                to="/reserve"
+                className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#1B3328] text-[#F6F3EC] text-xs font-semibold tracking-[0.16em] uppercase hover:bg-[#11211A]"
+              >
+                <span>Reserve Online</span>
+              </Link>
+              <Link
+                to="/accommodation"
+                className="inline-flex items-center gap-2 text-xs tracking-[0.18em] uppercase text-[#1B3328] font-medium hover:text-[#6C523B] whitespace-nowrap shrink-0 group"
+              >
+                <span>View All Suites</span>
+                <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
+              </Link>
+            </div>
           </div>
 
-          {featuredAccommodations.length === 1 ? (
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-0 items-center">
-              <div className="lg:col-span-7 overflow-hidden bg-[#E8E1D3] aspect-[16/10] shadow-[0_24px_60px_-20px_rgba(17,33,26,0.22)]">
-                <SafeImage
-                  src={
-                    featuredAccommodations[0].imageUrls?.[0] ||
-                    ownerUploadedCampPhoto ||
-                    CAMP_ASSETS.luxuryTent
-                  }
-                  alt={featuredAccommodations[0].name}
-                  fallbackTitle={featuredAccommodations[0].name}
-                  className="w-full h-full object-cover"
-                />
-              </div>
-              <div className="lg:col-span-5 lg:-ml-14 relative z-10 bg-[#FAF8F3]/95 backdrop-blur-xs p-8 md:p-11 shadow-[0_22px_52px_-18px_rgba(17,33,26,0.18)]">
-                <div className="flex items-center gap-2 text-xs text-[#6C523B] mb-3 tabular-nums">
-                  <span>Up to {featuredAccommodations[0].capacityAdults} Adults</span>
-                  {featuredAccommodations[0].capacityChildren > 0 && (
-                    <>
-                      <span aria-hidden="true">·</span>
-                      <span>{featuredAccommodations[0].capacityChildren} Children</span>
-                    </>
-                  )}
-                  {featuredAccommodations[0].priceDisplay && (
-                    <>
-                      <span aria-hidden="true">·</span>
-                      <span>{featuredAccommodations[0].priceDisplay}</span>
-                    </>
-                  )}
-                </div>
-                <h3 className="font-serif text-2xl md:text-3xl text-[#1B3328] mb-3">
-                  {featuredAccommodations[0].name}
-                </h3>
-                <p className="text-sm md:text-base text-[#1D201D]/80 leading-[1.7] mb-7">
-                  {featuredAccommodations[0].description}
-                </p>
-                <Link
-                  to={`/contact?suite=${encodeURIComponent(featuredAccommodations[0].name)}`}
-                  className="inline-flex items-center gap-2 text-xs tracking-[0.16em] uppercase text-[#1B3328] font-semibold hover:text-[#6C523B]"
-                >
-                  <span>Check Availability</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </Link>
-              </div>
-            </div>
-          ) : featuredAccommodations.length > 0 ? (
+          {featuredAccommodations.length > 0 ? (
             <div
               className={`grid grid-cols-1 ${
-                featuredAccommodations.length === 2
-                  ? 'md:grid-cols-2 gap-12'
-                  : 'md:grid-cols-3 gap-10'
+                featuredAccommodations.length === 1
+                  ? 'lg:grid-cols-12 gap-8 items-center'
+                  : featuredAccommodations.length === 2
+                  ? 'md:grid-cols-2 gap-8'
+                  : 'md:grid-cols-3 gap-8'
               }`}
             >
-              {featuredAccommodations.map((suite) => (
-                <article key={suite.id} className="group flex flex-col">
-                  <div className="aspect-[4/3] overflow-hidden bg-[#E8E1D3] mb-5 shadow-[0_16px_40px_-18px_rgba(17,33,26,0.2)]">
+              {featuredAccommodations.length === 1 ? (
+                <>
+                  <div className="lg:col-span-7 overflow-hidden bg-[#E8E1D3] aspect-[16/10] shadow-[0_20px_50px_-18px_rgba(17,33,26,0.2)]">
                     <SafeImage
                       src={
-                        suite.imageUrls?.[0] ||
+                        featuredAccommodations[0].imageUrls?.[0] ||
                         ownerUploadedCampPhoto ||
                         CAMP_ASSETS.luxuryTent
                       }
-                      alt={suite.name}
-                      fallbackTitle={suite.name}
-                      className="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-105"
+                      alt={featuredAccommodations[0].name}
+                      fallbackTitle={featuredAccommodations[0].name}
+                      className="w-full h-full object-cover"
                     />
                   </div>
-                  <div className="flex items-center gap-2 text-xs text-[#6C523B] mb-2 tabular-nums">
-                    <span>Up to {suite.capacityAdults} Adults</span>
-                    {suite.capacityChildren > 0 && (
-                      <>
-                        <span aria-hidden="true">·</span>
-                        <span>{suite.capacityChildren} Children</span>
-                      </>
-                    )}
-                    {suite.priceDisplay && (
-                      <>
-                        <span aria-hidden="true">·</span>
-                        <span>{suite.priceDisplay}</span>
-                      </>
-                    )}
+                  <div className="lg:col-span-5 bg-[#FAF8F3] border border-[#1D201D]/12 p-7 md:p-9 space-y-4">
+                    <div className="flex flex-wrap items-center gap-2 text-xs text-[#6C523B] tabular-nums">
+                      <span>Up to {featuredAccommodations[0].capacityAdults} Adults</span>
+                      {featuredAccommodations[0].capacityChildren > 0 && (
+                        <span>· {featuredAccommodations[0].capacityChildren} Children</span>
+                      )}
+                      {featuredAccommodations[0].priceDisplay && (
+                        <span className="font-mono font-semibold text-[#1B3328]">
+                          · {featuredAccommodations[0].priceDisplay}
+                        </span>
+                      )}
+                    </div>
+                    <h3 className="font-serif text-2xl md:text-3xl text-[#1B3328]">
+                      {featuredAccommodations[0].name}
+                    </h3>
+                    <p className="text-sm text-[#1D201D]/80 leading-relaxed line-clamp-3">
+                      {featuredAccommodations[0].description}
+                    </p>
+                    <div className="pt-2 flex flex-wrap gap-3">
+                      <Link
+                        to={`/contact?suite=${encodeURIComponent(featuredAccommodations[0].name)}`}
+                        className="inline-flex items-center gap-2 text-xs tracking-[0.16em] uppercase text-[#1B3328] font-semibold hover:text-[#6C523B]"
+                      >
+                        <span>Check Availability</span>
+                        <ArrowRight className="w-3.5 h-3.5" />
+                      </Link>
+                    </div>
                   </div>
-                  <h3 className="font-serif text-2xl text-[#1B3328] mb-2">{suite.name}</h3>
-                  <p className="text-sm text-[#1D201D]/75 leading-relaxed line-clamp-3 mb-5">
-                    {suite.description}
-                  </p>
-                  <Link
-                    to={`/contact?suite=${encodeURIComponent(suite.name)}`}
-                    className="mt-auto inline-flex items-center gap-2 text-xs tracking-[0.16em] uppercase text-[#1B3328] font-semibold hover:text-[#6C523B]"
+                </>
+              ) : (
+                featuredAccommodations.map((suite) => (
+                  <article
+                    key={suite.id}
+                    className="group bg-[#FAF8F3] border border-[#1D201D]/12 flex flex-col"
                   >
-                    <span>Check Availability</span>
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </Link>
-                </article>
-              ))}
+                    <div className="aspect-[16/10] overflow-hidden bg-[#E8E1D3]">
+                      <SafeImage
+                        src={
+                          suite.imageUrls?.[0] ||
+                          ownerUploadedCampPhoto ||
+                          CAMP_ASSETS.luxuryTent
+                        }
+                        alt={suite.name}
+                        fallbackTitle={suite.name}
+                        className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-105"
+                      />
+                    </div>
+                    <div className="p-6 flex flex-col flex-1">
+                      <div className="flex flex-wrap items-center gap-2 text-xs text-[#6C523B] mb-2 tabular-nums">
+                        <span>Up to {suite.capacityAdults} Adults</span>
+                        {suite.capacityChildren > 0 && (
+                          <span>· {suite.capacityChildren} Children</span>
+                        )}
+                        {suite.priceDisplay && (
+                          <span className="font-mono font-semibold text-[#1B3328]">
+                            · {suite.priceDisplay}
+                          </span>
+                        )}
+                      </div>
+                      <h3 className="font-serif text-2xl text-[#1B3328] mb-2">{suite.name}</h3>
+                      <p className="text-sm text-[#1D201D]/75 leading-relaxed line-clamp-2 mb-5">
+                        {suite.description}
+                      </p>
+                      <Link
+                        to={
+                          typeof suite.nightlyRate === 'number' && suite.nightlyRate > 0
+                            ? `/reserve?suite=${encodeURIComponent(suite.id)}`
+                            : `/contact?suite=${encodeURIComponent(suite.name)}`
+                        }
+                        className="mt-auto inline-flex items-center gap-2 text-xs tracking-[0.16em] uppercase text-[#1B3328] font-semibold hover:text-[#6C523B]"
+                      >
+                        <span>
+                          {typeof suite.nightlyRate === 'number' && suite.nightlyRate > 0
+                            ? 'Reserve Suite'
+                            : 'Check Availability'}
+                        </span>
+                        <ArrowRight className="w-3.5 h-3.5" />
+                      </Link>
+                    </div>
+                  </article>
+                ))
+              )}
             </div>
           ) : (
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-0 items-center">
-              <div className="lg:col-span-7 aspect-[16/10] overflow-hidden bg-[#E8E1D3] shadow-[0_24px_60px_-20px_rgba(17,33,26,0.22)]">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center bg-[#FAF8F3] border border-[#1D201D]/12">
+              <div className="lg:col-span-6 aspect-[16/10] overflow-hidden bg-[#E8E1D3]">
                 <SafeImage
                   src={ownerUploadedCampPhoto || CAMP_ASSETS.luxuryTent}
                   alt="AMBOSELI MANJARO accommodation inside Amboseli National Park"
@@ -868,29 +812,29 @@ export const HomePage: React.FC = () => {
                   className="w-full h-full object-cover"
                 />
               </div>
-              <div className="lg:col-span-5 lg:-ml-14 relative z-10 bg-[#FAF8F3]/95 backdrop-blur-xs p-8 md:p-12 shadow-[0_22px_52px_-18px_rgba(17,33,26,0.18)] flex flex-col justify-center">
-                <p className="text-xs font-medium tracking-[0.22em] uppercase text-[#6C523B] mb-3">
+              <div className="lg:col-span-6 p-7 md:p-10 space-y-4">
+                <p className="text-xs font-medium tracking-[0.22em] uppercase text-[#6C523B]">
                   AMBOSELI MANJARO
                 </p>
-                <h3 className="font-serif font-normal text-2xl md:text-3xl text-[#1B3328] leading-[1.15] mb-4">
+                <h3 className="font-serif font-normal text-2xl md:text-3xl text-[#1B3328] leading-[1.15]">
                   {pageCopy.homeAccommodationEmptyTitle || 'Stay Inside Amboseli National Park'}
                 </h3>
-                <p className="text-sm md:text-base text-[#1D201D]/80 leading-[1.7] mb-7">
+                <p className="text-sm md:text-base text-[#1D201D]/80 leading-[1.7]">
                   {pageCopy.homeAccommodationEmptyBody ||
                     'Lodge rooms and camping grounds inside Amboseli National Park, just 3 km from the park gate, with direct views of Mount Kilimanjaro from within the camp.'}
                 </p>
-                <div className="flex flex-wrap gap-4">
+                <div className="flex flex-wrap gap-3 pt-1">
                   <Link
                     to="/contact"
-                    className="px-6 py-3 bg-[#1B3328] text-[#F6F3EC] text-xs tracking-[0.16em] uppercase hover:bg-[#11211A] transition-colors whitespace-nowrap"
+                    className="px-6 py-3 bg-[#1B3328] text-[#F6F3EC] text-xs tracking-[0.16em] uppercase hover:bg-[#11211A]"
                   >
                     Book Your Stay
                   </Link>
                   <Link
-                    to="/accommodation"
-                    className="px-6 py-3 border border-[#1B3328]/30 text-[#1B3328] text-xs tracking-[0.16em] uppercase hover:border-[#1B3328] transition-colors whitespace-nowrap"
+                    to="/camping"
+                    className="px-6 py-3 border border-[#1B3328]/35 text-[#1B3328] text-xs tracking-[0.16em] uppercase hover:border-[#1B3328]"
                   >
-                    View Accommodation
+                    Explore Camping
                   </Link>
                 </div>
               </div>
@@ -899,224 +843,195 @@ export const HomePage: React.FC = () => {
         </div>
       </section>
 
-      {/* 5. Confirmed Safari Experiences (shown when published in Admin) */}
-      {verifiedExperiences.length > 0 && (
-        <section className="py-24 md:py-32 bg-[#F6F3EC]">
-          <div className="max-w-[1440px] mx-auto px-6 md:px-12">
-            <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-14">
-              <div className="max-w-2xl">
-                <p className="text-xs font-medium tracking-[0.24em] uppercase text-[#6C523B] mb-3">
-                  OUR CAMP · EXPERIENCES
-                </p>
-                <h2 className="font-serif font-normal text-3xl md:text-5xl text-[#1B3328] leading-[1.08] tracking-[0.02em] text-balance">
-                  Experiences Around Amboseli
-                </h2>
-              </div>
-              <Link
-                to="/our-camp"
-                className="inline-flex items-center gap-2.5 text-xs tracking-[0.18em] uppercase text-[#1B3328] font-medium hover:text-[#6C523B] transition-colors whitespace-nowrap shrink-0 group"
-              >
-                <span>Explore Our Camp</span>
-                <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
-              </Link>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-10">
-              {verifiedExperiences.map((exp, idx) => {
-                const expImg = exp.imageUrl || CAMP_ASSETS.acaciaKilimanjaro;
-                const expIllustrative = isIllustrativeWildlifeAssetUrl(expImg);
-                return (
-                  <article
-                    key={exp.id}
-                    className={`group border-t border-[#1D201D]/15 pt-6 ${
-                      idx === 1 ? 'md:mt-8' : ''
-                    }`}
-                  >
-                    <div className="aspect-[4/3] overflow-hidden bg-[#E8DFCE] mb-5 relative shadow-[0_14px_36px_-16px_rgba(17,33,26,0.2)]">
-                      <SafeImage
-                        src={expImg}
-                        alt={exp.title}
-                        fallbackTitle={exp.title}
-                        className="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-105"
-                      />
-                    </div>
-                    <div className="text-xs text-[#6C523B] mb-2">
-                      <span>{exp.category}</span>
-                      {exp.duration && (
-                        <>
-                          <span aria-hidden="true" className="mx-2">
-                            ·
-                          </span>
-                          <span>{exp.duration}</span>
-                        </>
-                      )}
-                      {expIllustrative && (
-                        <>
-                          <span aria-hidden="true" className="mx-2">
-                            ·
-                          </span>
-                          <span>Illustrative wildlife</span>
-                        </>
-                      )}
-                    </div>
-                    <h3 className="font-serif text-2xl text-[#1B3328] mb-2">{exp.title}</h3>
-                    <p className="text-sm text-[#1D201D]/75 leading-relaxed line-clamp-3">
-                      {exp.summary || exp.description}
-                    </p>
-                  </article>
-                );
-              })}
-            </div>
-          </div>
-        </section>
-      )}
-
-      {/* 6. Floating Photographic Gallery */}
-      <FloatingGallerySection
-        items={gallery}
-        eyebrow={pageCopy.homeGalleryEyebrow}
-        heading={pageCopy.homeGalleryHeading}
-      />
-
-      {/* 7A. Viewing Deck & Dining Showcase — Photograph Left + Floating Editorial Text Panel Right */}
-      <section className="py-24 md:py-32 bg-[#FAF8F3]">
-        <div className="max-w-[1440px] mx-auto px-6 md:px-12">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-0 items-center">
-            <motion.div
-              initial={prefersReducedMotion ? false : { opacity: 0, y: 24 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, amount: 0.2 }}
-              transition={{ duration: 0.8, ease: [0.16, 1, 0.3, 1] }}
-              className="lg:col-span-7 overflow-hidden bg-[#E8DFCE] aspect-[16/11] shadow-[0_24px_60px_-20px_rgba(17,33,26,0.24)]"
-            >
-              <SafeImage
-                src={viewingDeckPhotoUrl}
-                alt={
-                  dining.heroImageAltText ||
-                  'Amboseli Manjaro viewing deck overlooking Mount Kilimanjaro at dusk'
-                }
-                fallbackTitle={dining.headline || 'EVENINGS AT THE VIEWING DECK'}
-                className="w-full h-full object-cover"
-              />
-            </motion.div>
-
-            <motion.div
-              initial={prefersReducedMotion ? false : { opacity: 0, y: 20 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, amount: 0.2 }}
-              transition={{ duration: 0.7, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
-              className="lg:col-span-5 lg:-ml-14 relative z-10 bg-[#FAF8F3]/95 backdrop-blur-xs p-8 sm:p-10 lg:p-12 shadow-[0_22px_52px_-18px_rgba(17,33,26,0.18)]"
-            >
-              <div className="flex items-center gap-2 text-xs font-medium tracking-[0.24em] uppercase text-[#6C523B] mb-4">
-                <Utensils className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>VIEWING DECK &amp; DINING</span>
-              </div>
-              <h2 className="font-serif font-normal text-3xl md:text-5xl text-[#1B3328] leading-[1.08] tracking-[0.02em] text-balance mb-5">
-                {dining.headline || 'EVENINGS AT THE VIEWING DECK'}
-              </h2>
-              <p className="text-base md:text-lg text-[#1D201D]/80 leading-[1.7] mb-8 max-w-xl">
-                {dining.intro || 'Watch the sun set over Amboseli, with Mount Kilimanjaro in sight.'}
+      {/* 5. Compact Safari Experience Highlights (Viewing Deck, Kilimanjaro & Rare Wildlife) */}
+      <section className="py-14 md:py-20 bg-[#FAF8F3] border-b border-[#1D201D]/10">
+        <div className="max-w-[1440px] mx-auto px-6 md:px-12 space-y-12">
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
+            <div className="max-w-2xl">
+              <p className="text-xs font-medium tracking-[0.24em] uppercase text-[#6C523B] mb-2.5">
+                {whyStay.kicker || 'AMBOSELI MANJARO'} · SAFARI HIGHLIGHTS
               </p>
+              <h2 className="font-serif font-normal text-3xl md:text-5xl text-[#1B3328] leading-[1.08] tracking-[0.02em] text-balance">
+                {whyStay.heading || 'Why Stay at Amboseli Manjaro'}
+              </h2>
+            </div>
+            <div className="flex flex-wrap items-center gap-4 text-xs tracking-[0.16em] uppercase">
+              <Link
+                to="/experiences"
+                className="inline-flex items-center gap-2 font-semibold text-[#1B3328] hover:text-[#6C523B]"
+              >
+                <span>Safari Experiences</span>
+                <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+              </Link>
               <Link
                 to="/dining"
-                className="inline-flex items-center gap-2.5 text-xs tracking-[0.18em] uppercase text-[#1B3328] font-semibold hover:text-[#6C523B] transition-colors group"
+                className="inline-flex items-center gap-2 text-[#6C523B] hover:text-[#1B3328]"
               >
-                <span>Viewing Deck &amp; Dining</span>
-                <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
+                <Utensils className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Dining &amp; Deck</span>
               </Link>
-            </motion.div>
+            </div>
           </div>
-        </div>
-      </section>
 
-      {/* 7B. Our Location Showcase — Alternating Text Left + Wide Natural-Proportion Photograph Right */}
-      <section className="py-24 md:py-32 bg-[#F6F3EC] border-t border-[#1D201D]/10">
-        <div className="max-w-[1440px] mx-auto px-6 md:px-12">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-16 items-center">
-            <div className="lg:col-span-5 flex flex-col justify-center">
-              <div className="flex items-center gap-2 text-xs font-medium tracking-[0.24em] uppercase text-[#6C523B] mb-4">
-                <MapPin className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>{pageCopy.homeLocationEyebrow || 'OUR LOCATION'}</span>
+          {/* 3-Card Highlights Row */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 md:gap-8">
+            <article className="bg-[#F6F3EC] border border-[#1D201D]/10 flex flex-col">
+              <div className="aspect-[16/10] overflow-hidden bg-[#E8DFCE]">
+                <SafeImage
+                  src={viewingDeckPhotoUrl}
+                  alt={
+                    dining.heroImageAltText ||
+                    'Evenings at the Viewing Deck overlooking Mount Kilimanjaro'
+                  }
+                  fallbackTitle="Viewing Deck"
+                  className="w-full h-full object-cover"
+                />
               </div>
-              <h2 className="font-serif font-normal text-3xl md:text-5xl text-[#1B3328] leading-[1.08] tracking-[0.02em] text-balance mb-5">
-                {pageCopy.homeLocationHeading || 'Inside Amboseli National Park'}
-              </h2>
-              <p className="text-base md:text-lg text-[#1D201D]/80 leading-[1.7] mb-8 max-w-xl">
-                {location.regionDescription}
-              </p>
-              <div>
+              <div className="p-6 space-y-2">
+                <p className="font-mono text-[11px] text-[#6C523B]">01 · VIEWING DECK &amp; DINING</p>
+                <h3 className="font-serif text-2xl text-[#1B3328]">
+                  {dining.headline || 'Evenings at the Viewing Deck'}
+                </h3>
+                <p className="text-sm text-[#1D201D]/75 leading-relaxed">
+                  {dining.intro ||
+                    'Watch the sun set over Amboseli, with Mount Kilimanjaro in sight and daily camp dining.'}
+                </p>
+              </div>
+            </article>
+
+            <article className="bg-[#F6F3EC] border border-[#1D201D]/10 flex flex-col">
+              <div className="aspect-[16/10] overflow-hidden bg-[#E8DFCE]">
+                <SafeImage
+                  src={locationHomePhoto}
+                  alt={location.homeImageAltText || 'Inside Amboseli National Park'}
+                  fallbackTitle="Amboseli Park"
+                  className="w-full h-full object-cover"
+                />
+              </div>
+              <div className="p-6 space-y-2">
+                <p className="font-mono text-[11px] text-[#6C523B]">02 · INSIDE THE PARK</p>
+                <h3 className="font-serif text-2xl text-[#1B3328]">
+                  Kilimanjaro From Camp
+                </h3>
+                <p className="text-sm text-[#1D201D]/75 leading-relaxed">
+                  {location.regionDescription ||
+                    'Inside Amboseli National Park · 3 km from the park main gate with direct mountain views.'}
+                </p>
+              </div>
+            </article>
+
+            <article className="bg-[#F6F3EC] border border-[#1D201D]/10 flex flex-col">
+              <div className="aspect-[16/10] overflow-hidden bg-[#E8DFCE]">
+                <SafeImage
+                  src={verifiedExperiences[0]?.imageUrl || CAMP_ASSETS.heroElephants}
+                  alt="Rare and iconic wildlife sightings around Amboseli Manjaro"
+                  fallbackTitle="Wildlife Around Camp"
+                  className="w-full h-full object-cover"
+                />
+              </div>
+              <div className="p-6 space-y-2">
+                <p className="font-mono text-[11px] text-[#6C523B]">03 · SPECIAL SIGHTINGS</p>
+                <h3 className="font-serif text-2xl text-[#1B3328]">
+                  {whyStay.wildlifeHeading || 'Wildlife Around Camp'}
+                </h3>
+                <p className="text-sm text-[#1D201D]/75 leading-relaxed">
+                  {publishedWildlife.length > 0
+                    ? `${whyStay.wildlifeIntro} ${publishedWildlife
+                        .slice(0, 4)
+                        .map((w) => w.name)
+                        .join(', ')}.`
+                    : whyStay.wildlifeIntro}
+                </p>
+              </div>
+            </article>
+          </div>
+
+          {/* Compact Photographic Strip Linking to Gallery, Community & Careers */}
+          <div className="pt-4 border-t border-[#1D201D]/10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+            <div className="grid grid-cols-4 gap-3 max-w-md w-full">
+              {previewGalleryPhotos.map((item) => (
                 <Link
-                  to="/location"
-                  className="inline-flex items-center gap-2.5 text-xs tracking-[0.18em] uppercase text-[#1B3328] font-semibold hover:text-[#6C523B] transition-colors group"
+                  key={item.id}
+                  to="/gallery"
+                  className="aspect-[4/3] overflow-hidden bg-[#E8DFCE] block group"
+                  aria-label={`View ${item.title} in gallery`}
                 >
-                  <span>Location &amp; Directions</span>
-                  <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
+                  <SafeImage
+                    src={item.url}
+                    alt={item.altText || item.title}
+                    className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
+                  />
                 </Link>
-              </div>
+              ))}
             </div>
 
-            <div className="lg:col-span-7">
-              <figure>
-                <div className="aspect-[16/10] overflow-hidden bg-[#E8DFCE] shadow-[0_22px_54px_-18px_rgba(17,33,26,0.22)]">
-                  <SafeImage
-                    src={locationHomePhoto}
-                    alt={location.homeImageAltText || 'Inside Amboseli National Park'}
-                    fallbackTitle="Inside Amboseli National Park"
-                    className="w-full h-full object-cover"
-                  />
-                </div>
-                {(location.homeImageCaption ||
-                  locationHomePhoto === CAMP_ASSETS.acaciaKilimanjaro) && (
-                  <figcaption className="mt-3 text-xs font-serif italic text-[#6C523B]">
-                    {location.homeImageCaption ||
-                      'Illustrative Amboseli landscape · Replace with camp view in Management Portal.'}
-                  </figcaption>
-                )}
-              </figure>
+            <div className="flex flex-wrap items-center gap-4 text-xs uppercase tracking-[0.16em]">
+              <Link
+                to="/gallery"
+                className="inline-flex items-center gap-2 px-4 py-2.5 border border-[#1B3328]/30 text-[#1B3328] hover:border-[#1B3328]"
+              >
+                <span>Open Photo Gallery</span>
+                <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+              </Link>
+              <Link
+                to="/community"
+                className="text-[#6C523B] hover:text-[#1B3328] px-2 py-2"
+              >
+                Our Community
+              </Link>
+              <Link
+                to="/careers"
+                className="text-[#6C523B] hover:text-[#1B3328] px-2 py-2"
+              >
+                Careers
+              </Link>
             </div>
           </div>
         </div>
       </section>
 
-      {/* 8. Guest Reviews */}
+      {/* 6. Travel Partners Preview */}
+      <TravelPartnersSection mode="compact" />
+
+      {/* 7. Guest Reviews Preview (with Read More / Read Less) */}
       <GuestReviewsSection mode="compact" />
 
-      {/* 9. Our Community */}
-      <CommunitySection mode="compact" />
-
-      {/* 10. Careers at Amboseli Manjaro */}
-      <CareersSection mode="compact" />
-
-      {/* 11. Booking Enquiry Call to Action */}
-      <section className="py-24 md:py-32 bg-[#1B3328] text-[#F6F3EC]">
+      {/* 8. Direct Booking Enquiry Call to Action */}
+      <section className="py-16 md:py-22 bg-[#1B3328] text-[#F6F3EC]">
         <div className="max-w-4xl mx-auto px-6 text-center">
-          <div className="w-14 h-px bg-[#C5A267]/50 mx-auto mb-7" aria-hidden="true" />
-          <p className="text-xs font-medium tracking-[0.26em] uppercase text-[#C5A267] mb-4">
+          <div className="w-12 h-px bg-[#C5A267]/50 mx-auto mb-6" aria-hidden="true" />
+          <p className="text-xs font-medium tracking-[0.26em] uppercase text-[#C5A267] mb-3">
             {pageCopy.homeCtaEyebrow || 'AMBOSELI MANJARO – GAME LODGE & CAMPING SITE'}
           </p>
-          <h2 className="font-serif font-normal text-3xl md:text-5xl text-[#F6F3EC] leading-[1.1] tracking-[0.015em] mb-5 text-balance">
+          <h2 className="font-serif font-normal text-3xl md:text-5xl text-[#F6F3EC] leading-[1.1] tracking-[0.015em] mb-4 text-balance">
             {pageCopy.homeCtaHeading || 'Plan Your Stay at Amboseli Manjaro'}
           </h2>
-          <p className="text-sm md:text-base text-[#E8DFCE]/85 leading-[1.7] max-w-2xl mx-auto mb-10">
+          <p className="text-sm md:text-base text-[#E8DFCE]/85 leading-[1.7] max-w-2xl mx-auto mb-8">
             {pageCopy.homeCtaBody ||
               'Inside Amboseli National Park, 3 km from the park main gate. Send your preferred travel dates to enquire directly.'}
           </p>
           <div className="flex flex-wrap items-center justify-center gap-4">
             <Link
-              to="/contact"
-              className="inline-flex items-center justify-center px-8 py-4 bg-[#C5A267] text-[#11211A] text-xs font-semibold tracking-[0.2em] uppercase hover:bg-[#D7B882] transition-colors whitespace-nowrap"
+              to="/reserve"
+              className="inline-flex items-center justify-center px-7 py-3.5 bg-[#C5A267] text-[#11211A] text-xs font-semibold tracking-[0.18em] uppercase hover:bg-[#D7B882] transition-colors whitespace-nowrap"
             >
-              {pageCopy.homeCtaButtonLabel || 'Book Your Stay'}
+              Reserve Accommodation Online
+            </Link>
+            <Link
+              to="/contact"
+              className="inline-flex items-center justify-center px-7 py-3.5 border border-[#F6F3EC]/50 text-[#F6F3EC] text-xs font-semibold tracking-[0.18em] uppercase hover:border-[#C5A267] hover:text-[#C5A267] transition-colors whitespace-nowrap"
+            >
+              {pageCopy.homeCtaButtonLabel || 'Send Stay Enquiry'}
             </Link>
             {whatsappHref && (
               <a
                 href={whatsappHref}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-2.5 px-8 py-4 border border-[#C5A267]/60 text-[#F6F3EC] text-xs font-semibold tracking-[0.18em] uppercase hover:bg-[#C5A267] hover:text-[#11211A] transition-colors whitespace-nowrap"
+                className="inline-flex items-center gap-2 px-7 py-3.5 border border-[#C5A267]/60 text-[#F6F3EC] text-xs font-semibold tracking-[0.18em] uppercase hover:bg-[#C5A267] hover:text-[#11211A] transition-colors whitespace-nowrap"
               >
                 <MessageCircle className="w-4 h-4" aria-hidden="true" />
-                <span>Enquire via WhatsApp</span>
+                <span>WhatsApp</span>
               </a>
             )}
           </div>

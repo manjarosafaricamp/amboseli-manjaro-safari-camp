@@ -616,6 +616,60 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["defaultCurrency", "supportedCurrencies", "paymentHoldMinutes", "verificationDeadlineHours", "methods", "updatedAt"]
+    },
+    "CampingRate": {
+      "title": "CampingRate",
+      "description": "Official camping option and rate entry managed by Amboseli Manjaro leadership.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "included": { "type": "string", "maxLength": 1000 },
+        "rateDisplay": { "type": "string", "maxLength": 120 },
+        "nightlyRate": { "type": "number" },
+        "currency": { "type": "string", "maxLength": 12 },
+        "notes": { "type": "string", "maxLength": 500 },
+        "published": { "type": "boolean" },
+        "sortOrder": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "included", "published", "sortOrder", "createdAt", "updatedAt"]
+    },
+    "SafariPackage": {
+      "title": "SafariPackage",
+      "description": "Official Amboseli safari package entry with duration, inclusions, and optional approved tariff.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "duration": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "inclusions": { "type": "string", "maxLength": 1500 },
+        "rateDisplay": { "type": "string", "maxLength": 120 },
+        "packageRate": { "type": "number" },
+        "currency": { "type": "string", "maxLength": 12 },
+        "notes": { "type": "string", "maxLength": 500 },
+        "published": { "type": "boolean" },
+        "sortOrder": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "duration", "inclusions", "published", "sortOrder", "createdAt", "updatedAt"]
+    },
+    "TravelPartner": {
+      "title": "TravelPartner",
+      "description": "Approved travel operator or booking partner card linked with verified website preview metadata.",
+      "type": "object",
+      "properties": {
+        "companyName": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "websiteUrl": { "type": "string", "minLength": 10, "maxLength": 2048 },
+        "logoUrl": { "type": "string", "maxLength": 2048 },
+        "previewImageUrl": { "type": "string", "maxLength": 2048 },
+        "fetchStatus": { "type": "string", "enum": ["fetched", "fallback", "manual"] },
+        "published": { "type": "boolean" },
+        "sortOrder": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["companyName", "websiteUrl", "published", "sortOrder", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
@@ -678,6 +732,18 @@
     "/paymentSettings/{settingId}": {
       "schema": { "$ref": "#/entities/PaymentSettingsPublic" },
       "description": "Owner-configured public payment methods, instructions, currencies, hold limits, and extra charges."
+    },
+    "/campingRates/{rateId}": {
+      "schema": { "$ref": "#/entities/CampingRate" },
+      "description": "Official camping options and approved tariffs displayed publicly on Rates & Camping pages."
+    },
+    "/safariPackages/{packageId}": {
+      "schema": { "$ref": "#/entities/SafariPackage" },
+      "description": "Official safari packages with duration, inclusions, and optional approved rates."
+    },
+    "/travelPartners/{partnerId}": {
+      "schema": { "$ref": "#/entities/TravelPartner" },
+      "description": "Staff-approved travel partners rendered on the Trusted Travel Partners showcase."
     }
   }
 }

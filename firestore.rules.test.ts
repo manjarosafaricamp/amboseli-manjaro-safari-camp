@@ -1691,6 +1691,218 @@ async function runFirestoreRulesTests() {
       '✓ 14. Accommodation tariff fields & /paymentSettings owner-only write / public get verified'
     );
 
+    // -------------------------------------------------------------------------
+    // 15. Camping Rates, Safari Packages & Travel Partners RBAC + Validation
+    // -------------------------------------------------------------------------
+    // CampingRates
+    await assertSucceeds(
+      setDoc(doc(webAdminDb, 'campingRates', 'camp_rate_pub'), {
+        name: 'Bring Your Own Tent Pitch',
+        included: 'Shaded campsite pitch, hot solar showers, campfire access.',
+        rateDisplay: 'USD 35 / person / night',
+        nightlyRate: 35,
+        currency: 'USD',
+        notes: 'Park fees excluded.',
+        published: true,
+        sortOrder: 1,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      })
+    );
+    await assertSucceeds(
+      setDoc(doc(webAdminDb, 'campingRates', 'camp_rate_draft'), {
+        name: 'Draft Overland Truck Pitch',
+        included: 'Dedicated overland vehicle bay.',
+        rateDisplay: '',
+        nightlyRate: null,
+        currency: 'USD',
+        notes: '',
+        published: false,
+        sortOrder: 2,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      })
+    );
+    await assertSucceeds(getDoc(doc(anonDb, 'campingRates', 'camp_rate_pub')));
+    await assertFails(getDoc(doc(anonDb, 'campingRates', 'camp_rate_draft')));
+    await assertFails(getDocs(collection(anonDb, 'campingRates')));
+    await assertSucceeds(
+      getDocs(query(collection(anonDb, 'campingRates'), where('published', '==', true)))
+    );
+    await assertFails(
+      setDoc(doc(galleryMgrDb, 'campingRates', 'camp_gal_deny'), {
+        name: 'Denied Pitch',
+        included: 'Gallery manager cannot write rates.',
+        published: true,
+        sortOrder: 3,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      })
+    );
+    await assertFails(
+      setDoc(doc(bookingMgrDb, 'campingRates', 'camp_bm_deny'), {
+        name: 'Denied Pitch',
+        included: 'Booking manager cannot write rates.',
+        published: true,
+        sortOrder: 3,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      })
+    );
+    await assertFails(
+      setDoc(doc(webAdminDb, 'campingRates', 'camp_neg_deny'), {
+        name: 'Negative Pitch',
+        included: 'Negative rate must fail.',
+        nightlyRate: -10,
+        published: true,
+        sortOrder: 4,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      })
+    );
+    await assertSucceeds(
+      updateDoc(doc(webAdminDb, 'campingRates', 'camp_rate_pub'), {
+        rateDisplay: 'Rates on request',
+        nightlyRate: null,
+        updatedAt: serverTimestamp(),
+      })
+    );
+    await assertSucceeds(deleteDoc(doc(webAdminDb, 'campingRates', 'camp_rate_pub')));
+    await assertSucceeds(deleteDoc(doc(webAdminDb, 'campingRates', 'camp_rate_draft')));
+
+    // SafariPackages
+    await assertSucceeds(
+      setDoc(doc(webAdminDb, 'safariPackages', 'pkg_pub'), {
+        name: '3-Day Amboseli Elephant Trail',
+        duration: '3 Days / 2 Nights',
+        inclusions: 'Full board accommodation, daily game drives, viewing deck sundowners.',
+        rateDisplay: 'Rates on request',
+        packageRate: null,
+        currency: 'USD',
+        notes: 'Tailored by season.',
+        published: true,
+        sortOrder: 1,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      })
+    );
+    await assertSucceeds(
+      setDoc(doc(webAdminDb, 'safariPackages', 'pkg_draft'), {
+        name: 'Draft Photography Package',
+        duration: '4 Days / 3 Nights',
+        inclusions: 'Extended golden-hour drives.',
+        published: false,
+        sortOrder: 2,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      })
+    );
+    await assertSucceeds(getDoc(doc(anonDb, 'safariPackages', 'pkg_pub')));
+    await assertFails(getDoc(doc(anonDb, 'safariPackages', 'pkg_draft')));
+    await assertFails(getDocs(collection(anonDb, 'safariPackages')));
+    await assertSucceeds(
+      getDocs(query(collection(anonDb, 'safariPackages'), where('published', '==', true)))
+    );
+    await assertFails(deleteDoc(doc(galleryMgrDb, 'safariPackages', 'pkg_pub')));
+    await assertFails(deleteDoc(doc(bookingMgrDb, 'safariPackages', 'pkg_pub')));
+    await assertFails(
+      setDoc(doc(webAdminDb, 'safariPackages', 'pkg_neg_deny'), {
+        name: 'Negative Package',
+        duration: '2 Days',
+        inclusions: 'Invalid negative rate.',
+        packageRate: -1,
+        published: true,
+        sortOrder: 3,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      })
+    );
+    await assertSucceeds(deleteDoc(doc(webAdminDb, 'safariPackages', 'pkg_pub')));
+    await assertSucceeds(deleteDoc(doc(webAdminDb, 'safariPackages', 'pkg_draft')));
+
+    // TravelPartners
+    await assertSucceeds(
+      setDoc(doc(webAdminDb, 'travelPartners', 'partner_pub'), {
+        companyName: 'Savannah Expeditions',
+        websiteUrl: 'https://savannah-expeditions.example',
+        logoUrl: 'https://savannah-expeditions.example/logo.png',
+        previewImageUrl: 'https://savannah-expeditions.example/og.jpg',
+        fetchStatus: 'fetched',
+        published: true,
+        sortOrder: 1,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      })
+    );
+    await assertSucceeds(
+      setDoc(doc(webAdminDb, 'travelPartners', 'partner_draft'), {
+        companyName: 'Hidden Partner Agency',
+        websiteUrl: 'https://hidden-agency.example',
+        logoUrl: '',
+        previewImageUrl: '',
+        fetchStatus: 'fallback',
+        published: false,
+        sortOrder: 2,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      })
+    );
+    await assertSucceeds(getDoc(doc(anonDb, 'travelPartners', 'partner_pub')));
+    await assertFails(getDoc(doc(anonDb, 'travelPartners', 'partner_draft')));
+    await assertFails(getDocs(collection(anonDb, 'travelPartners')));
+    await assertSucceeds(
+      getDocs(query(collection(anonDb, 'travelPartners'), where('published', '==', true)))
+    );
+    await assertFails(deleteDoc(doc(galleryMgrDb, 'travelPartners', 'partner_pub')));
+    await assertFails(deleteDoc(doc(bookingMgrDb, 'travelPartners', 'partner_pub')));
+
+    for (const badPartnerUrl of ['http://insecure.example', 'javascript:alert(1)']) {
+      await assertFails(
+        setDoc(doc(webAdminDb, 'travelPartners', 'partner_bad_url'), {
+          companyName: 'Bad Partner',
+          websiteUrl: badPartnerUrl,
+          published: true,
+          sortOrder: 3,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        })
+      );
+    }
+    await assertFails(
+      setDoc(doc(webAdminDb, 'travelPartners', 'partner_extra_key'), {
+        companyName: 'Shadow Field Partner',
+        websiteUrl: 'https://shadow.example',
+        extraField: true,
+        published: true,
+        sortOrder: 3,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      })
+    );
+    await assertFails(
+      setDoc(doc(webAdminDb, 'travelPartners', 'partner_bad_ts'), {
+        companyName: 'Forged Timestamp Partner',
+        websiteUrl: 'https://forged.example',
+        published: true,
+        sortOrder: 3,
+        createdAt: serverTimestamp(),
+        updatedAt: Timestamp.fromMillis(1000),
+      })
+    );
+    await assertSucceeds(
+      updateDoc(doc(webAdminDb, 'travelPartners', 'partner_pub'), {
+        companyName: 'Savannah Expeditions Ltd',
+        published: false,
+        updatedAt: serverTimestamp(),
+      })
+    );
+    await assertSucceeds(deleteDoc(doc(webAdminDb, 'travelPartners', 'partner_pub')));
+    await assertSucceeds(deleteDoc(doc(webAdminDb, 'travelPartners', 'partner_draft')));
+
+    console.log(
+      '✓ 15. Camping rates, safari packages & travel partners RBAC + validation verified'
+    );
+
     console.log(
       `All Firestore security rules tests passed against emulated database "${TARGET_DATABASE_ID}".`
     );

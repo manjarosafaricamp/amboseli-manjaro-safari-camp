@@ -60,6 +60,7 @@ import {
   verifyTrackingOtpChallenge,
   type ReservationServiceDeps,
 } from './server/reservationService.ts';
+import { fetchPartnerWebsiteMetadata } from './server/partnerMetadataService.ts';
 
 const CANONICAL_SEO_ORIGIN = 'https://manjarowildlife.com';
 
@@ -67,10 +68,13 @@ const PUBLIC_SITEMAP_ROUTES = [
   { path: '/', changefreq: 'weekly', priority: '1.0' },
   { path: '/about', changefreq: 'monthly', priority: '0.8' },
   { path: '/accommodation', changefreq: 'weekly', priority: '0.9' },
+  { path: '/camping', changefreq: 'weekly', priority: '0.9' },
+  { path: '/rates', changefreq: 'weekly', priority: '0.9' },
   { path: '/our-camp', changefreq: 'weekly', priority: '0.9' },
   { path: '/experiences', changefreq: 'monthly', priority: '0.8' },
   { path: '/dining', changefreq: 'monthly', priority: '0.7' },
   { path: '/gallery', changefreq: 'weekly', priority: '0.8' },
+  { path: '/partners', changefreq: 'monthly', priority: '0.7' },
   { path: '/location', changefreq: 'monthly', priority: '0.8' },
   { path: '/contact', changefreq: 'monthly', priority: '0.9' },
   { path: '/reviews', changefreq: 'weekly', priority: '0.8' },
@@ -675,6 +679,20 @@ export function createApp(
       });
       removeSuiteTariffByStaff(String(req.params.suiteId || ''), effectiveReservationDeps);
       res.json({ ok: true });
+    } catch (err) {
+      handleRouteError(res, err);
+    }
+  });
+
+  app.post('/api/admin/partners/fetch-metadata', async (req, res) => {
+    try {
+      await verifyBookingStaffCaller(req.headers.authorization, effectiveReservationDeps, {
+        allowContentManager: true,
+      });
+      const body = (req.body ?? {}) as Record<string, unknown>;
+      const rawUrl = typeof body.websiteUrl === 'string' ? body.websiteUrl : '';
+      const result = await fetchPartnerWebsiteMetadata(rawUrl);
+      res.json(result);
     } catch (err) {
       handleRouteError(res, err);
     }

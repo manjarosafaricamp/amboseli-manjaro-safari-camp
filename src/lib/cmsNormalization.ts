@@ -272,7 +272,7 @@ function sanitizeNavLinks(raw: unknown, fallback: NavLinkItem[]): NavLinkItem[] 
       to: typeof entry.to === 'string' ? entry.to.trim().slice(0, 120) : '/',
     }))
     .filter((item) => item.label.length > 0 && item.to.startsWith('/'));
-  return cleaned.length > 0 ? cleaned.slice(0, 12) : fallback;
+  return cleaned.length > 0 ? cleaned.slice(0, 16) : fallback;
 }
 
 function ensureRequiredLinks(
@@ -292,7 +292,7 @@ function ensureRequiredLinks(
       existingPaths.add(req.to);
     }
   }
-  return result.slice(0, 12);
+  return result.slice(0, 16);
 }
 
 function sanitizeAttractions(raw: unknown): WhyStayAttraction[] {
@@ -560,11 +560,15 @@ export function normalizeSectionData<K extends SiteContentSectionKey>(
         ...DEFAULT_FOOTER,
         ...incoming,
         exploreLinks: ensureRequiredLinks(sanitizedExplore, [
+          { label: 'Camping', to: '/camping' },
+          { label: 'Rates & Packages', to: '/rates' },
+          { label: 'Travel Partners', to: '/partners' },
           { label: 'Guest Reviews', to: '/reviews' },
           { label: 'Careers', to: '/careers' },
           { label: 'Check Reservation', to: '/booking/track' },
         ]),
         bottomLinks: ensureRequiredLinks(sanitizedBottom, [
+          { label: 'Rates & Packages', to: '/rates' },
           { label: 'Check Reservation', to: '/booking/track' },
         ]),
       };

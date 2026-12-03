@@ -890,4 +890,44 @@ export interface ReservationAuditEntry {
   createdAt: string;
 }
 
+export interface CampingRateItem {
+  id: string;
+  name: string;
+  included: string;
+  rateDisplay?: string;
+  nightlyRate?: number | null;
+  currency?: string;
+  notes?: string;
+  published: boolean;
+  sortOrder: number;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
 
+export interface SafariPackageItem {
+  id: string;
+  name: string;
+  duration: string;
+  inclusions: string;
+  rateDisplay?: string;
+  packageRate?: number | null;
+  currency?: string;
+  notes?: string;
+  published: boolean;
+  sortOrder: number;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export interface TravelPartnerItem {
+  id: string;
+  companyName: string;
+  websiteUrl: string;
+  logoUrl?: string;
+  previewImageUrl?: string;
+  fetchStatus?: 'fetched' | 'fallback' | 'manual';
+  published: boolean;
+  sortOrder: number;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}

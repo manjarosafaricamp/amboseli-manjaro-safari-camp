@@ -310,15 +310,19 @@ export const DEFAULT_CONTACT: ContactContent = {
 export const DEFAULT_NAVIGATION: NavigationContent = {
   brandWordmark: 'AMBOSELI MANJARO',
   links: [
-    { label: 'About', to: '/about' },
+    { label: 'Home', to: '/' },
+    { label: 'About Us', to: '/about' },
     { label: 'Accommodation', to: '/accommodation' },
-    { label: 'Our Camp', to: '/our-camp' },
+    { label: 'Camping', to: '/camping' },
+    { label: 'Safari Experiences', to: '/experiences' },
     { label: 'Gallery', to: '/gallery' },
+    { label: 'Dining', to: '/dining' },
+    { label: 'Rates & Packages', to: '/rates' },
+    { label: 'Travel Partners', to: '/partners' },
     { label: 'Guest Reviews', to: '/reviews' },
-    { label: 'Careers', to: '/careers' },
-    { label: 'Location', to: '/location' },
+    { label: 'Contact & Booking', to: '/contact' },
   ],
-  ctaLabel: 'Enquire',
+  ctaLabel: 'Book / Enquire',
   ctaTo: '/contact',
 };
 
@@ -329,11 +333,14 @@ export const DEFAULT_FOOTER: FooterContent = {
   exploreHeading: 'Explore',
   enquiriesHeading: 'Reservations & Enquiries',
   exploreLinks: [
-    { label: 'About Our Camp', to: '/about' },
+    { label: 'About Us', to: '/about' },
     { label: 'Accommodation', to: '/accommodation' },
-    { label: 'Our Camp & Experiences', to: '/our-camp' },
-    { label: 'Dining', to: '/dining' },
-    { label: 'Photographic Gallery', to: '/gallery' },
+    { label: 'Camping', to: '/camping' },
+    { label: 'Safari Experiences', to: '/experiences' },
+    { label: 'Dining & Viewing Deck', to: '/dining' },
+    { label: 'Rates & Packages', to: '/rates' },
+    { label: 'Travel Partners', to: '/partners' },
+    { label: 'Gallery', to: '/gallery' },
     { label: 'Guest Reviews', to: '/reviews' },
     { label: 'Our Community', to: '/community' },
     { label: 'Careers', to: '/careers' },
@@ -341,6 +348,7 @@ export const DEFAULT_FOOTER: FooterContent = {
     { label: 'Location & Travel', to: '/location' },
   ],
   bottomLinks: [
+    { label: 'Rates & Packages', to: '/rates' },
     { label: 'Check Reservation', to: '/booking/track' },
     { label: 'Amboseli Location', to: '/location' },
     { label: 'Contact & Booking', to: '/contact' },
@@ -399,6 +407,21 @@ export const DEFAULT_SEO: SeoContent = {
       title: 'Amboseli Accommodation & Camping | AMBOSELI MANJARO — GAME LODGE & CAMPING SITE',
       description:
         'Explore luxury tents, game lodge suites, and camping in Amboseli National Park at AMBOSELI MANJARO, 3 km from the park main gate.',
+    },
+    '/camping': {
+      title: 'Camping in Amboseli National Park | AMBOSELI MANJARO — GAME LODGE & CAMPING SITE',
+      description:
+        'Pitch camp inside Amboseli National Park at AMBOSELI MANJARO, 3 km from the park main gate, with viewing deck evenings and Mount Kilimanjaro views.',
+    },
+    '/rates': {
+      title: 'Rates & Safari Packages | AMBOSELI MANJARO — GAME LODGE & CAMPING SITE',
+      description:
+        'View official accommodation rates, camping tariffs, and Amboseli safari packages at AMBOSELI MANJARO inside Amboseli National Park.',
+    },
+    '/partners': {
+      title: 'Trusted Travel Partners | AMBOSELI MANJARO — GAME LODGE & CAMPING SITE',
+      description:
+        'Meet our trusted tour operators and travel partners working with AMBOSELI MANJARO inside Amboseli National Park, Kenya.',
     },
     '/reserve': {
       title: 'Reserve Your Stay | AMBOSELI MANJARO — GAME LODGE & CAMPING SITE',

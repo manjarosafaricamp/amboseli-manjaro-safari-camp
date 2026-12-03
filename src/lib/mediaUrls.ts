@@ -306,6 +306,25 @@ export function validateCanonicalUrl(rawUrl: string | undefined | null): {
   return { valid: true, normalizedUrl: trimmed };
 }
 
+export function sanitizeHttpsLink(rawUrl: string | undefined | null): string {
+  const trimmed = (rawUrl || '').trim();
+  if (!trimmed || trimmed.length > VALIDATION_LIMITS.URL_MAX) {
+    return '';
+  }
+  if (trimmed.includes('..') || /[\s<>"'`]/.test(trimmed)) {
+    return '';
+  }
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== 'https:') {
+      return '';
+    }
+    return parsed.toString();
+  } catch {
+    return '';
+  }
+}
+
 export function sanitizeImageUrlList(rawList: unknown, maxItems = 40): string[] {
   if (!Array.isArray(rawList)) return [];
   const seen = new Set<string>();

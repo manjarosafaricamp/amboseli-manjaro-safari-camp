@@ -16,6 +16,9 @@ const INDEXABLE_PUBLIC_ROUTES = new Set([
   '/',
   '/about',
   '/accommodation',
+  '/camping',
+  '/rates',
+  '/partners',
   '/reserve',
   '/book',
   '/our-camp',
@@ -100,6 +103,30 @@ export const SeoHeadManager: React.FC = () => {
         description:
           pageOverrides['/accommodation']?.description ||
           'Explore luxury tents, game lodge suites, and camping in Amboseli National Park at AMBOSELI MANJARO, 3 km from the park main gate.',
+      },
+      '/camping': {
+        title:
+          pageOverrides['/camping']?.title ||
+          'Camping in Amboseli National Park | AMBOSELI MANJARO — GAME LODGE & CAMPING SITE',
+        description:
+          pageOverrides['/camping']?.description ||
+          'Pitch camp inside Amboseli National Park at AMBOSELI MANJARO, 3 km from the park main gate, with viewing deck evenings and Mount Kilimanjaro views.',
+      },
+      '/rates': {
+        title:
+          pageOverrides['/rates']?.title ||
+          'Rates & Safari Packages | AMBOSELI MANJARO — GAME LODGE & CAMPING SITE',
+        description:
+          pageOverrides['/rates']?.description ||
+          'View official accommodation rates, camping tariffs, and Amboseli safari packages at AMBOSELI MANJARO inside Amboseli National Park.',
+      },
+      '/partners': {
+        title:
+          pageOverrides['/partners']?.title ||
+          'Trusted Travel Partners | AMBOSELI MANJARO — GAME LODGE & CAMPING SITE',
+        description:
+          pageOverrides['/partners']?.description ||
+          'Meet our trusted tour operators and travel partners working with AMBOSELI MANJARO inside Amboseli National Park, Kenya.',
       },
       '/our-camp': {
         title:

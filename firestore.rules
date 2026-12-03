@@ -574,6 +574,51 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidCampingRate(data) {
+      return data.keys().hasAll(['name', 'included', 'published', 'sortOrder', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['name', 'included', 'rateDisplay', 'nightlyRate', 'currency', 'notes', 'published', 'sortOrder', 'createdAt', 'updatedAt'])
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 140
+        && data.included is string && data.included.size() <= 1000
+        && (!('rateDisplay' in data) || (data.rateDisplay is string && data.rateDisplay.size() <= 120))
+        && (!('nightlyRate' in data) || data.nightlyRate == null || (data.nightlyRate is number && data.nightlyRate >= 0 && data.nightlyRate <= 10000000))
+        && (!('currency' in data) || (data.currency is string && data.currency.size() <= 12))
+        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 500))
+        && data.published is bool
+        && data.sortOrder is int && data.sortOrder >= 0 && data.sortOrder <= 1000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSafariPackage(data) {
+      return data.keys().hasAll(['name', 'duration', 'inclusions', 'published', 'sortOrder', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['name', 'duration', 'inclusions', 'rateDisplay', 'packageRate', 'currency', 'notes', 'published', 'sortOrder', 'createdAt', 'updatedAt'])
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 140
+        && data.duration is string && data.duration.size() >= 1 && data.duration.size() <= 80
+        && data.inclusions is string && data.inclusions.size() <= 1500
+        && (!('rateDisplay' in data) || (data.rateDisplay is string && data.rateDisplay.size() <= 120))
+        && (!('packageRate' in data) || data.packageRate == null || (data.packageRate is number && data.packageRate >= 0 && data.packageRate <= 10000000))
+        && (!('currency' in data) || (data.currency is string && data.currency.size() <= 12))
+        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 500))
+        && data.published is bool
+        && data.sortOrder is int && data.sortOrder >= 0 && data.sortOrder <= 1000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTravelPartner(data) {
+      return data.keys().hasAll(['companyName', 'websiteUrl', 'published', 'sortOrder', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['companyName', 'websiteUrl', 'logoUrl', 'previewImageUrl', 'fetchStatus', 'published', 'sortOrder', 'createdAt', 'updatedAt'])
+        && data.companyName is string && data.companyName.size() >= 2 && data.companyName.size() <= 140
+        && isValidRequiredHttpsUrl(data.websiteUrl)
+        && (!('logoUrl' in data) || isValidOptionalHttpsUrl(data.logoUrl))
+        && (!('previewImageUrl' in data) || isValidOptionalHttpsUrl(data.previewImageUrl))
+        && (!('fetchStatus' in data) || data.fetchStatus in ['fetched', 'fallback', 'manual'])
+        && data.published is bool
+        && data.sortOrder is int && data.sortOrder >= 0 && data.sortOrder <= 1000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
     // -------------------------------------------------------------------------
     // Collection Rules
     // -------------------------------------------------------------------------
@@ -905,6 +950,57 @@ service cloud.firestore {
         && isValidPaymentSettings(incoming())
         && incoming().updatedAt == request.time;
       allow delete: if false;
+    }
+
+    match /campingRates/{rateId} {
+      allow get: if isValidId(rateId) && (existing().published == true || isActiveStaff());
+      allow list: if existing().published == true || isActiveStaff();
+      allow create: if isValidId(rateId)
+        && canManageContent()
+        && isValidCampingRate(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(rateId)
+        && canManageContent()
+        && isValidCampingRate(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'included', 'rateDisplay', 'nightlyRate', 'currency', 'notes', 'published', 'sortOrder', 'updatedAt'])
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(rateId) && canManageContent();
+    }
+
+    match /safariPackages/{packageId} {
+      allow get: if isValidId(packageId) && (existing().published == true || isActiveStaff());
+      allow list: if existing().published == true || isActiveStaff();
+      allow create: if isValidId(packageId)
+        && canManageContent()
+        && isValidSafariPackage(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(packageId)
+        && canManageContent()
+        && isValidSafariPackage(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'duration', 'inclusions', 'rateDisplay', 'packageRate', 'currency', 'notes', 'published', 'sortOrder', 'updatedAt'])
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(packageId) && canManageContent();
+    }
+
+    match /travelPartners/{partnerId} {
+      allow get: if isValidId(partnerId) && (existing().published == true || isActiveStaff());
+      allow list: if existing().published == true || isActiveStaff();
+      allow create: if isValidId(partnerId)
+        && canManageContent()
+        && isValidTravelPartner(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(partnerId)
+        && canManageContent()
+        && isValidTravelPartner(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['companyName', 'websiteUrl', 'logoUrl', 'previewImageUrl', 'fetchStatus', 'published', 'sortOrder', 'updatedAt'])
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(partnerId) && canManageContent();
     }
   }
 }

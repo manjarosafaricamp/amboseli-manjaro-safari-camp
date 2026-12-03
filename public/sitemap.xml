@@ -16,6 +16,16 @@
     <priority>0.9</priority>
   </url>
   <url>
+    <loc>https://manjarowildlife.com/camping</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://manjarowildlife.com/rates</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
     <loc>https://manjarowildlife.com/our-camp</loc>
     <changefreq>weekly</changefreq>
     <priority>0.9</priority>
@@ -34,6 +44,11 @@
     <loc>https://manjarowildlife.com/gallery</loc>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://manjarowildlife.com/partners</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
   </url>
   <url>
     <loc>https://manjarowildlife.com/location</loc>

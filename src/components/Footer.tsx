@@ -10,8 +10,8 @@ export const Footer: React.FC = () => {
 
   return (
     <footer className="bg-[#11211A] text-[#E8E1D3] border-t border-[#C5A267]/20">
-      <div className="max-w-[1440px] mx-auto px-6 md:px-12 py-16 md:py-20">
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-12 pb-14 border-b border-[#E8E1D3]/10">
+      <div className="max-w-[1440px] mx-auto px-6 md:px-12 py-12 md:py-16">
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-10 pb-10 border-b border-[#E8E1D3]/10">
           <div className="md:col-span-5 space-y-4">
             <p className="font-serif text-2xl md:text-3xl tracking-[0.08em] uppercase text-[#F6F3EC]">
               {footer.brandTitle || 'AMBOSELI MANJARO'}

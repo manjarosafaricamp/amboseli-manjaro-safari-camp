@@ -69,6 +69,14 @@ export const GuestReviewsSection: React.FC<GuestReviewsSectionProps> = ({
   const [sourceFilter, setSourceFilter] = useState<'ALL' | ReviewSourcePlatform>('ALL');
   const [showAllModal, setShowAllModal] = useState(false);
   const [showReviewForm, setShowReviewForm] = useState(mode === 'full');
+  const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
+
+  const toggleReviewExpand = (reviewId: string) => {
+    setExpandedIds((prev) => ({
+      ...prev,
+      [reviewId]: !prev[reviewId],
+    }));
+  };
 
   // Leave a review form state
   const [reviewerName, setReviewerName] = useState('');
@@ -153,13 +161,16 @@ export const GuestReviewsSection: React.FC<GuestReviewsSectionProps> = ({
     const sourceLabel =
       review.sourcePlatformLabel || REVIEW_SOURCE_LABELS[review.sourcePlatform];
     const dateLabel = formatReviewDate(review);
+    const fullText = review.originalReviewText || review.reviewText || '';
+    const isLongText = fullText.length > 175 || fullText.split('\n').length > 3;
+    const isExpanded = Boolean(expandedIds[review.id]);
 
     return (
       <article
         key={review.id}
-        className="bg-[#FAF8F3] border border-[#1D201D]/12 p-7 flex flex-col justify-between gap-5"
+        className="bg-[#FAF8F3] border border-[#1D201D]/12 p-6 md:p-7 flex flex-col justify-between gap-4"
       >
-        <div className="space-y-4">
+        <div className="space-y-3.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             {renderStars(review.rating)}
             <span className="text-[11px] font-medium tracking-[0.14em] uppercase text-[#6C523B] border-b border-[#C5A267]/40 pb-0.5">
@@ -167,9 +178,26 @@ export const GuestReviewsSection: React.FC<GuestReviewsSectionProps> = ({
             </span>
           </div>
 
-          <p className="text-sm md:text-base text-[#1D201D]/85 leading-[1.72] whitespace-pre-line">
-            “{review.originalReviewText || review.reviewText}”
-          </p>
+          <div className="space-y-2">
+            <p
+              className={`text-sm md:text-base text-[#1D201D]/85 leading-[1.7] whitespace-pre-line ${
+                isLongText && !isExpanded ? 'line-clamp-4' : ''
+              }`}
+            >
+              “{fullText}”
+            </p>
+
+            {isLongText && (
+              <button
+                type="button"
+                onClick={() => toggleReviewExpand(review.id)}
+                aria-expanded={isExpanded}
+                className="text-[11px] font-semibold tracking-[0.16em] uppercase text-[#1B3328] hover:text-[#6C523B] underline decoration-[#C5A267]/60 underline-offset-4 cursor-pointer"
+              >
+                {isExpanded ? 'READ LESS' : 'READ MORE'}
+              </button>
+            )}
+          </div>
 
           {review.replyText && (
             <div className="border-t border-[#1D201D]/10 pt-3.5 text-xs text-[#1D201D]/75">
@@ -224,7 +252,9 @@ export const GuestReviewsSection: React.FC<GuestReviewsSectionProps> = ({
   return (
     <section
       id="guest-reviews"
-      className="py-24 md:py-32 bg-[#EFEAE0] border-t border-[#1D201D]/10"
+      className={`${
+        mode === 'compact' ? 'py-16 md:py-22' : 'py-20 md:py-28'
+      } bg-[#EFEAE0] border-t border-[#1D201D]/10`}
     >
       <div className="max-w-[1440px] mx-auto px-6 md:px-12">
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-12">

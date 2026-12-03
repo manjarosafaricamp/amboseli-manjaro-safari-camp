@@ -20,6 +20,9 @@ import { CommunityPage } from './pages/CommunityPage';
 import { CareersPage } from './pages/CareersPage';
 import { ReservePage } from './pages/ReservePage';
 import { BookingTrackPage } from './pages/BookingTrackPage';
+import { RatesPackagesPage } from './pages/RatesPackagesPage';
+import { CampingPage } from './pages/CampingPage';
+import { PartnersPage } from './pages/PartnersPage';
 import { AdminPortal } from './pages/admin/AdminPortal';
 
 const ScrollToTop: React.FC = () => {
@@ -238,6 +241,30 @@ export default function App() {
               element={
                 <PublicLayout>
                   <AccommodationPage />
+                </PublicLayout>
+              }
+            />
+            <Route
+              path="/camping"
+              element={
+                <PublicLayout>
+                  <CampingPage />
+                </PublicLayout>
+              }
+            />
+            <Route
+              path="/rates"
+              element={
+                <PublicLayout>
+                  <RatesPackagesPage />
+                </PublicLayout>
+              }
+            />
+            <Route
+              path="/partners"
+              element={
+                <PublicLayout>
+                  <PartnersPage />
                 </PublicLayout>
               }
             />

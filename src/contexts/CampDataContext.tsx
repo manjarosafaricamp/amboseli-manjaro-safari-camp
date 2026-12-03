@@ -62,6 +62,7 @@ import {
   AdditionalChargeConfig,
   ApplicationStatus,
   BookingEnquiry,
+  CampingRateItem,
   ChargeCalculationType,
   CommunityPost,
   ContactContent,
@@ -84,6 +85,7 @@ import {
   ReviewSourcePlatform,
   ReviewStatus,
   ReviewSyncLog,
+  SafariPackageItem,
   SeoContent,
   SiteContentSectionKey,
   StaffAccount,
@@ -92,6 +94,7 @@ import {
   StaffInviteStatus,
   StaffPermissions,
   StaffRole,
+  TravelPartnerItem,
   VALIDATION_LIMITS,
   WelcomeContent,
   WhoWeAreContent,
@@ -250,6 +253,9 @@ interface CampDataContextValue {
   wildlife: WildlifeItem[];
   hasDbWildlife: boolean;
   accommodations: AccommodationItem[];
+  campingRates: CampingRateItem[];
+  safariPackages: SafariPackageItem[];
+  travelPartners: TravelPartnerItem[];
   experiences: ExperienceItem[];
   gallery: GalleryItem[];
   enquiries: BookingEnquiry[];
@@ -293,6 +299,29 @@ interface CampDataContextValue {
     existingId?: string
   ) => Promise<string>;
   deleteAccommodation: (id: string) => Promise<void>;
+  saveCampingRate: (
+    item: Omit<CampingRateItem, 'id' | 'createdAt' | 'updatedAt'>,
+    existingId?: string
+  ) => Promise<string>;
+  deleteCampingRate: (id: string) => Promise<void>;
+  saveSafariPackage: (
+    item: Omit<SafariPackageItem, 'id' | 'createdAt' | 'updatedAt'>,
+    existingId?: string
+  ) => Promise<string>;
+  deleteSafariPackage: (id: string) => Promise<void>;
+  fetchPartnerWebsiteMetadata: (websiteUrl: string) => Promise<{
+    websiteUrl: string;
+    companyName: string;
+    logoUrl: string;
+    previewImageUrl: string;
+    fetchStatus: 'fetched' | 'fallback';
+    warning?: string;
+  }>;
+  saveTravelPartner: (
+    item: Omit<TravelPartnerItem, 'id' | 'createdAt' | 'updatedAt'>,
+    existingId?: string
+  ) => Promise<string>;
+  deleteTravelPartner: (id: string) => Promise<void>;
   saveExperience: (
     item: Omit<ExperienceItem, 'id' | 'createdAt' | 'updatedAt'>,
     existingId?: string
@@ -421,6 +450,9 @@ export const CampDataProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const [wildlifeFromDb, setWildlifeFromDb] = useState<WildlifeItem[]>([]);
   const [hasDbWildlife, setHasDbWildlife] = useState(false);
   const [accommodations, setAccommodations] = useState<AccommodationItem[]>([]);
+  const [campingRates, setCampingRates] = useState<CampingRateItem[]>([]);
+  const [safariPackages, setSafariPackages] = useState<SafariPackageItem[]>([]);
+  const [travelPartners, setTravelPartners] = useState<TravelPartnerItem[]>([]);
   const [experiences, setExperiences] = useState<ExperienceItem[]>([]);
   const [galleryFromDb, setGalleryFromDb] = useState<GalleryItem[]>([]);
   const [hasDbGallery, setHasDbGallery] = useState(false);
@@ -979,6 +1011,63 @@ export const CampDataProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       }
     );
 
+    const campingRatesQuery = isActiveStaff
+      ? collection(db, 'campingRates')
+      : query(collection(db, 'campingRates'), where('published', '==', true));
+
+    const unsubCampingRates = onSnapshot(
+      campingRatesQuery,
+      (snapshot) => {
+        const list = snapshot.docs.map((d) => ({
+          id: d.id,
+          ...(d.data() as Omit<CampingRateItem, 'id'>),
+        }));
+        list.sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
+        setCampingRates(list);
+      },
+      (error) => {
+        handleFirestoreError(error, OperationType.LIST, 'campingRates');
+      }
+    );
+
+    const safariPackagesQuery = isActiveStaff
+      ? collection(db, 'safariPackages')
+      : query(collection(db, 'safariPackages'), where('published', '==', true));
+
+    const unsubSafariPackages = onSnapshot(
+      safariPackagesQuery,
+      (snapshot) => {
+        const list = snapshot.docs.map((d) => ({
+          id: d.id,
+          ...(d.data() as Omit<SafariPackageItem, 'id'>),
+        }));
+        list.sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
+        setSafariPackages(list);
+      },
+      (error) => {
+        handleFirestoreError(error, OperationType.LIST, 'safariPackages');
+      }
+    );
+
+    const travelPartnersQuery = isActiveStaff
+      ? collection(db, 'travelPartners')
+      : query(collection(db, 'travelPartners'), where('published', '==', true));
+
+    const unsubTravelPartners = onSnapshot(
+      travelPartnersQuery,
+      (snapshot) => {
+        const list = snapshot.docs.map((d) => ({
+          id: d.id,
+          ...(d.data() as Omit<TravelPartnerItem, 'id'>),
+        }));
+        list.sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
+        setTravelPartners(list);
+      },
+      (error) => {
+        handleFirestoreError(error, OperationType.LIST, 'travelPartners');
+      }
+    );
+
     return () => {
       unsubSite();
       unsubWild();
@@ -987,6 +1076,9 @@ export const CampDataProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       unsubGal();
       unsubReviews();
       unsubCommunity();
+      unsubCampingRates();
+      unsubSafariPackages();
+      unsubTravelPartners();
     };
   }, [authReady, isActiveStaff]);
 
@@ -2674,6 +2766,211 @@ export const CampDataProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     [user, callStaffApi]
   );
 
+  const saveCampingRate = useCallback(
+    async (
+      item: Omit<CampingRateItem, 'id' | 'createdAt' | 'updatedAt'>,
+      existingId?: string
+    ): Promise<string> => {
+      const docId = existingId || generateSafeDocId('camp');
+      const path = `campingRates/${docId}`;
+      const cleanName = item.name.trim().slice(0, 140);
+      if (cleanName.length < 2) {
+        throw new Error('Camping option name must be at least 2 characters.');
+      }
+      const sanitizedRate =
+        typeof item.nightlyRate === 'number' &&
+        Number.isFinite(item.nightlyRate) &&
+        item.nightlyRate >= 0
+          ? Math.min(10000000, Math.round(item.nightlyRate * 100) / 100)
+          : null;
+      const payload = {
+        name: cleanName,
+        included: (item.included || '').trim().slice(0, 1000),
+        rateDisplay: (item.rateDisplay || '').trim().slice(0, 120),
+        nightlyRate: sanitizedRate,
+        currency: (item.currency || 'USD').trim().slice(0, 12) || 'USD',
+        notes: (item.notes || '').trim().slice(0, 500),
+        published: Boolean(item.published),
+        sortOrder: Math.max(0, Math.min(1000, Math.floor(item.sortOrder || 0))),
+      };
+      try {
+        if (existingId) {
+          await updateDoc(doc(db, 'campingRates', docId), {
+            ...payload,
+            updatedAt: serverTimestamp(),
+          });
+        } else {
+          await setDoc(doc(db, 'campingRates', docId), {
+            ...payload,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+        }
+        return docId;
+      } catch (err) {
+        handleFirestoreError(err, existingId ? OperationType.UPDATE : OperationType.CREATE, path);
+      }
+    },
+    []
+  );
+
+  const deleteCampingRate = useCallback(async (id: string) => {
+    const path = `campingRates/${id}`;
+    try {
+      await deleteDoc(doc(db, 'campingRates', id));
+    } catch (err) {
+      handleFirestoreError(err, OperationType.DELETE, path);
+    }
+  }, []);
+
+  const saveSafariPackage = useCallback(
+    async (
+      item: Omit<SafariPackageItem, 'id' | 'createdAt' | 'updatedAt'>,
+      existingId?: string
+    ): Promise<string> => {
+      const docId = existingId || generateSafeDocId('pkg');
+      const path = `safariPackages/${docId}`;
+      const cleanName = item.name.trim().slice(0, 140);
+      const cleanDuration = item.duration.trim().slice(0, 80);
+      if (cleanName.length < 2) {
+        throw new Error('Safari package name must be at least 2 characters.');
+      }
+      if (!cleanDuration) {
+        throw new Error('Safari package duration is required.');
+      }
+      const sanitizedRate =
+        typeof item.packageRate === 'number' &&
+        Number.isFinite(item.packageRate) &&
+        item.packageRate >= 0
+          ? Math.min(10000000, Math.round(item.packageRate * 100) / 100)
+          : null;
+      const payload = {
+        name: cleanName,
+        duration: cleanDuration,
+        inclusions: (item.inclusions || '').trim().slice(0, 1500),
+        rateDisplay: (item.rateDisplay || '').trim().slice(0, 120),
+        packageRate: sanitizedRate,
+        currency: (item.currency || 'USD').trim().slice(0, 12) || 'USD',
+        notes: (item.notes || '').trim().slice(0, 500),
+        published: Boolean(item.published),
+        sortOrder: Math.max(0, Math.min(1000, Math.floor(item.sortOrder || 0))),
+      };
+      try {
+        if (existingId) {
+          await updateDoc(doc(db, 'safariPackages', docId), {
+            ...payload,
+            updatedAt: serverTimestamp(),
+          });
+        } else {
+          await setDoc(doc(db, 'safariPackages', docId), {
+            ...payload,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+        }
+        return docId;
+      } catch (err) {
+        handleFirestoreError(err, existingId ? OperationType.UPDATE : OperationType.CREATE, path);
+      }
+    },
+    []
+  );
+
+  const deleteSafariPackage = useCallback(async (id: string) => {
+    const path = `safariPackages/${id}`;
+    try {
+      await deleteDoc(doc(db, 'safariPackages', id));
+    } catch (err) {
+      handleFirestoreError(err, OperationType.DELETE, path);
+    }
+  }, []);
+
+  const fetchPartnerWebsiteMetadata = useCallback(
+    async (websiteUrl: string) => {
+      if (!user) {
+        throw new Error('Authentication required.');
+      }
+      return callStaffApi<{
+        websiteUrl: string;
+        companyName: string;
+        logoUrl: string;
+        previewImageUrl: string;
+        fetchStatus: 'fetched' | 'fallback';
+        warning?: string;
+      }>(user, '/api/admin/partners/fetch-metadata', { websiteUrl });
+    },
+    [user, callStaffApi]
+  );
+
+  const saveTravelPartner = useCallback(
+    async (
+      item: Omit<TravelPartnerItem, 'id' | 'createdAt' | 'updatedAt'>,
+      existingId?: string
+    ): Promise<string> => {
+      const docId = existingId || generateSafeDocId('partner');
+      const path = `travelPartners/${docId}`;
+      const cleanName = item.companyName.trim().slice(0, 140);
+      if (cleanName.length < 2) {
+        throw new Error('Partner company name must be at least 2 characters.');
+      }
+      const safeWebsiteUrl = sanitizeHttpsLink(item.websiteUrl);
+      if (!safeWebsiteUrl || safeWebsiteUrl.length < 10) {
+        throw new Error('Partner website URL must be a valid https:// address.');
+      }
+      const rawLogo = (item.logoUrl || '').trim();
+      const safeLogoUrl = rawLogo ? sanitizeHttpsLink(rawLogo) : '';
+      if (rawLogo && !safeLogoUrl) {
+        throw new Error('Partner logo URL must be a valid https:// URL.');
+      }
+      const rawPreview = (item.previewImageUrl || '').trim();
+      const safePreviewUrl = rawPreview ? sanitizeHttpsLink(rawPreview) : '';
+      if (rawPreview && !safePreviewUrl) {
+        throw new Error('Partner preview image URL must be a valid https:// URL.');
+      }
+      const payload = {
+        companyName: cleanName,
+        websiteUrl: safeWebsiteUrl,
+        logoUrl: safeLogoUrl,
+        previewImageUrl: safePreviewUrl,
+        fetchStatus:
+          item.fetchStatus === 'fetched' ||
+          item.fetchStatus === 'fallback' ||
+          item.fetchStatus === 'manual'
+            ? item.fetchStatus
+            : 'manual',
+        published: Boolean(item.published),
+        sortOrder: Math.max(0, Math.min(1000, Math.floor(item.sortOrder || 0))),
+      };
+      try {
+        if (existingId) {
+          await updateDoc(doc(db, 'travelPartners', docId), {
+            ...payload,
+            updatedAt: serverTimestamp(),
+          });
+        } else {
+          await setDoc(doc(db, 'travelPartners', docId), {
+            ...payload,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+        }
+        return docId;
+      } catch (err) {
+        handleFirestoreError(err, existingId ? OperationType.UPDATE : OperationType.CREATE, path);
+      }
+    },
+    []
+  );
+
+  const deleteTravelPartner = useCallback(async (id: string) => {
+    const path = `travelPartners/${id}`;
+    try {
+      await deleteDoc(doc(db, 'travelPartners', id));
+    } catch (err) {
+      handleFirestoreError(err, OperationType.DELETE, path);
+    }
+  }, []);
+
   const wildlife = useMemo(() => {
     if (hasDbWildlife) return wildlifeFromDb;
     return DEFAULT_SPECIAL_WILDLIFE;
@@ -2723,6 +3020,9 @@ export const CampDataProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     wildlife,
     hasDbWildlife,
     accommodations,
+    campingRates,
+    safariPackages,
+    travelPartners,
     experiences,
     gallery,
     enquiries,
@@ -2748,6 +3048,13 @@ export const CampDataProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     deleteWildlifeItem,
     saveAccommodation,
     deleteAccommodation,
+    saveCampingRate,
+    deleteCampingRate,
+    saveSafariPackage,
+    deleteSafariPackage,
+    fetchPartnerWebsiteMetadata,
+    saveTravelPartner,
+    deleteTravelPartner,
     saveExperience,
     deleteExperience,
     saveGalleryItem,
