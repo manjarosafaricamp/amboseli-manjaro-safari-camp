@@ -137,6 +137,19 @@ function handleRouteError(res: express.Response, err: unknown): void {
   });
 }
 
+function sendMethodNotAllowed(
+  req: express.Request,
+  res: express.Response,
+  allowedMethods: string[]
+): void {
+  const allowHeader = allowedMethods.join(', ');
+  res.setHeader('Allow', allowHeader);
+  res.status(405).json({
+    error: `HTTP ${req.method} is not allowed on this endpoint. Use ${allowHeader}.`,
+    code: 'METHOD_NOT_ALLOWED',
+  });
+}
+
 export function createApp(
   deps?: StaffAuthDeps,
   gbpDeps?: GbpServiceDeps,
@@ -244,6 +257,7 @@ export function createApp(
       handleRouteError(res, err);
     }
   });
+  app.all('/api/staff/verify-session', (req, res) => sendMethodNotAllowed(req, res, ['POST']));
 
   // Owner-only: Issue new single-use staff invitation
   app.post('/api/staff/invite', async (req, res) => {
@@ -265,6 +279,7 @@ export function createApp(
       handleRouteError(res, err);
     }
   });
+  app.all('/api/staff/invite', (req, res) => sendMethodNotAllowed(req, res, ['POST']));
 
   // Owner-only: Update pending/suspended invitation
   app.post('/api/staff/invite/update', async (req, res) => {
@@ -287,6 +302,7 @@ export function createApp(
       handleRouteError(res, err);
     }
   });
+  app.all('/api/staff/invite/update', (req, res) => sendMethodNotAllowed(req, res, ['POST']));
 
   // Owner-only: Delete invitation
   app.post('/api/staff/invite/delete', async (req, res) => {
@@ -299,6 +315,7 @@ export function createApp(
       handleRouteError(res, err);
     }
   });
+  app.all('/api/staff/invite/delete', (req, res) => sendMethodNotAllowed(req, res, ['POST']));
 
   // Owner-only: Update staff role/permissions/status and immediately sync/revoke custom claims
   app.post('/api/staff/update', async (req, res) => {
@@ -321,6 +338,7 @@ export function createApp(
       handleRouteError(res, err);
     }
   });
+  app.all('/api/staff/update', (req, res) => sendMethodNotAllowed(req, res, ['POST']));
 
   // Owner-only: Delete staff account, revoke all matching invites, clear claims, revoke refresh tokens
   app.post('/api/staff/delete', async (req, res) => {
@@ -333,8 +351,22 @@ export function createApp(
       handleRouteError(res, err);
     }
   });
+  app.all('/api/staff/delete', (req, res) => sendMethodNotAllowed(req, res, ['POST']));
 
   // Owner-only: Force re-sync custom claims from authoritative Firestore /staff/{uid}
+  app.post('/api/staff/sync', async (req, res) => {
+    try {
+      const caller = await verifyBearerToken(req.headers.authorization, deps?.auth);
+      const body = (req.body ?? {}) as Record<string, unknown>;
+      const rawUid = typeof body.uid === 'string' ? body.uid.trim() : '';
+      const targetUid = rawUid || caller.uid;
+      const result = await syncStaffClaimsByOwner(caller, targetUid, deps);
+      res.json({ ok: true, synced: true, uid: targetUid, ...result });
+    } catch (err) {
+      handleRouteError(res, err);
+    }
+  });
+
   app.post('/api/staff/sync-claims', async (req, res) => {
     try {
       const caller = await verifyBearerToken(req.headers.authorization, deps?.auth);
@@ -345,6 +377,9 @@ export function createApp(
       handleRouteError(res, err);
     }
   });
+  app.all(['/api/staff/sync', '/api/staff/sync-claims'], (req, res) =>
+    sendMethodNotAllowed(req, res, ['POST'])
+  );
 
   // Google Business Profile OAuth 2.0 & Reviews Sync (Server-side token isolation)
   app.get('/api/gbp/status', async (req, res) => {
@@ -684,10 +719,10 @@ export function createApp(
     }
   });
 
-  app.post('/api/admin/partners/fetch-metadata', async (req, res) => {
+  const handlePartnerFetchMetadata = async (req: express.Request, res: express.Response) => {
     try {
       await verifyBookingStaffCaller(req.headers.authorization, effectiveReservationDeps, {
-        allowContentManager: true,
+        requireContentManager: true,
       });
       const body = (req.body ?? {}) as Record<string, unknown>;
       const rawUrl = typeof body.websiteUrl === 'string' ? body.websiteUrl : '';
@@ -696,7 +731,13 @@ export function createApp(
     } catch (err) {
       handleRouteError(res, err);
     }
-  });
+  };
+
+  app.post('/api/staff/fetch-metadata', handlePartnerFetchMetadata);
+  app.post('/api/admin/partners/fetch-metadata', handlePartnerFetchMetadata);
+  app.all(['/api/staff/fetch-metadata', '/api/admin/partners/fetch-metadata'], (req, res) =>
+    sendMethodNotAllowed(req, res, ['POST'])
+  );
 
   app.get('/api/admin/payment-settings', async (req, res) => {
     try {

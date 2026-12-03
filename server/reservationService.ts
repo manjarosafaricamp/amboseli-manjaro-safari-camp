@@ -2009,7 +2009,7 @@ export async function submitGuestPaymentConfirmation(
 export async function verifyBookingStaffCaller(
   authorizationHeader: string | undefined,
   deps?: ReservationServiceDeps,
-  options?: { requireOwner?: boolean; allowContentManager?: boolean }
+  options?: { requireOwner?: boolean; allowContentManager?: boolean; requireContentManager?: boolean }
 ): Promise<VerifiedBookingStaff> {
   const caller = await verifyBearerToken(authorizationHeader, deps?.auth ?? adminAuth);
   const rawToken = (authorizationHeader || '').slice('Bearer '.length).trim();
@@ -2087,6 +2087,24 @@ export async function verifyBookingStaffCaller(
       );
     }
     return { uid: caller.uid, email: caller.email, role: 'OWNER' };
+  }
+
+  if (options?.requireContentManager) {
+    const canManageContent =
+      staffRecord.role === 'OWNER' ||
+      (staffRecord.role !== 'GALLERY_MANAGER' && staffRecord.permissions?.canEditContent === true);
+    if (!canManageContent) {
+      throw new AuthorizationError(
+        403,
+        'CONTENT_PERMISSION_REQUIRED',
+        'Content or Travel Partner management authorization is required.'
+      );
+    }
+    return {
+      uid: caller.uid,
+      email: caller.email,
+      role: String(staffRecord.role || 'WEBSITE_ADMIN'),
+    };
   }
 
   const canVerifyBookings =

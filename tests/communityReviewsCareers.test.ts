@@ -20,6 +20,13 @@ import {
   PRIMARY_OWNER_EMAIL,
   type StaffAuthDeps,
 } from '../server/staffAuthService.ts';
+import { handleCloudflareApiRequest } from '../functions/api/[[path]].ts';
+import {
+  FIREBASE_PROJECT_ID,
+  FIRESTORE_DATABASE_ID,
+  GOOGLE_SECURETOKEN_JWKS_URL,
+  clearEdgeJwksCache,
+} from '../server/edge/firebaseJwt.ts';
 import {
   computeReviewDedupeKey,
   computeSeparateSourceRatings,
@@ -47,6 +54,27 @@ function createMockGbpDeps(opts?: {
             email_verified: true,
           } as unknown as DecodedIdToken;
         }
+        if (token === 'web-admin-token') {
+          return {
+            uid: 'web_admin_uid_1',
+            email: 'admin@manjarowildlife.com',
+            email_verified: true,
+          } as unknown as DecodedIdToken;
+        }
+        if (token === 'booking-mgr-token') {
+          return {
+            uid: 'booking_mgr_uid_1',
+            email: 'bookings@manjarowildlife.com',
+            email_verified: true,
+          } as unknown as DecodedIdToken;
+        }
+        if (token === 'gallery-mgr-token') {
+          return {
+            uid: 'gallery_mgr_uid_1',
+            email: 'gallery@manjarowildlife.com',
+            email_verified: true,
+          } as unknown as DecodedIdToken;
+        }
         if (token === 'stranger-token') {
           return {
             uid: 'stranger_uid_1',
@@ -58,11 +86,67 @@ function createMockGbpDeps(opts?: {
       },
     },
     db: {
-      collection() {
+      collection(name: string) {
         return {
-          doc() {
+          doc(docId: string) {
             return {
               async get() {
+                if (name === 'staff') {
+                  if (docId === 'web_admin_uid_1') {
+                    return {
+                      exists: true,
+                      data: () => ({
+                        uid: 'web_admin_uid_1',
+                        email: 'admin@manjarowildlife.com',
+                        role: 'WEBSITE_ADMIN',
+                        status: 'active',
+                        permissions: {
+                          canEditContent: true,
+                          canManageMedia: true,
+                          canManageBookings: false,
+                          canManageSeo: true,
+                          canManageStaff: false,
+                        },
+                      }),
+                    };
+                  }
+                  if (docId === 'booking_mgr_uid_1') {
+                    return {
+                      exists: true,
+                      data: () => ({
+                        uid: 'booking_mgr_uid_1',
+                        email: 'bookings@manjarowildlife.com',
+                        role: 'BOOKING_MANAGER',
+                        status: 'active',
+                        permissions: {
+                          canEditContent: false,
+                          canManageMedia: false,
+                          canManageBookings: true,
+                          canManageSeo: false,
+                          canManageStaff: false,
+                        },
+                      }),
+                    };
+                  }
+                  if (docId === 'gallery_mgr_uid_1') {
+                    return {
+                      exists: true,
+                      data: () => ({
+                        uid: 'gallery_mgr_uid_1',
+                        email: 'gallery@manjarowildlife.com',
+                        role: 'GALLERY_MANAGER',
+                        status: 'active',
+                        permissions: {
+                          canEditContent: true,
+                          canManageMedia: true,
+                          canManageBookings: false,
+                          canManageSeo: false,
+                          canManageStaff: false,
+                        },
+                      }),
+                    };
+                  }
+                }
                 return { exists: false, data: () => undefined };
               },
             };
@@ -623,10 +707,542 @@ async function runTests() {
     assert.equal(fallbackMeta.logoUrl, '');
     assert.equal(fallbackMeta.previewImageUrl, '');
 
+    // Role RBAC + alias + 405 Method Not Allowed checks on Express backend
+    for (const metaPath of ['/api/staff/fetch-metadata', '/api/admin/partners/fetch-metadata']) {
+      const bookingMgrMetaRes = await fetch(`${baseUrl}${metaPath}`, {
+        method: 'POST',
+        headers: {
+          Authorization: 'Bearer booking-mgr-token',
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ websiteUrl: 'https://safari-partner.example' }),
+      });
+      assert.equal(bookingMgrMetaRes.status, 403, `Expected 403 for BOOKING_MANAGER on ${metaPath}`);
+
+      const galleryMgrMetaRes = await fetch(`${baseUrl}${metaPath}`, {
+        method: 'POST',
+        headers: {
+          Authorization: 'Bearer gallery-mgr-token',
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ websiteUrl: 'https://safari-partner.example' }),
+      });
+      assert.equal(galleryMgrMetaRes.status, 403, `Expected 403 for GALLERY_MANAGER on ${metaPath}`);
+
+      const webAdminSsrfRes = await fetch(`${baseUrl}${metaPath}`, {
+        method: 'POST',
+        headers: {
+          Authorization: 'Bearer web-admin-token',
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ websiteUrl: 'http://127.0.0.1/admin' }),
+      });
+      assert.equal(webAdminSsrfRes.status, 400, `Expected 400 SSRF block for WEBSITE_ADMIN on ${metaPath}`);
+
+      const getMetaRes = await fetch(`${baseUrl}${metaPath}`, { method: 'GET' });
+      assert.equal(getMetaRes.status, 405);
+      assert.equal(getMetaRes.headers.get('allow'), 'POST');
+    }
+
+    for (const syncPath of ['/api/staff/sync', '/api/staff/sync-claims']) {
+      const unauthSync = await fetch(`${baseUrl}${syncPath}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ uid: 'web_admin_uid_1' }),
+      });
+      assert.equal(unauthSync.status, 401);
+
+      const nonOwnerSync = await fetch(`${baseUrl}${syncPath}`, {
+        method: 'POST',
+        headers: {
+          Authorization: 'Bearer web-admin-token',
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ uid: 'web_admin_uid_1' }),
+      });
+      assert.equal(nonOwnerSync.status, 403);
+
+      const getSync = await fetch(`${baseUrl}${syncPath}`, { method: 'GET' });
+      assert.equal(getSync.status, 405);
+      assert.equal(getSync.headers.get('allow'), 'POST');
+    }
+
+    const getVerifyRes = await fetch(`${baseUrl}/api/staff/verify-session`, { method: 'GET' });
+    assert.equal(getVerifyRes.status, 405);
+    assert.equal(getVerifyRes.headers.get('allow'), 'POST');
+
     console.log(
       '✓ 5. Travel partner metadata extraction, SSRF protections & fallback behavior verified'
     );
+
+    // ---------------------------------------------------------------------------
+    // 6. Cloudflare Pages Functions (/functions/api/[[path]].ts) RS256 JWT + RBAC + SSRF
+    // ---------------------------------------------------------------------------
+    clearEdgeJwksCache();
+    const { privateKey, publicKey } = await crypto.subtle.generateKey(
+      {
+        name: 'RSASSA-PKCS1-v1_5',
+        modulusLength: 2048,
+        publicExponent: new Uint8Array([1, 0, 1]),
+        hash: 'SHA-256',
+      },
+      true,
+      ['sign', 'verify']
+    );
+    const exportedPublicJwk = (await crypto.subtle.exportKey('jwk', publicKey)) as JsonWebKey & {
+      kid?: string;
+      alg?: string;
+      use?: string;
+    };
+    exportedPublicJwk.kid = 'test-kid-1';
+    exportedPublicJwk.alg = 'RS256';
+    exportedPublicJwk.use = 'sig';
+
+    const toBase64Url = (input: string | Uint8Array): string => {
+      const bytes = typeof input === 'string' ? new TextEncoder().encode(input) : input;
+      let bin = '';
+      for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+      return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    };
+
+    const signTestJwt = async (overrides: Record<string, unknown>): Promise<string> => {
+      const nowSec = Math.floor(Date.now() / 1000);
+      const headerPart = toBase64Url(
+        JSON.stringify({ alg: 'RS256', kid: 'test-kid-1', typ: 'JWT' })
+      );
+      const payloadPart = toBase64Url(
+        JSON.stringify({
+          aud: FIREBASE_PROJECT_ID,
+          iss: `https://securetoken.google.com/${FIREBASE_PROJECT_ID}`,
+          sub: 'default_uid',
+          email: 'default@example.com',
+          email_verified: true,
+          iat: nowSec - 60,
+          auth_time: nowSec - 60,
+          exp: nowSec + 3600,
+          ...overrides,
+        })
+      );
+      const signingInput = `${headerPart}.${payloadPart}`;
+      const sigBuffer = await crypto.subtle.sign(
+        'RSASSA-PKCS1-v1_5',
+        privateKey,
+        new TextEncoder().encode(signingInput)
+      );
+      return `${signingInput}.${toBase64Url(new Uint8Array(sigBuffer))}`;
+    };
+
+    const edgeStaffDocs: Record<string, Record<string, unknown>> = {
+      web_admin_uid_1: {
+        uid: { stringValue: 'web_admin_uid_1' },
+        email: { stringValue: 'admin@manjarowildlife.com' },
+        displayName: { stringValue: 'Content Admin' },
+        role: { stringValue: 'WEBSITE_ADMIN' },
+        status: { stringValue: 'active' },
+        authVersion: { integerValue: '2' },
+        permissions: {
+          mapValue: {
+            fields: {
+              canEditContent: { booleanValue: true },
+              canManageMedia: { booleanValue: true },
+              canManageBookings: { booleanValue: false },
+              canManageSeo: { booleanValue: true },
+              canManageStaff: { booleanValue: false },
+            },
+          },
+        },
+      },
+      booking_mgr_uid_1: {
+        uid: { stringValue: 'booking_mgr_uid_1' },
+        email: { stringValue: 'bookings@manjarowildlife.com' },
+        role: { stringValue: 'BOOKING_MANAGER' },
+        status: { stringValue: 'active' },
+        permissions: {
+          mapValue: {
+            fields: {
+              canEditContent: { booleanValue: false },
+              canManageMedia: { booleanValue: false },
+              canManageBookings: { booleanValue: true },
+              canManageSeo: { booleanValue: false },
+              canManageStaff: { booleanValue: false },
+            },
+          },
+        },
+      },
+      gallery_mgr_uid_1: {
+        uid: { stringValue: 'gallery_mgr_uid_1' },
+        email: { stringValue: 'gallery@manjarowildlife.com' },
+        role: { stringValue: 'GALLERY_MANAGER' },
+        status: { stringValue: 'active' },
+        permissions: {
+          mapValue: {
+            fields: {
+              canEditContent: { booleanValue: true },
+              canManageMedia: { booleanValue: true },
+              canManageBookings: { booleanValue: false },
+              canManageSeo: { booleanValue: false },
+              canManageStaff: { booleanValue: false },
+            },
+          },
+        },
+      },
+      suspended_uid_1: {
+        uid: { stringValue: 'suspended_uid_1' },
+        email: { stringValue: 'suspended@manjarowildlife.com' },
+        role: { stringValue: 'WEBSITE_ADMIN' },
+        status: { stringValue: 'suspended' },
+        permissions: {
+          mapValue: {
+            fields: {
+              canEditContent: { booleanValue: true },
+              canManageMedia: { booleanValue: false },
+              canManageBookings: { booleanValue: false },
+              canManageSeo: { booleanValue: false },
+              canManageStaff: { booleanValue: false },
+            },
+          },
+        },
+      },
+    };
+
+    const edgeFetchMock: typeof fetch = async (input, init) => {
+      const url = String(input);
+      if (url === GOOGLE_SECURETOKEN_JWKS_URL) {
+        return new Response(JSON.stringify({ keys: [exportedPublicJwk] }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=300' },
+        });
+      }
+
+      const firestoreDocPrefix = `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT_ID}/databases/${FIRESTORE_DATABASE_ID}/documents/staff/`;
+      if (url.startsWith(firestoreDocPrefix)) {
+        const uid = decodeURIComponent(url.slice(firestoreDocPrefix.length));
+        const fields = edgeStaffDocs[uid];
+        if (!fields) {
+          return new Response(JSON.stringify({ error: { code: 404, message: 'Not found' } }), {
+            status: 404,
+            headers: { 'Content-Type': 'application/json' },
+          });
+        }
+        return new Response(JSON.stringify({ name: `staff/${uid}`, fields }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+
+      if (
+        url ===
+        `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT_ID}/databases/${FIRESTORE_DATABASE_ID}/documents:runQuery`
+      ) {
+        const bodyText = typeof init?.body === 'string' ? init.body : '';
+        if (bodyText.includes('invited@manjarowildlife.com')) {
+          return new Response(
+            JSON.stringify([
+              {
+                document: {
+                  fields: {
+                    email: { stringValue: 'invited@manjarowildlife.com' },
+                    status: { stringValue: 'active' },
+                    expiresAt: {
+                      timestampValue: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
+                    },
+                  },
+                },
+              },
+            ]),
+            { status: 200, headers: { 'Content-Type': 'application/json' } }
+          );
+        }
+        return new Response(JSON.stringify([]), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+
+      if (url.startsWith('https://cloudflare-dns.com/dns-query')) {
+        const parsedDns = new URL(url);
+        const qName = parsedDns.searchParams.get('name');
+        const qType = parsedDns.searchParams.get('type');
+        if (qName === 'private-dns.example' && qType === 'A') {
+          return new Response(JSON.stringify({ Answer: [{ type: 1, data: '192.168.1.10' }] }), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          });
+        }
+        if (qType === 'A') {
+          return new Response(JSON.stringify({ Answer: [{ type: 1, data: '93.184.216.34' }] }), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          });
+        }
+        return new Response(JSON.stringify({ Answer: [] }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+
+      if (url === 'https://public-redirect.example/') {
+        return new Response('', {
+          status: 302,
+          headers: { Location: 'http://127.0.0.1/secret' },
+        });
+      }
+
+      if (url === 'https://savannah.example/') {
+        return new Response(
+          `<!doctype html><html><head>
+            <title>Savannah &amp; Co Safaris | Home</title>
+            <meta property="og:site_name" content="Savannah &amp; Co Safaris" />
+            <meta property="og:image:secure_url" content="/assets/hero-card.jpg" />
+            <link rel="apple-touch-icon" href="http://cdn.savannah.example/apple-icon.png" />
+          </head></html>`,
+          { status: 200, headers: { 'Content-Type': 'text/html; charset=utf-8' } }
+        );
+      }
+
+      return new Response('Not Found', { status: 404 });
+    };
+
+    const ownerJwt = await signTestJwt({
+      sub: 'owner_uid_1',
+      email: PRIMARY_OWNER_EMAIL,
+      name: 'Manjaro Owner',
+    });
+    const webAdminJwt = await signTestJwt({
+      sub: 'web_admin_uid_1',
+      email: 'admin@manjarowildlife.com',
+    });
+    const bookingMgrJwt = await signTestJwt({
+      sub: 'booking_mgr_uid_1',
+      email: 'bookings@manjarowildlife.com',
+    });
+    const galleryMgrJwt = await signTestJwt({
+      sub: 'gallery_mgr_uid_1',
+      email: 'gallery@manjarowildlife.com',
+    });
+    const suspendedJwt = await signTestJwt({
+      sub: 'suspended_uid_1',
+      email: 'suspended@manjarowildlife.com',
+    });
+    const invitedJwt = await signTestJwt({
+      sub: 'invited_uid_1',
+      email: 'invited@manjarowildlife.com',
+    });
+    const strangerJwt = await signTestJwt({
+      sub: 'stranger_uid_1',
+      email: 'stranger@guest.test',
+    });
+    const unverifiedJwt = await signTestJwt({
+      sub: 'unverified_uid_1',
+      email: PRIMARY_OWNER_EMAIL,
+      email_verified: false,
+    });
+    const expiredJwt = await signTestJwt({
+      sub: 'owner_uid_1',
+      email: PRIMARY_OWNER_EMAIL,
+      exp: Math.floor(Date.now() / 1000) - 30,
+    });
+    const wrongAudJwt = await signTestJwt({
+      sub: 'owner_uid_1',
+      email: PRIMARY_OWNER_EMAIL,
+      aud: 'other-firebase-project',
+    });
+
+    const invokeEdge = (
+      method: string,
+      pathname: string,
+      opts?: { token?: string; body?: Record<string, unknown> }
+    ) => {
+      const headers: Record<string, string> = {};
+      if (opts?.token) headers.Authorization = `Bearer ${opts.token}`;
+      if (opts?.body) headers['Content-Type'] = 'application/json';
+      return handleCloudflareApiRequest(
+        {
+          request: new Request(`https://manjarowildlife.com${pathname}`, {
+            method,
+            headers,
+            body: opts?.body ? JSON.stringify(opts.body) : undefined,
+          }),
+          env: {},
+        },
+        {
+          authDeps: { fetchImpl: edgeFetchMock },
+          metadataDeps: { fetchImpl: edgeFetchMock },
+        }
+      );
+    };
+
+    // verify-session checks
+    assert.equal((await invokeEdge('POST', '/api/staff/verify-session')).status, 401);
+    const expResp = await invokeEdge('POST', '/api/staff/verify-session', { token: expiredJwt });
+    assert.equal(expResp.status, 401);
+    assert.equal(((await expResp.json()) as { code: string }).code, 'TOKEN_EXPIRED');
+    assert.equal(
+      (await invokeEdge('POST', '/api/staff/verify-session', { token: wrongAudJwt })).status,
+      401
+    );
+    assert.equal(
+      (await invokeEdge('POST', '/api/staff/verify-session', { token: unverifiedJwt })).status,
+      403
+    );
+    assert.equal(
+      (await invokeEdge('POST', '/api/staff/verify-session', { token: strangerJwt })).status,
+      403
+    );
+    const suspResp = await invokeEdge('POST', '/api/staff/verify-session', { token: suspendedJwt });
+    assert.equal(suspResp.status, 403);
+    assert.equal(((await suspResp.json()) as { code: string }).code, 'STAFF_SUSPENDED');
+
+    const ownerVerify = await invokeEdge('POST', '/api/staff/verify-session', { token: ownerJwt });
+    assert.equal(ownerVerify.status, 200);
+    const ownerVerifyJson = (await ownerVerify.json()) as {
+      authorized: boolean;
+      claims: { campRole: string };
+    };
+    assert.equal(ownerVerifyJson.authorized, true);
+    assert.equal(ownerVerifyJson.claims.campRole, 'OWNER');
+
+    const adminVerify = await invokeEdge('POST', '/api/staff/verify-session', { token: webAdminJwt });
+    assert.equal(adminVerify.status, 200);
+    assert.equal(
+      ((await adminVerify.json()) as { staff: { role: string } }).staff.role,
+      'WEBSITE_ADMIN'
+    );
+
+    const inviteVerify = await invokeEdge('POST', '/api/staff/verify-session', { token: invitedJwt });
+    assert.equal(inviteVerify.status, 200);
+    assert.equal(
+      ((await inviteVerify.json()) as { invitePendingClaim: boolean }).invitePendingClaim,
+      true
+    );
+
+    const verifyGet = await invokeEdge('GET', '/api/staff/verify-session');
+    assert.equal(verifyGet.status, 405);
+    assert.equal(verifyGet.headers.get('allow'), 'POST');
+
+    // /api/staff/sync and /api/staff/sync-claims checks
+    for (const syncPath of ['/api/staff/sync', '/api/staff/sync-claims']) {
+      assert.equal((await invokeEdge('POST', syncPath, { body: { uid: 'web_admin_uid_1' } })).status, 401);
+      assert.equal(
+        (
+          await invokeEdge('POST', syncPath, {
+            token: webAdminJwt,
+            body: { uid: 'web_admin_uid_1' },
+          })
+        ).status,
+        403
+      );
+      const okSync = await invokeEdge('POST', syncPath, {
+        token: ownerJwt,
+        body: { uid: 'web_admin_uid_1' },
+      });
+      assert.equal(okSync.status, 200);
+      const okSyncJson = (await okSync.json()) as {
+        ok: boolean;
+        synced: boolean;
+        claims: { canEditContent: boolean };
+      };
+      assert.equal(okSyncJson.ok, true);
+      assert.equal(okSyncJson.synced, true);
+      assert.equal(okSyncJson.claims.canEditContent, true);
+
+      const getSyncEdge = await invokeEdge('GET', syncPath);
+      assert.equal(getSyncEdge.status, 405);
+      assert.equal(getSyncEdge.headers.get('allow'), 'POST');
+    }
+
+    // /api/staff/sync defaults empty uid to caller.uid, while /api/staff/sync-claims requires uid
+    const ownerSelfSync = await invokeEdge('POST', '/api/staff/sync', { token: ownerJwt, body: {} });
+    assert.equal(ownerSelfSync.status, 200);
+    assert.equal(((await ownerSelfSync.json()) as { uid: string }).uid, 'owner_uid_1');
+    const missingUidSyncClaims = await invokeEdge('POST', '/api/staff/sync-claims', {
+      token: ownerJwt,
+      body: {},
+    });
+    assert.equal(missingUidSyncClaims.status, 400);
+
+    // /api/staff/fetch-metadata and /api/admin/partners/fetch-metadata checks
+    for (const metaPath of ['/api/staff/fetch-metadata', '/api/admin/partners/fetch-metadata']) {
+      assert.equal(
+        (
+          await invokeEdge('POST', metaPath, {
+            body: { websiteUrl: 'https://savannah.example' },
+          })
+        ).status,
+        401
+      );
+      assert.equal(
+        (
+          await invokeEdge('POST', metaPath, {
+            token: strangerJwt,
+            body: { websiteUrl: 'https://savannah.example' },
+          })
+        ).status,
+        403
+      );
+      assert.equal(
+        (
+          await invokeEdge('POST', metaPath, {
+            token: galleryMgrJwt,
+            body: { websiteUrl: 'https://savannah.example' },
+          })
+        ).status,
+        403
+      );
+      assert.equal(
+        (
+          await invokeEdge('POST', metaPath, {
+            token: bookingMgrJwt,
+            body: { websiteUrl: 'https://savannah.example' },
+          })
+        ).status,
+        403
+      );
+
+      for (const unsafeUrl of [
+        'http://127.0.0.1/admin',
+        'http://169.254.169.254/latest/meta-data',
+        'https://10.0.0.1',
+        'https://private-dns.example',
+        'https://public-redirect.example',
+      ]) {
+        const blockedRes = await invokeEdge('POST', metaPath, {
+          token: ownerJwt,
+          body: { websiteUrl: unsafeUrl },
+        });
+        assert.equal(blockedRes.status, 400, `Edge SSRF expected 400 for ${unsafeUrl}`);
+      }
+
+      const validMetaRes = await invokeEdge('POST', metaPath, {
+        token: webAdminJwt,
+        body: { websiteUrl: 'https://savannah.example' },
+      });
+      assert.equal(validMetaRes.status, 200);
+      const validMetaJson = (await validMetaRes.json()) as {
+        fetchStatus: string;
+        companyName: string;
+        logoUrl: string;
+        previewImageUrl: string;
+      };
+      assert.equal(validMetaJson.fetchStatus, 'fetched');
+      assert.equal(validMetaJson.companyName, 'Savannah & Co Safaris');
+      assert.equal(validMetaJson.logoUrl, 'https://cdn.savannah.example/apple-icon.png');
+      assert.equal(validMetaJson.previewImageUrl, 'https://savannah.example/assets/hero-card.jpg');
+
+      const getMetaEdge = await invokeEdge('GET', metaPath);
+      assert.equal(getMetaEdge.status, 405);
+      assert.equal(getMetaEdge.headers.get('allow'), 'POST');
+    }
+
+    const unknownEdgeApi = await invokeEdge('GET', '/api/unknown-endpoint');
+    assert.equal(unknownEdgeApi.status, 404);
+    assert.equal(((await unknownEdgeApi.json()) as { code: string }).code, 'NOT_FOUND');
+
+    console.log(
+      '✓ 6. Cloudflare Pages Function staff auth, RS256 verification, claims sync & partner metadata SSRF checks verified'
+    );
   } finally {
+    clearEdgeJwksCache();
     await new Promise<void>((resolve) => server.close(() => resolve()));
     clearGbpTestStores();
   }
