@@ -3,11 +3,13 @@ import { Link } from 'react-router-dom';
 import { ArrowRight, Compass, MapPin, Navigation, Plane } from 'lucide-react';
 import { useCampData } from '../contexts/CampDataContext';
 import { mergeUniquePhotoUrls } from '../lib/imageUpload';
-import { AmboseliMap } from '../components/AmboseliMap';
+import { AmboseliMap, resolveCampCoordinates, resolveCampMapsHref } from '../components/AmboseliMap';
 import { PremiumPhotoGallery } from '../components/PremiumPhotoGallery';
 
 export const LocationPage: React.FC = () => {
   const { location } = useCampData();
+  const directionsHref = resolveCampMapsHref(location);
+  const coords = resolveCampCoordinates(location);
 
   const viewpointsImages = useMemo(
     () => mergeUniquePhotoUrls(location.viewpointsImageUrls || [], []),
@@ -37,38 +39,25 @@ export const LocationPage: React.FC = () => {
           <h1 className="font-serif font-normal text-4xl md:text-6xl text-[#1B3328] max-w-3xl leading-[1.06] tracking-[0.02em] text-balance mb-5">
             {location.regionName}
           </h1>
-          <p className="text-base md:text-lg text-[#1D201D]/80 max-w-2xl leading-[1.7]">
+          <p className="text-base md:text-lg text-[#1D201D]/80 max-w-2xl leading-[1.7] mb-7">
             {location.regionDescription}
           </p>
+          <a
+            href={directionsHref}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-2.5 px-6 py-3.5 bg-[#1B3328] text-[#F6F3EC] text-xs font-semibold tracking-[0.18em] uppercase hover:bg-[#11211A] transition-colors"
+          >
+            <Navigation className="w-4 h-4 text-[#C5A267]" aria-hidden="true" />
+            <span>Get Directions in Google Maps</span>
+          </a>
         </div>
       </section>
 
       <section className="py-16 md:py-24">
         <div className="max-w-[1440px] mx-auto px-6 md:px-12 grid grid-cols-1 lg:grid-cols-12 gap-12 items-start">
           <div className="lg:col-span-7">
-            <AmboseliMap location={location} heightClass="h-[460px] md:h-[540px]" />
-            <div className="mt-4 flex flex-wrap items-center justify-between gap-4 text-xs text-[#6C523B]">
-              <span>
-                {location.coordinatesVerified &&
-                location.latitude !== null &&
-                location.longitude !== null
-                  ? `Verified Coordinates: ${location.latitude.toFixed(5)}, ${location.longitude.toFixed(5)}`
-                  : 'Amboseli National Park · Exact camp coordinates shared upon enquiry'}
-              </span>
-              {location.coordinatesVerified &&
-                location.latitude !== null &&
-                location.longitude !== null && (
-                  <a
-                    href={`https://www.google.com/maps/dir/?api=1&destination=${location.latitude},${location.longitude}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 text-[#1B3328] font-medium underline underline-offset-4"
-                  >
-                    <Navigation className="w-3.5 h-3.5" />
-                    <span>Open in Google Maps</span>
-                  </a>
-                )}
-            </div>
+            <AmboseliMap location={location} heightClass="h-[440px] md:h-[520px]" />
           </div>
 
           <div className="lg:col-span-5 space-y-10">
@@ -77,21 +66,21 @@ export const LocationPage: React.FC = () => {
                 <MapPin className="w-3.5 h-3.5" />
                 <span>OUR LOCATION</span>
               </div>
-              {location.coordinatesVerified ? (
-                <div className="space-y-2 text-sm md:text-base text-[#1D201D]/80">
-                  {location.verifiedAddress && <p>{location.verifiedAddress}</p>}
-                  {location.latitude !== null && location.longitude !== null && (
-                    <p className="font-mono text-xs text-[#6C523B] tabular-nums">
-                      {location.latitude.toFixed(6)}, {location.longitude.toFixed(6)}
-                    </p>
-                  )}
-                </div>
-              ) : (
-                <p className="text-sm text-[#1D201D]/80 leading-[1.7]">
-                  Inside Amboseli National Park, 3 km from the park main gate. Exact camp pin and
-                  gate directions are shared directly when you enquire.
+              <div className="space-y-2 text-sm md:text-base text-[#1D201D]/80">
+                {location.verifiedAddress && <p>{location.verifiedAddress}</p>}
+                <p className="font-mono text-xs text-[#6C523B] tabular-nums notranslate" translate="no">
+                  {coords.lat.toFixed(6)}, {coords.lng.toFixed(6)}
                 </p>
-              )}
+                <a
+                  href={directionsHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-2 text-xs font-semibold tracking-[0.14em] uppercase text-[#1B3328] underline underline-offset-4 hover:text-[#6C523B] pt-1"
+                >
+                  <Navigation className="w-3.5 h-3.5 text-[#C5A267]" aria-hidden="true" />
+                  <span>Open Exact Pin in Google Maps</span>
+                </a>
+              </div>
             </div>
 
             <div className="border-t border-[#1D201D]/15 pt-6">

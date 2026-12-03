@@ -44,6 +44,7 @@ import {
   listReservationsForStaff,
   lookupGuestReservation,
   markPaymentUnderVerificationByStaff,
+  notifyCampOfBookingEnquiry,
   performCheckIn,
   performCheckOut,
   regenerateReservationDocumentsByStaff,
@@ -61,6 +62,11 @@ import {
   type ReservationServiceDeps,
 } from './server/reservationService.ts';
 import { fetchPartnerWebsiteMetadata } from './server/partnerMetadataService.ts';
+import {
+  getTranslationIntegrationStatus,
+  handleTranslateRequest,
+  type TranslationServiceDeps,
+} from './server/translationService.ts';
 
 const CANONICAL_SEO_ORIGIN = 'https://manjarowildlife.com';
 
@@ -153,7 +159,8 @@ function sendMethodNotAllowed(
 export function createApp(
   deps?: StaffAuthDeps,
   gbpDeps?: GbpServiceDeps,
-  reservationDeps?: ReservationServiceDeps
+  reservationDeps?: ReservationServiceDeps,
+  translationDeps?: TranslationServiceDeps
 ): express.Express {
   const effectiveGbpDeps: GbpServiceDeps = {
     auth: deps?.auth,
@@ -614,6 +621,16 @@ export function createApp(
         effectiveReservationDeps
       );
       res.status(201).json(result);
+    } catch (err) {
+      handleRouteError(res, err);
+    }
+  });
+
+  app.post('/api/enquiries/notify', async (req, res) => {
+    try {
+      const body = (req.body ?? {}) as Record<string, unknown>;
+      const delivery = await notifyCampOfBookingEnquiry(body, effectiveReservationDeps);
+      res.status(200).json({ ok: true, delivery });
     } catch (err) {
       handleRouteError(res, err);
     }
@@ -1081,6 +1098,28 @@ export function createApp(
       handleRouteError(res, err);
     }
   });
+
+  // Public Instant Multilingual Translation API (Server-side secrets only)
+  app.get('/api/translate/status', (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(getTranslationIntegrationStatus(translationDeps?.env));
+  });
+  app.all('/api/translate/status', (req, res) => sendMethodNotAllowed(req, res, ['GET']));
+
+  app.post('/api/translate', async (req, res) => {
+    try {
+      const result = await handleTranslateRequest(
+        (req.body ?? {}) as Record<string, unknown>,
+        resolveClientIp(req),
+        translationDeps
+      );
+      res.setHeader('Cache-Control', 'no-store');
+      res.json(result);
+    } catch (err) {
+      handleRouteError(res, err);
+    }
+  });
+  app.all('/api/translate', (req, res) => sendMethodNotAllowed(req, res, ['POST']));
 
   app.all('/api/*', (_req, res) => {
     res.status(404).json({ error: 'API endpoint not found.', code: 'NOT_FOUND' });

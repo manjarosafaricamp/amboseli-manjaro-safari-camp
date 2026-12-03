@@ -7,8 +7,12 @@ import {
   ChevronLeft,
   ChevronRight,
   Compass,
+  ExternalLink,
+  Mail,
   MapPin,
   MessageCircle,
+  Mountain,
+  Phone,
   Tent,
   Utensils,
 } from 'lucide-react';
@@ -22,6 +26,7 @@ import { sanitizeMediaUrl } from '../lib/firebase';
 import { mergeUniquePhotoUrls } from '../lib/imageUpload';
 import { parseVideoSource } from '../lib/mediaUrls';
 import { buildWhatsAppUrl } from '../lib/whatsapp';
+import { resolveCampMapsHref } from '../components/AmboseliMap';
 import { SafeImage } from '../components/SafeImage';
 import { TravelPartnersSection } from '../components/TravelPartnersSection';
 import { GuestReviewsSection } from '../components/GuestReviewsSection';
@@ -44,6 +49,7 @@ export const HomePage: React.FC = () => {
   } = useCampData();
 
   const whatsappHref = buildWhatsAppUrl(contact.whatsappNumber);
+  const campMapsHref = resolveCampMapsHref(location);
   const prefersReducedMotion = useReducedMotion();
   const [videoFailed, setVideoFailed] = useState(false);
   const heroVideoRef = useRef<HTMLVideoElement>(null);
@@ -388,7 +394,10 @@ export const HomePage: React.FC = () => {
             <p className="text-xs md:text-[13px] font-medium tracking-[0.26em] uppercase text-[#C5A267] mb-3">
               {hero.eyebrowLabel || 'GAME LODGE & CAMPING SITE'}
             </p>
-            <h1 className="font-serif font-normal text-[clamp(2.5rem,5.5vw,4.6rem)] leading-[1.03] tracking-[0.04em] uppercase text-[#F6F3EC] text-balance mb-3.5">
+            <h1
+              translate="no"
+              className="notranslate font-serif font-normal text-[clamp(2.5rem,5.5vw,4.6rem)] leading-[1.03] tracking-[0.04em] uppercase text-[#F6F3EC] text-balance mb-3.5"
+            >
               {hero.headline || 'AMBOSELI MANJARO'}
             </h1>
             <p className="font-serif text-xl md:text-[1.75rem] text-[#F6F3EC]/95 leading-[1.35] max-w-2xl mb-2.5">
@@ -441,6 +450,108 @@ export const HomePage: React.FC = () => {
               </p>
             )}
           </motion.div>
+        </div>
+      </section>
+
+      {/* 1b. Concise Camp Highlights Strip */}
+      <section
+        aria-label="Camp highlights"
+        className="bg-[#1B3328] text-[#F6F3EC] border-b border-[#C5A267]/25"
+      >
+        <div className="max-w-[1440px] mx-auto px-6 md:px-12 py-6 md:py-7">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
+            <a
+              href={campMapsHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="group p-3.5 bg-[#11211A]/55 border border-[#C5A267]/25 hover:border-[#C5A267] transition-colors flex items-start gap-3"
+            >
+              <MapPin className="w-4 h-4 text-[#C5A267] shrink-0 mt-0.5" aria-hidden="true" />
+              <div className="min-w-0">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#C5A267]">
+                  Inside Amboseli
+                </p>
+                <p className="text-xs text-[#E8DFCE]/85 mt-0.5 leading-snug">
+                  3 km from main gate · Open Google Maps
+                </p>
+              </div>
+            </a>
+
+            <Link
+              to="/accommodation"
+              className="group p-3.5 bg-[#11211A]/40 border border-[#F6F3EC]/12 hover:border-[#C5A267]/70 transition-colors flex items-start gap-3"
+            >
+              <BedDouble className="w-4 h-4 text-[#C5A267] shrink-0 mt-0.5" aria-hidden="true" />
+              <div className="min-w-0">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#F6F3EC]">
+                  Game Lodge
+                </p>
+                <p className="text-xs text-[#E8DFCE]/80 mt-0.5 leading-snug">
+                  En-suite rooms &amp; tented suites
+                </p>
+              </div>
+            </Link>
+
+            <Link
+              to="/camping"
+              className="group p-3.5 bg-[#11211A]/40 border border-[#F6F3EC]/12 hover:border-[#C5A267]/70 transition-colors flex items-start gap-3"
+            >
+              <Tent className="w-4 h-4 text-[#C5A267] shrink-0 mt-0.5" aria-hidden="true" />
+              <div className="min-w-0">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#F6F3EC]">
+                  Camping Site
+                </p>
+                <p className="text-xs text-[#E8DFCE]/80 mt-0.5 leading-snug">
+                  Designated pitches &amp; overland grounds
+                </p>
+              </div>
+            </Link>
+
+            <Link
+              to="/dining"
+              className="group p-3.5 bg-[#11211A]/40 border border-[#F6F3EC]/12 hover:border-[#C5A267]/70 transition-colors flex items-start gap-3"
+            >
+              <Utensils className="w-4 h-4 text-[#C5A267] shrink-0 mt-0.5" aria-hidden="true" />
+              <div className="min-w-0">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#F6F3EC]">
+                  Viewing Deck
+                </p>
+                <p className="text-xs text-[#E8DFCE]/80 mt-0.5 leading-snug">
+                  Camp dining &amp; sunset deck evenings
+                </p>
+              </div>
+            </Link>
+
+            <Link
+              to="/location"
+              className="group p-3.5 bg-[#11211A]/40 border border-[#F6F3EC]/12 hover:border-[#C5A267]/70 transition-colors flex items-start gap-3"
+            >
+              <Mountain className="w-4 h-4 text-[#C5A267] shrink-0 mt-0.5" aria-hidden="true" />
+              <div className="min-w-0">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#F6F3EC]">
+                  Kilimanjaro Views
+                </p>
+                <p className="text-xs text-[#E8DFCE]/80 mt-0.5 leading-snug">
+                  Mountain backdrop from within camp
+                </p>
+              </div>
+            </Link>
+
+            <Link
+              to="/experiences"
+              className="group p-3.5 bg-[#11211A]/40 border border-[#F6F3EC]/12 hover:border-[#C5A267]/70 transition-colors flex items-start gap-3"
+            >
+              <Compass className="w-4 h-4 text-[#C5A267] shrink-0 mt-0.5" aria-hidden="true" />
+              <div className="min-w-0">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#F6F3EC]">
+                  Wildlife &amp; Safaris
+                </p>
+                <p className="text-xs text-[#E8DFCE]/80 mt-0.5 leading-snug">
+                  Guided drives &amp; sightings near camp
+                </p>
+              </div>
+            </Link>
+          </div>
         </div>
       </section>
 
@@ -563,7 +674,10 @@ export const HomePage: React.FC = () => {
                       <BedDouble className="w-3.5 h-3.5" aria-hidden="true" />
                       <span>01 · Lodge &amp; Suites</span>
                     </span>
-                    <span className="font-mono font-semibold text-[#1B3328] tabular-nums">
+                    <span
+                      translate="no"
+                      className="notranslate font-mono font-semibold text-[#1B3328] tabular-nums"
+                    >
                       {accommodationPreviewRate}
                     </span>
                   </div>
@@ -572,6 +686,30 @@ export const HomePage: React.FC = () => {
                     Lodge rooms and tented accommodation inside Amboseli National Park, 3 km from
                     the main gate.
                   </p>
+                  {publishedAccommodations.length > 0 && (
+                    <ul className="pt-2 border-t border-[#1D201D]/8 space-y-1.5 text-xs">
+                      {publishedAccommodations.slice(0, 3).map((suite) => {
+                        const label =
+                          typeof suite.nightlyRate === 'number' && suite.nightlyRate > 0
+                            ? `${suite.currency || 'USD'} ${suite.nightlyRate.toLocaleString()}/night`
+                            : suite.priceDisplay?.trim() || 'Rates on request';
+                        return (
+                          <li
+                            key={suite.id}
+                            className="flex items-center justify-between gap-2 text-[#1D201D]/80"
+                          >
+                            <span className="truncate">{suite.name}</span>
+                            <span
+                              translate="no"
+                              className="notranslate font-mono font-semibold text-[#1B3328] shrink-0 tabular-nums"
+                            >
+                              {label}
+                            </span>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
                 </div>
               </div>
               <div className="px-6 pb-6 pt-2 flex items-center justify-between gap-3 border-t border-[#1D201D]/8 mx-6 px-0 mt-2">
@@ -581,6 +719,12 @@ export const HomePage: React.FC = () => {
                 >
                   <span>Accommodation Rates</span>
                   <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                </Link>
+                <Link
+                  to="/reserve"
+                  className="text-[11px] font-medium tracking-[0.14em] uppercase text-[#6C523B] hover:text-[#1B3328] pt-3"
+                >
+                  Book Now
                 </Link>
               </div>
             </article>
@@ -602,7 +746,10 @@ export const HomePage: React.FC = () => {
                       <Tent className="w-3.5 h-3.5" aria-hidden="true" />
                       <span>02 · Camping Site</span>
                     </span>
-                    <span className="font-mono font-semibold text-[#1B3328] tabular-nums">
+                    <span
+                      translate="no"
+                      className="notranslate font-mono font-semibold text-[#1B3328] tabular-nums"
+                    >
                       {campingPreviewRate}
                     </span>
                   </div>
@@ -611,6 +758,31 @@ export const HomePage: React.FC = () => {
                     Designated camp pitches and overland site facilities inside the park with Mount
                     Kilimanjaro views.
                   </p>
+                  {publishedCampingRates.length > 0 && (
+                    <ul className="pt-2 border-t border-[#1D201D]/8 space-y-1.5 text-xs">
+                      {publishedCampingRates.slice(0, 3).map((camp) => {
+                        const label =
+                          camp.rateDisplay?.trim() ||
+                          (typeof camp.nightlyRate === 'number' && camp.nightlyRate > 0
+                            ? `${camp.currency || 'USD'} ${camp.nightlyRate.toLocaleString()}/night`
+                            : 'Rates on request');
+                        return (
+                          <li
+                            key={camp.id}
+                            className="flex items-center justify-between gap-2 text-[#1D201D]/80"
+                          >
+                            <span className="truncate">{camp.name}</span>
+                            <span
+                              translate="no"
+                              className="notranslate font-mono font-semibold text-[#1B3328] shrink-0 tabular-nums"
+                            >
+                              {label}
+                            </span>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
                 </div>
               </div>
               <div className="px-6 pb-6 pt-2 flex items-center justify-between gap-3 border-t border-[#1D201D]/8 mx-6 px-0 mt-2">
@@ -620,6 +792,12 @@ export const HomePage: React.FC = () => {
                 >
                   <span>Camping Rates</span>
                   <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                </Link>
+                <Link
+                  to="/contact?suite=Camping"
+                  className="text-[11px] font-medium tracking-[0.14em] uppercase text-[#6C523B] hover:text-[#1B3328] pt-3"
+                >
+                  Enquire
                 </Link>
               </div>
             </article>
@@ -641,7 +819,10 @@ export const HomePage: React.FC = () => {
                       <Compass className="w-3.5 h-3.5" aria-hidden="true" />
                       <span>03 · Game Drives</span>
                     </span>
-                    <span className="font-mono font-semibold text-[#1B3328] tabular-nums">
+                    <span
+                      translate="no"
+                      className="notranslate font-mono font-semibold text-[#1B3328] tabular-nums"
+                    >
                       {packagePreviewRate}
                     </span>
                   </div>
@@ -650,6 +831,31 @@ export const HomePage: React.FC = () => {
                     Multi-day stays, guided Amboseli wildlife drives, and birdwatching excursions
                     arranged from camp.
                   </p>
+                  {publishedSafariPackages.length > 0 && (
+                    <ul className="pt-2 border-t border-[#1D201D]/8 space-y-1.5 text-xs">
+                      {publishedSafariPackages.slice(0, 3).map((pkg) => {
+                        const label =
+                          pkg.rateDisplay?.trim() ||
+                          (typeof pkg.packageRate === 'number' && pkg.packageRate > 0
+                            ? `${pkg.currency || 'USD'} ${pkg.packageRate.toLocaleString()}`
+                            : 'Rates on request');
+                        return (
+                          <li
+                            key={pkg.id}
+                            className="flex items-center justify-between gap-2 text-[#1D201D]/80"
+                          >
+                            <span className="truncate">{pkg.name}</span>
+                            <span
+                              translate="no"
+                              className="notranslate font-mono font-semibold text-[#1B3328] shrink-0 tabular-nums"
+                            >
+                              {label}
+                            </span>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
                 </div>
               </div>
               <div className="px-6 pb-6 pt-2 flex items-center justify-between gap-3 border-t border-[#1D201D]/8 mx-6 px-0 mt-2">
@@ -659,6 +865,12 @@ export const HomePage: React.FC = () => {
                 >
                   <span>Safari Packages</span>
                   <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                </Link>
+                <Link
+                  to="/contact?suite=Safari+Package"
+                  className="text-[11px] font-medium tracking-[0.14em] uppercase text-[#6C523B] hover:text-[#1B3328] pt-3"
+                >
+                  Request Quote
                 </Link>
               </div>
             </article>
@@ -726,7 +938,10 @@ export const HomePage: React.FC = () => {
                         <span>· {featuredAccommodations[0].capacityChildren} Children</span>
                       )}
                       {featuredAccommodations[0].priceDisplay && (
-                        <span className="font-mono font-semibold text-[#1B3328]">
+                        <span
+                          translate="no"
+                          className="notranslate font-mono font-semibold text-[#1B3328]"
+                        >
                           · {featuredAccommodations[0].priceDisplay}
                         </span>
                       )}
@@ -773,7 +988,10 @@ export const HomePage: React.FC = () => {
                           <span>· {suite.capacityChildren} Children</span>
                         )}
                         {suite.priceDisplay && (
-                          <span className="font-mono font-semibold text-[#1B3328]">
+                          <span
+                            translate="no"
+                            className="notranslate font-mono font-semibold text-[#1B3328]"
+                          >
                             · {suite.priceDisplay}
                           </span>
                         )}
@@ -996,9 +1214,9 @@ export const HomePage: React.FC = () => {
       {/* 7. Guest Reviews Preview (with Read More / Read Less) */}
       <GuestReviewsSection mode="compact" />
 
-      {/* 8. Direct Booking Enquiry Call to Action */}
+      {/* 8. Direct Booking, Contact Channels & Directions */}
       <section className="py-16 md:py-22 bg-[#1B3328] text-[#F6F3EC]">
-        <div className="max-w-4xl mx-auto px-6 text-center">
+        <div className="max-w-5xl mx-auto px-6 text-center">
           <div className="w-12 h-px bg-[#C5A267]/50 mx-auto mb-6" aria-hidden="true" />
           <p className="text-xs font-medium tracking-[0.26em] uppercase text-[#C5A267] mb-3">
             {pageCopy.homeCtaEyebrow || 'AMBOSELI MANJARO – GAME LODGE & CAMPING SITE'}
@@ -1010,7 +1228,8 @@ export const HomePage: React.FC = () => {
             {pageCopy.homeCtaBody ||
               'Inside Amboseli National Park, 3 km from the park main gate. Send your preferred travel dates to enquire directly.'}
           </p>
-          <div className="flex flex-wrap items-center justify-center gap-4">
+
+          <div className="flex flex-wrap items-center justify-center gap-4 mb-10">
             <Link
               to="/reserve"
               className="inline-flex items-center justify-center px-7 py-3.5 bg-[#C5A267] text-[#11211A] text-xs font-semibold tracking-[0.18em] uppercase hover:bg-[#D7B882] transition-colors whitespace-nowrap"
@@ -1034,6 +1253,75 @@ export const HomePage: React.FC = () => {
                 <span>WhatsApp</span>
               </a>
             )}
+          </div>
+
+          {/* Direct Channels Bar: Email, Phone, Official Location & Google Maps Directions */}
+          <div className="pt-8 border-t border-[#C5A267]/25 grid grid-cols-1 md:grid-cols-3 gap-4 text-left">
+            <a
+              href={`mailto:${contact.officialEmail}`}
+              className="p-4 bg-[#11211A]/60 border border-[#F6F3EC]/12 hover:border-[#C5A267] transition-colors flex items-start gap-3"
+            >
+              <Mail className="w-4 h-4 text-[#C5A267] shrink-0 mt-0.5" aria-hidden="true" />
+              <div className="min-w-0">
+                <p className="text-[10px] tracking-[0.18em] uppercase text-[#C5A267] mb-0.5">
+                  Official Contact Email
+                </p>
+                <p
+                  translate="no"
+                  className="notranslate text-xs sm:text-sm text-[#F6F3EC] font-medium truncate"
+                >
+                  {contact.officialEmail}
+                </p>
+              </div>
+            </a>
+
+            <div className="p-4 bg-[#11211A]/60 border border-[#F6F3EC]/12 flex items-start gap-3">
+              <Phone className="w-4 h-4 text-[#C5A267] shrink-0 mt-0.5" aria-hidden="true" />
+              <div className="min-w-0">
+                <p className="text-[10px] tracking-[0.18em] uppercase text-[#C5A267] mb-0.5">
+                  Camp Desk &amp; Booking Check
+                </p>
+                {contact.officialPhone ? (
+                  <a
+                    href={`tel:${contact.officialPhone.replace(/\s+/g, '')}`}
+                    translate="no"
+                    className="notranslate text-xs sm:text-sm text-[#F6F3EC] font-medium hover:text-[#C5A267]"
+                  >
+                    {contact.officialPhone}
+                  </a>
+                ) : (
+                  <Link
+                    to="/booking/track"
+                    className="text-xs sm:text-sm text-[#E8DFCE]/90 hover:text-[#C5A267] underline underline-offset-4"
+                  >
+                    Check Reservation Status
+                  </Link>
+                )}
+              </div>
+            </div>
+
+            <a
+              href={campMapsHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="p-4 bg-[#11211A]/60 border border-[#C5A267]/35 hover:border-[#C5A267] transition-colors flex items-start justify-between gap-3 group"
+            >
+              <div className="flex items-start gap-3 min-w-0">
+                <MapPin className="w-4 h-4 text-[#C5A267] shrink-0 mt-0.5" aria-hidden="true" />
+                <div className="min-w-0">
+                  <p className="text-[10px] tracking-[0.18em] uppercase text-[#C5A267] mb-0.5">
+                    Exact Camp Location
+                  </p>
+                  <p className="text-xs sm:text-sm text-[#F6F3EC] font-medium">
+                    Get Directions in Google Maps
+                  </p>
+                </div>
+              </div>
+              <ExternalLink
+                className="w-4 h-4 text-[#C5A267] shrink-0 mt-0.5 group-hover:translate-x-0.5 transition-transform"
+                aria-hidden="true"
+              />
+            </a>
           </div>
         </div>
       </section>

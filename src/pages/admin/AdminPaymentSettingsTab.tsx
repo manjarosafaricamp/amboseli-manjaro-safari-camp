@@ -46,7 +46,7 @@ const CHARGE_TYPE_LABELS: Record<ChargeCalculationType, string> = {
 const DEFAULT_PDF_CONTACT: BookingPdfContactConfig = {
   businessName: 'AMBOSELI MANJARO – Game Lodge & Camping Site',
   secondaryBrand: 'Manjaro Wildlife Eco Camp',
-  email: 'manjarowildlife@gmail.com',
+  email: 'info@manjarowildlife.com',
   phone: '',
   whatsapp: '',
   website: 'manjarowildlife.com',
@@ -112,9 +112,17 @@ export const AdminPaymentSettingsTab: React.FC = () => {
         fetchAdminPaymentSettingsBundle(user),
         fetchAdminReservations(user, {}),
       ]);
+      const loadedContact = bundle.settings.pdfContact || DEFAULT_PDF_CONTACT;
+      const normalizedPdfEmail =
+        loadedContact.email?.trim().toLowerCase() === 'manjarowildlife@gmail.com'
+          ? DEFAULT_PDF_CONTACT.email
+          : loadedContact.email || DEFAULT_PDF_CONTACT.email;
       setSettings({
         ...bundle.settings,
-        pdfContact: bundle.settings.pdfContact || DEFAULT_PDF_CONTACT,
+        pdfContact: {
+          ...loadedContact,
+          email: normalizedPdfEmail,
+        },
       });
       setIntegrations(bundle.integrations);
       setCurrenciesText(
@@ -902,6 +910,7 @@ export const AdminPaymentSettingsTab: React.FC = () => {
                   maxLength={160}
                   value={pdfContact.email}
                   onChange={(e) => updatePdfContact({ email: e.target.value })}
+                  placeholder="info@manjarowildlife.com"
                   className="w-full px-3 py-2 bg-white border border-[#1D201D]/15 text-xs"
                 />
               </div>

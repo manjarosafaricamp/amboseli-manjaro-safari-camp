@@ -267,16 +267,21 @@ export const DEFAULT_OUR_CAMP: OurCampContent = {
     'Around 70% chance of spotting at least one of these less-seen animals during your stay:',
 };
 
+export const OFFICIAL_CAMP_MAPS_URL = 'https://maps.app.goo.gl/xxoKzDMUZTGYNUCm8?g_st=aw';
+export const OFFICIAL_CAMP_LATITUDE = -2.7428214;
+export const OFFICIAL_CAMP_LONGITUDE = 37.3807833;
+
 export const DEFAULT_LOCATION: LocationContent = {
   eyebrowLabel: 'OUR LOCATION · AMBOSELI MANJARO',
   regionName: 'Inside Amboseli National Park, Kenya',
   regionDescription: 'Inside Amboseli National Park · 3 km from the park main gate.',
-  verifiedAddress: '',
-  latitude: -2.6527,
-  longitude: 37.2606,
-  coordinatesVerified: false,
+  verifiedAddress: 'AMBOSELI MANJARO — Game Lodge & Camping Site, Amboseli, Kenya',
+  latitude: OFFICIAL_CAMP_LATITUDE,
+  longitude: OFFICIAL_CAMP_LONGITUDE,
+  coordinatesVerified: true,
+  mapsUrl: OFFICIAL_CAMP_MAPS_URL,
   directionsText:
-    'Amboseli Manjaro is inside Amboseli National Park, 3 km from the park main gate. Detailed gate and road directions are sent directly when you enquire.',
+    'Amboseli Manjaro is inside Amboseli National Park, 3 km from the park main gate. Use the official Google Maps link for exact turn-by-turn navigation to the camp entrance.',
   nearbyAttractions: [
     'Inside Amboseli National Park · 3 km from the park main gate',
     'Mount Kilimanjaro is in full view from within the camp',
@@ -301,7 +306,7 @@ export const DEFAULT_CONTACT: ContactContent = {
     'Enquiries are reviewed personally by camp management prior to reservation confirmation.',
   officialPhone: '',
   whatsappNumber: '',
-  officialEmail: 'manjarowildlife@gmail.com',
+  officialEmail: 'info@manjarowildlife.com',
   reservationHours: 'Monday – Sunday · 07:00 – 20:00 EAT',
   responseNote:
     'Send your travel dates or message Amboseli Manjaro directly to check lodge or camping availability.',

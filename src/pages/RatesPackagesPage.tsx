@@ -176,7 +176,10 @@ export const RatesPackagesPage: React.FC = () => {
                           <td className="py-5 px-6 align-top text-xs text-[#1D201D]/75 max-w-sm">
                             {highlights || suite.description}
                           </td>
-                          <td className="py-5 px-6 align-top font-mono text-sm font-semibold text-[#1B3328] tabular-nums whitespace-nowrap">
+                          <td
+                            translate="no"
+                            className="notranslate py-5 px-6 align-top font-mono text-sm font-semibold text-[#1B3328] tabular-nums whitespace-nowrap"
+                          >
                             {rateText}
                           </td>
                           <td className="py-5 px-6 align-top text-right whitespace-nowrap">
@@ -223,7 +226,10 @@ export const RatesPackagesPage: React.FC = () => {
                             <p className="text-xs text-[#6C523B]">{suite.subtitle}</p>
                           )}
                         </div>
-                        <span className="font-mono text-xs font-semibold text-[#1B3328] tabular-nums shrink-0">
+                        <span
+                          translate="no"
+                          className="notranslate font-mono text-xs font-semibold text-[#1B3328] tabular-nums shrink-0"
+                        >
                           {rateText}
                         </span>
                       </div>
@@ -316,7 +322,10 @@ export const RatesPackagesPage: React.FC = () => {
                         <td className="py-5 px-6 align-top text-xs text-[#1D201D]/80 max-w-sm">
                           {item.included || 'Designated camp pitch with access to camp grounds'}
                         </td>
-                        <td className="py-5 px-6 align-top font-mono text-sm font-semibold text-[#1B3328] tabular-nums whitespace-nowrap">
+                        <td
+                          translate="no"
+                          className="notranslate py-5 px-6 align-top font-mono text-sm font-semibold text-[#1B3328] tabular-nums whitespace-nowrap"
+                        >
                           {formatCampingRate(item)}
                         </td>
                         <td className="py-5 px-6 align-top text-xs text-[#1D201D]/70 max-w-xs">
@@ -345,7 +354,10 @@ export const RatesPackagesPage: React.FC = () => {
                   >
                     <div className="flex items-start justify-between gap-3">
                       <h3 className="font-serif text-2xl text-[#1B3328]">{item.name}</h3>
-                      <span className="font-mono text-xs font-semibold text-[#1B3328] tabular-nums shrink-0">
+                      <span
+                        translate="no"
+                        className="notranslate font-mono text-xs font-semibold text-[#1B3328] tabular-nums shrink-0"
+                      >
                         {formatCampingRate(item)}
                       </span>
                     </div>
@@ -438,7 +450,10 @@ export const RatesPackagesPage: React.FC = () => {
                         <td className="py-5 px-6 align-top text-xs text-[#1D201D]/80 max-w-md">
                           {pkg.inclusions || 'Direct enquiry details provided upon request'}
                         </td>
-                        <td className="py-5 px-6 align-top font-mono text-sm font-semibold text-[#1B3328] tabular-nums whitespace-nowrap">
+                        <td
+                          translate="no"
+                          className="notranslate py-5 px-6 align-top font-mono text-sm font-semibold text-[#1B3328] tabular-nums whitespace-nowrap"
+                        >
                           {formatPackageRate(pkg)}
                         </td>
                         <td className="py-5 px-6 align-top text-right whitespace-nowrap">
@@ -469,7 +484,10 @@ export const RatesPackagesPage: React.FC = () => {
                           {pkg.duration}
                         </p>
                       </div>
-                      <span className="font-mono text-xs font-semibold text-[#1B3328] tabular-nums shrink-0">
+                      <span
+                        translate="no"
+                        className="notranslate font-mono text-xs font-semibold text-[#1B3328] tabular-nums shrink-0"
+                      >
                         {formatPackageRate(pkg)}
                       </span>
                     </div>

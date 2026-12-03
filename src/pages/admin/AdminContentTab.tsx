@@ -2049,6 +2049,20 @@ export const AdminContentTab: React.FC = () => {
                 className="w-full px-3.5 py-2.5 bg-[#F6F3EC] border border-[#1D201D]/15 text-sm font-mono tabular-nums"
               />
             </div>
+            <div className="md:col-span-2">
+              <label className="block text-xs uppercase tracking-wider text-[#6C523B] mb-1.5">
+                Official Google Maps Share Link (Get Directions Target)
+              </label>
+              <input
+                type="url"
+                value={locationDraft.mapsUrl || ''}
+                onChange={(e) =>
+                  setLocationDraft({ ...locationDraft, mapsUrl: e.target.value })
+                }
+                placeholder="https://maps.app.goo.gl/xxoKzDMUZTGYNUCm8?g_st=aw"
+                className="w-full px-3.5 py-2.5 bg-[#F6F3EC] border border-[#1D201D]/15 text-sm font-mono"
+              />
+            </div>
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start pt-2 border-t border-[#1D201D]/10">
@@ -2379,6 +2393,7 @@ export const AdminContentTab: React.FC = () => {
                 onChange={(e) =>
                   setContactDraft({ ...contactDraft, officialEmail: e.target.value })
                 }
+                placeholder="info@manjarowildlife.com"
                 className="w-full px-3.5 py-2.5 bg-[#F6F3EC] border border-[#1D201D]/15 text-sm"
               />
             </div>

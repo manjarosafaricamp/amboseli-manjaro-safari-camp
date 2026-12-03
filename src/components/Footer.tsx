@@ -1,32 +1,61 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { MessageCircle } from 'lucide-react';
+import { MapPin, MessageCircle, Navigation } from 'lucide-react';
 import { useCampData } from '../contexts/CampDataContext';
+import { resolveCampMapsHref } from './AmboseliMap';
 import { buildWhatsAppUrl } from '../lib/whatsapp';
 
 export const Footer: React.FC = () => {
   const { contact, location, footer } = useCampData();
   const whatsappHref = buildWhatsAppUrl(contact.whatsappNumber);
+  const mapsHref = resolveCampMapsHref(location);
 
   return (
     <footer className="bg-[#11211A] text-[#E8E1D3] border-t border-[#C5A267]/20">
       <div className="max-w-[1440px] mx-auto px-6 md:px-12 py-12 md:py-16">
         <div className="grid grid-cols-1 md:grid-cols-12 gap-10 pb-10 border-b border-[#E8E1D3]/10">
           <div className="md:col-span-5 space-y-4">
-            <p className="font-serif text-2xl md:text-3xl tracking-[0.08em] uppercase text-[#F6F3EC]">
+            <p
+              translate="no"
+              className="font-serif text-2xl md:text-3xl tracking-[0.08em] uppercase text-[#F6F3EC] notranslate"
+            >
               {footer.brandTitle || 'AMBOSELI MANJARO'}
             </p>
-            <p className="text-xs tracking-[0.2em] uppercase text-[#C5A267]">
+            <p
+              translate="no"
+              className="text-xs tracking-[0.2em] uppercase text-[#C5A267] notranslate"
+            >
               {footer.brandSubtitle || 'Game Lodge & Camping Site'}
             </p>
             {footer.secondaryBrand && (
-              <p className="text-xs tracking-[0.18em] uppercase text-[#E8E1D3]/70">
+              <p
+                translate="no"
+                className="text-xs tracking-[0.18em] uppercase text-[#E8E1D3]/70 notranslate"
+              >
                 {footer.secondaryBrand}
               </p>
             )}
             <p className="text-sm text-[#E8E1D3]/75 max-w-md leading-relaxed pt-2">
               {location.regionDescription}
             </p>
+            <div className="pt-1 flex flex-wrap items-center gap-4 text-xs">
+              <a
+                href={mapsHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 text-[#C5A267] hover:text-[#F6F3EC] underline underline-offset-4 transition-colors"
+              >
+                <Navigation className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Get Directions on Google Maps</span>
+              </a>
+              <Link
+                to="/location"
+                className="inline-flex items-center gap-1.5 text-[#E8E1D3]/80 hover:text-[#F6F3EC] transition-colors"
+              >
+                <MapPin className="w-3.5 h-3.5 text-[#C5A267]" aria-hidden="true" />
+                <span>View Location Map</span>
+              </Link>
+            </div>
           </div>
 
           <div className="md:col-span-3 space-y-3">
@@ -53,7 +82,8 @@ export const Footer: React.FC = () => {
                 <span className="text-[#E8E1D3]/50 mr-2">Email:</span>
                 <a
                   href={`mailto:${contact.officialEmail}`}
-                  className="hover:text-[#F6F3EC] underline decoration-[#C5A267]/40 underline-offset-4"
+                  translate="no"
+                  className="hover:text-[#F6F3EC] underline decoration-[#C5A267]/40 underline-offset-4 notranslate"
                 >
                   {contact.officialEmail}
                 </a>
@@ -61,7 +91,11 @@ export const Footer: React.FC = () => {
               {contact.officialPhone && (
                 <p>
                   <span className="text-[#E8E1D3]/50 mr-2">Telephone:</span>
-                  <a href={`tel:${contact.officialPhone}`} className="hover:text-[#F6F3EC]">
+                  <a
+                    href={`tel:${contact.officialPhone}`}
+                    translate="no"
+                    className="hover:text-[#F6F3EC] notranslate tabular-nums"
+                  >
                     {contact.officialPhone}
                   </a>
                 </p>
@@ -73,7 +107,8 @@ export const Footer: React.FC = () => {
                     href={whatsappHref}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="hover:text-[#F6F3EC] underline decoration-[#C5A267]/40 underline-offset-4"
+                    translate="no"
+                    className="hover:text-[#F6F3EC] underline decoration-[#C5A267]/40 underline-offset-4 notranslate tabular-nums"
                   >
                     {contact.whatsappNumber}
                   </a>
@@ -98,6 +133,15 @@ export const Footer: React.FC = () => {
                 >
                   Booking Enquiry
                 </Link>
+                <a
+                  href={mapsHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 px-5 py-2.5 border border-[#E8E1D3]/35 text-xs tracking-[0.16em] uppercase text-[#F6F3EC] hover:border-[#C5A267] hover:text-[#C5A267] transition-colors"
+                >
+                  <Navigation className="w-3.5 h-3.5 text-[#C5A267]" aria-hidden="true" />
+                  <span>Get Directions</span>
+                </a>
                 {whatsappHref && (
                   <a
                     href={whatsappHref}
@@ -116,9 +160,15 @@ export const Footer: React.FC = () => {
 
         <div className="pt-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs text-[#E8E1D3]/55">
           <p>
-            © {new Date().getFullYear()}{' '}
-            {footer.copyrightNotice ||
-              'AMBOSELI MANJARO – Game Lodge & Camping Site · Manjaro Wildlife Eco Camp.'}
+            © <span className="notranslate" translate="no">{new Date().getFullYear()}</span>{' '}
+            <span className="notranslate" translate="no">
+              AMBOSELI MANJARO – Game Lodge &amp; Camping Site
+            </span>{' '}
+            ·{' '}
+            <span className="notranslate" translate="no">
+              Manjaro Wildlife Eco Camp
+            </span>
+            .
           </p>
           <div className="flex items-center gap-6">
             {footer.bottomLinks.map((item, idx) => (

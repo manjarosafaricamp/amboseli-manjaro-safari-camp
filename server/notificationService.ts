@@ -28,6 +28,7 @@ export interface EmailAttachmentPayload {
 
 export interface EmailDispatchPayload {
   to: string;
+  replyTo?: string;
   subject: string;
   text: string;
   html: string;
@@ -104,8 +105,9 @@ export async function dispatchEmailViaConfiguredProvider(
   const resendFrom = (
     process.env.RESEND_FROM ||
     process.env.SMTP_FROM ||
-    'AMBOSELI MANJARO <manjarowildlife@gmail.com>'
+    'AMBOSELI MANJARO <info@manjarowildlife.com>'
   ).trim();
+  const replyToCheck = payload.replyTo ? validateEmailAddress(payload.replyTo) : null;
   if (resendKey) {
     try {
       const fetchImpl = hooks?.fetchImpl ?? fetch;
@@ -118,6 +120,7 @@ export async function dispatchEmailViaConfiguredProvider(
         body: JSON.stringify({
           from: resendFrom,
           to: [emailCheck.normalized],
+          ...(replyToCheck?.valid ? { reply_to: replyToCheck.normalized } : {}),
           subject: payload.subject,
           text: payload.text,
           html: payload.html,
@@ -161,7 +164,7 @@ export async function dispatchEmailViaConfiguredProvider(
     const smtpFrom = (
       process.env.SMTP_FROM ||
       smtpUser ||
-      'manjarowildlife@gmail.com'
+      'info@manjarowildlife.com'
     ).trim();
 
     try {
@@ -175,6 +178,7 @@ export async function dispatchEmailViaConfiguredProvider(
       await transporter.sendMail({
         from: smtpFrom,
         to: emailCheck.normalized,
+        ...(replyToCheck?.valid ? { replyTo: replyToCheck.normalized } : {}),
         subject: payload.subject,
         text: payload.text,
         html: payload.html,
@@ -417,6 +421,12 @@ export async function dispatchConfirmedBookingNotifications(
         }
         <p>Verify your booking or download your Official Confirmation PDF anytime at:<br/>
         <a href="${escapeHtml(trackUrl)}" style="color: #1B3328; font-weight: bold;">${escapeHtml(trackUrl)}</a></p>
+        <p style="margin-top: 18px; padding-top: 14px; border-top: 1px solid #D7D0C3; font-size: 12px; color: #4A4A44;">
+          <strong>${escapeHtml(contact.businessName)}</strong><br/>
+          Email: <a href="mailto:${escapeHtml(contact.email)}" style="color: #1B3328;">${escapeHtml(contact.email)}</a>${
+            contact.phone ? ` &nbsp;|&nbsp; Tel: ${escapeHtml(contact.phone)}` : ''
+          }${contact.whatsapp ? ` &nbsp;|&nbsp; WhatsApp: ${escapeHtml(contact.whatsapp)}` : ''}
+        </p>
       </div>
     </div>
   `.trim();
@@ -448,6 +458,7 @@ export async function dispatchConfirmedBookingNotifications(
       ? dispatchEmailViaConfiguredProvider(
           {
             to: reservation.guestEmail,
+            replyTo: contact.email,
             subject,
             text: textBody,
             html: htmlBody,
@@ -499,9 +510,11 @@ export async function dispatchTrackingOtpNotification(
     );
   }
 
+  const contact = resolveCampDocumentContact();
   return dispatchEmailViaConfiguredProvider(
     {
       to: params.email,
+      replyTo: contact.email,
       subject: `AMBOSELI MANJARO — One-Time Verification Code (${params.reservationReference})`,
       text: [
         `Your one-time verification code to view booking ${params.reservationReference} is:`,
@@ -509,6 +522,8 @@ export async function dispatchTrackingOtpNotification(
         params.otpCode,
         '',
         `This code expires in ${params.expiresInMinutes} minutes. If you did not request this verification, you can safely ignore this message.`,
+        '',
+        `Camp Assistance: ${contact.email}`,
       ].join('\n'),
       html: `<div style="font-family: sans-serif; color: #1D201D; max-width: 520px; padding: 20px; background: #FAF8F3; border: 1px solid #D7D0C3;">
         <p style="font-size: 11px; letter-spacing: 0.16em; text-transform: uppercase; color: #6C523B;">AMBOSELI MANJARO</p>
@@ -516,7 +531,80 @@ export async function dispatchTrackingOtpNotification(
         <p>Enter this one-time code to access booking <strong>${params.reservationReference}</strong>:</p>
         <p style="font-family: monospace; font-size: 26px; font-weight: bold; letter-spacing: 0.2em; color: #1B3328; background: #EFEAE0; padding: 12px 16px; display: inline-block;">${params.otpCode}</p>
         <p style="font-size: 12px; color: #6C523B;">Expires in ${params.expiresInMinutes} minutes.</p>
+        <p style="font-size: 12px; color: #4A4A44; margin-top: 14px; border-top: 1px solid #D7D0C3; padding-top: 10px;">Questions? Contact <a href="mailto:${escapeHtml(contact.email)}" style="color: #1B3328;">${escapeHtml(contact.email)}</a></p>
       </div>`,
+    },
+    hooks
+  );
+}
+
+export interface BookingEnquiryNotificationInput {
+  enquiryReference?: string;
+  guestName: string;
+  email: string;
+  telephone: string;
+  arrivalDate: string;
+  departureDate: string;
+  adults: number;
+  children: number;
+  accommodationPreference?: string;
+  specialRequests?: string;
+}
+
+export async function dispatchBookingEnquiryNotification(
+  enquiry: BookingEnquiryNotificationInput,
+  hooks?: NotificationTransportHooks,
+  contactOverrides?: Partial<CampDocumentContactInfo>
+): Promise<ChannelDeliveryResult> {
+  const contact = resolveCampDocumentContact(contactOverrides);
+  const recipientCheck = validateEmailAddress(contact.email);
+  const targetEmail = recipientCheck.valid ? recipientCheck.normalized : 'info@manjarowildlife.com';
+  const refLabel = enquiry.enquiryReference?.trim() || 'Direct Web Enquiry';
+  const preference = enquiry.accommodationPreference?.trim() || 'Management Recommendation';
+  const requests = enquiry.specialRequests?.trim() || 'None provided';
+
+  const subject = `AMBOSELI MANJARO — New Stay Enquiry (${enquiry.guestName} · ${enquiry.arrivalDate} to ${enquiry.departureDate})`;
+  const textBody = [
+    `New stay enquiry received via AMBOSELI MANJARO website.`,
+    '',
+    `Enquiry Reference: ${refLabel}`,
+    `Guest Name: ${enquiry.guestName}`,
+    `Guest Email: ${enquiry.email}`,
+    `Telephone / WhatsApp: ${enquiry.telephone}`,
+    `Dates: ${enquiry.arrivalDate} to ${enquiry.departureDate}`,
+    `Party: ${enquiry.adults} Adult(s), ${enquiry.children} Child(ren)`,
+    `Accommodation Preference: ${preference}`,
+    `Special Requests: ${requests}`,
+    '',
+    `Reply directly to this email to respond to ${enquiry.guestName} (${enquiry.email}).`,
+  ].join('\n');
+
+  const htmlBody = `
+    <div style="font-family: Georgia, serif; color: #1D201D; max-width: 620px; margin: 0 auto; background: #FAF8F3; border: 1px solid #D7D0C3;">
+      <div style="background: #11211A; color: #F6F3EC; padding: 20px 24px; border-bottom: 3px solid #C5A267;">
+        <p style="margin: 0 0 4px; font-family: sans-serif; font-size: 11px; letter-spacing: 0.18em; color: #C5A267; text-transform: uppercase;">AMBOSELI MANJARO · STAY ENQUIRY</p>
+        <h2 style="margin: 0; font-size: 22px; font-weight: normal;">New Booking &amp; Availability Enquiry</h2>
+      </div>
+      <div style="padding: 22px 24px; font-family: sans-serif; font-size: 14px; line-height: 1.6;">
+        <p><strong>Reference:</strong> ${escapeHtml(refLabel)}<br/>
+        <strong>Guest Name:</strong> ${escapeHtml(enquiry.guestName)}<br/>
+        <strong>Guest Email:</strong> <a href="mailto:${escapeHtml(enquiry.email)}" style="color: #1B3328;">${escapeHtml(enquiry.email)}</a><br/>
+        <strong>Telephone / WhatsApp:</strong> ${escapeHtml(enquiry.telephone)}<br/>
+        <strong>Check-In / Check-Out:</strong> ${escapeHtml(enquiry.arrivalDate)} to ${escapeHtml(enquiry.departureDate)}<br/>
+        <strong>Party Size:</strong> ${enquiry.adults} Adult(s), ${enquiry.children} Child(ren)<br/>
+        <strong>Accommodation Preference:</strong> ${escapeHtml(preference)}</p>
+        <p><strong>Special Requests:</strong><br/>${escapeHtml(requests)}</p>
+      </div>
+    </div>
+  `.trim();
+
+  return dispatchEmailViaConfiguredProvider(
+    {
+      to: targetEmail,
+      replyTo: enquiry.email,
+      subject,
+      text: textBody,
+      html: htmlBody,
     },
     hooks
   );

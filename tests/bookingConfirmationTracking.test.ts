@@ -6,9 +6,15 @@ import os from 'node:os';
 import path from 'node:path';
 import type { DecodedIdToken } from 'firebase-admin/auth';
 import { createApp } from '../server.ts';
-import type { ReservationServiceDeps } from '../server/reservationService.ts';
+import {
+  DEFAULT_PAYMENT_SETTINGS,
+  type ReservationServiceDeps,
+} from '../server/reservationService.ts';
+import { resolveCampDocumentContact } from '../server/pdfService.ts';
 import { PRIMARY_OWNER_EMAIL } from '../server/staffAuthService.ts';
 import type { ChannelDeliveryResult } from '../server/notificationService.ts';
+import { DEFAULT_CONTACT } from '../src/lib/defaults.ts';
+import { normalizeSectionData } from '../src/lib/cmsNormalization.ts';
 
 process.env.MANJARO_DISABLE_LISTEN = '1';
 
@@ -103,6 +109,7 @@ async function runConfirmationAndTrackingTests() {
 
   const sentEmails: Array<{
     to: string;
+    replyTo?: string;
     subject: string;
     text: string;
     attachments?: Array<{ filename: string; content: Buffer; contentType: string }>;
@@ -137,6 +144,7 @@ async function runConfirmationAndTrackingTests() {
       }
       sentEmails.push({
         to: payload.to,
+        replyTo: payload.replyTo,
         subject: payload.subject,
         text: payload.text,
         attachments: payload.attachments,
@@ -1110,6 +1118,60 @@ async function runConfirmationAndTrackingTests() {
       'Notify Manjaro reservations desk 7 days before arrival.'
     );
     assert.equal(tracked3.reservation.guestEmail, undefined);
+
+    // 9. Official public contact email (info@manjarowildlife.com) across defaults, CMS normalization, PDF contact, and enquiry notifications
+    assert.equal(DEFAULT_CONTACT.officialEmail, 'info@manjarowildlife.com');
+    assert.equal(DEFAULT_PAYMENT_SETTINGS.pdfContact?.email, 'info@manjarowildlife.com');
+    assert.equal(resolveCampDocumentContact().email, 'info@manjarowildlife.com');
+    assert.equal(
+      normalizeSectionData('contact', { officialEmail: 'manjarowildlife@gmail.com' }).officialEmail,
+      'info@manjarowildlife.com'
+    );
+    assert.equal(sentEmails[0].replyTo, 'info@manjarowildlife.com');
+    assert.equal(sentEmails[sentEmails.length - 1].replyTo, 'bookings@amboselimanjari.example');
+
+    const freshDefaultSrv = await startTestServer({
+      dbPath: path.join(tmpDir, 'fresh-enquiry-default.db'),
+      evidenceDir: path.join(tmpDir, 'evidence-fresh-enquiry'),
+      trackingTokenSecret: 'test-tracking-hmac-secret-at-least-32-chars',
+      skipFirestoreMirror: true,
+      now: () => simulatedNowMs,
+      fetchImpl: (async () => new Response('{}', { status: 404 })) as typeof fetch,
+      auth: makeAuthMock(),
+      firestoreDb: makeFirestoreMock(),
+      sendEmail: deps.sendEmail,
+    });
+    try {
+      const enquiryNotifyRes = await fetch(`${freshDefaultSrv.baseUrl}/api/enquiries/notify`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          enquiryReference: 'enq_test_01',
+          guestName: 'Safari Traveller',
+          email: 'traveller@example.com',
+          telephone: '+254712345678',
+          arrivalDate: '2026-12-12',
+          departureDate: '2026-12-15',
+          adults: 2,
+          children: 0,
+          accommodationPreference: 'Luxury Tented Suite',
+          specialRequests: 'Airport transfer quote',
+        }),
+      });
+      assert.equal(enquiryNotifyRes.status, 200);
+      const enquiryNotifyData = (await enquiryNotifyRes.json()) as {
+        ok: boolean;
+        delivery: { status: string };
+      };
+      assert.equal(enquiryNotifyData.ok, true);
+      assert.equal(enquiryNotifyData.delivery.status, 'sent');
+      const enquiryEmailPayload = sentEmails[sentEmails.length - 1];
+      assert.equal(enquiryEmailPayload.to, 'info@manjarowildlife.com');
+      assert.equal(enquiryEmailPayload.replyTo, 'traveller@example.com');
+      assert.equal(enquiryEmailPayload.text.includes('enq_test_01'), true);
+    } finally {
+      await freshDefaultSrv.close();
+    }
 
     console.log(
       '✓ All Confirmation PDF, Receipt PDF, Email/SMS dispatch, AMJ-XXXX-XXXXXX, OTP tracking, masking, lockout, settings & cancellation invalidation tests passed'

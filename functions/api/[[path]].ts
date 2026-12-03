@@ -15,11 +15,16 @@ import {
   fetchPartnerWebsiteMetadataEdge,
   type EdgePartnerMetadataDeps,
 } from '../../server/edge/partnerMetadataEdge.ts';
+import {
+  getEdgeTranslationStatus,
+  handleEdgeTranslate,
+} from '../../server/edge/translationEdge.ts';
 
 export interface CloudflarePagesEnv {
   API_ORIGIN?: string;
   FIREBASE_PROJECT_ID?: string;
   FIRESTORE_DATABASE_ID?: string;
+  GEMINI_API_KEY?: string;
 }
 
 export interface CloudflarePagesContext {
@@ -31,6 +36,7 @@ export interface CloudflarePagesContext {
 export interface EdgeHandlerTestDeps {
   authDeps?: EdgeAuthDeps;
   metadataDeps?: EdgePartnerMetadataDeps;
+  translationFetchImpl?: typeof fetch;
 }
 
 const MAX_JSON_BYTES = 32 * 1024;
@@ -336,11 +342,51 @@ export async function handleCloudflareApiRequest(
       return buildJsonResponse(200, result);
     }
 
+    // 3b. Translation API (handles server-side Gemini API translation on Edge before proxy)
+    if (pathname === '/api/translate/status') {
+      if (method !== 'GET') {
+        return buildMethodNotAllowed(method, ['GET']);
+      }
+      return buildJsonResponse(200, getEdgeTranslationStatus(env));
+    }
+
+    if (pathname === '/api/translate') {
+      if (method !== 'POST') {
+        return buildMethodNotAllowed(method, ['POST']);
+      }
+      const edgeStatus = getEdgeTranslationStatus(env);
+      const proxyOriginForTranslate = resolveOptionalProxyOrigin(env?.API_ORIGIN, reqUrl);
+      if (!edgeStatus.configured && proxyOriginForTranslate) {
+        const fetchImpl = testDeps?.authDeps?.fetchImpl ?? fetch;
+        return await forwardToBackendOrigin(request, proxyOriginForTranslate, fetchImpl);
+      }
+      const body = await readJsonBodySafe(request);
+      const fetchImpl = testDeps?.translationFetchImpl ?? testDeps?.authDeps?.fetchImpl ?? fetch;
+      const result = await handleEdgeTranslate(body, env, fetchImpl);
+      return buildJsonResponse(200, result);
+    }
+
     // 4. Optional backend proxy if API_ORIGIN is configured
     const proxyOrigin = resolveOptionalProxyOrigin(env?.API_ORIGIN, reqUrl);
     if (proxyOrigin) {
       const fetchImpl = testDeps?.authDeps?.fetchImpl ?? fetch;
       return await forwardToBackendOrigin(request, proxyOrigin, fetchImpl);
+    }
+
+    if (pathname === '/api/enquiries/notify') {
+      if (method !== 'POST') {
+        return buildMethodNotAllowed(method, ['POST']);
+      }
+      await readJsonBodySafe(request);
+      return buildJsonResponse(200, {
+        ok: true,
+        delivery: {
+          status: 'unconfigured',
+          detail:
+            'Automated email provider is not configured on this static edge deployment.',
+          deliveredAt: null,
+        },
+      });
     }
 
     // 5. Staff mutation endpoints when running on static Cloudflare Pages without API_ORIGIN

@@ -206,7 +206,10 @@ export const CampingPage: React.FC = () => {
                   <div className="space-y-3">
                     <div className="flex items-start justify-between gap-3">
                       <h3 className="font-serif text-2xl text-[#1B3328]">{item.name}</h3>
-                      <span className="font-mono text-xs font-semibold text-[#1B3328] tabular-nums shrink-0 pt-1">
+                      <span
+                        translate="no"
+                        className="notranslate font-mono text-xs font-semibold text-[#1B3328] tabular-nums shrink-0 pt-1"
+                      >
                         {formatCampingRateLabel(item)}
                       </span>
                     </div>

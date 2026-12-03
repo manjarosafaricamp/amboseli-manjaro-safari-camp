@@ -12,8 +12,12 @@ import {
   DEFAULT_WELCOME,
   DEFAULT_WHO_WE_ARE,
   DEFAULT_WHY_STAY,
+  OFFICIAL_CAMP_LATITUDE,
+  OFFICIAL_CAMP_LONGITUDE,
+  OFFICIAL_CAMP_MAPS_URL,
 } from './defaults';
 import {
+  sanitizeHttpsLink,
   sanitizeImageUrlList,
   validateCanonicalUrl,
   validateImageUrlArray,
@@ -245,6 +249,11 @@ const LEGACY_CONTACT_NOTES: Record<string, string> = {
     DEFAULT_CONTACT.responseNote,
   'Send your preferred dates or message  to Amboseli Manjaro Safari Camp directly to check availability and plan your stay.':
     DEFAULT_CONTACT.responseNote,
+};
+
+const LEGACY_CONTACT_EMAILS: Record<string, string> = {
+  'manjarowildlife@gmail.com': DEFAULT_CONTACT.officialEmail,
+  'MANJAROWILDLIFE@GMAIL.COM': DEFAULT_CONTACT.officialEmail,
 };
 
 const LEGACY_SEO_TITLES: Record<string, string> = {
@@ -491,9 +500,37 @@ export function normalizeSectionData<K extends SiteContentSectionKey>(
     case 'location': {
       const incoming = rawData as Partial<LocationContent>;
       const homeImgCheck = validateOptionalMediaUrl(incoming.homeImageUrl || '', 'image');
+      const incomingLat =
+        typeof incoming.latitude === 'number' && Number.isFinite(incoming.latitude)
+          ? incoming.latitude
+          : null;
+      const incomingLng =
+        typeof incoming.longitude === 'number' && Number.isFinite(incoming.longitude)
+          ? incoming.longitude
+          : null;
+      const isLegacyUnverifiedPlaceholder =
+        !incoming.coordinatesVerified ||
+        incomingLat === null ||
+        incomingLng === null ||
+        (Math.abs(incomingLat - -2.6527) < 0.0005 && Math.abs(incomingLng - 37.2606) < 0.0005);
+
+      const safeMapsUrl =
+        sanitizeHttpsLink(typeof incoming.mapsUrl === 'string' ? incoming.mapsUrl : '') ||
+        OFFICIAL_CAMP_MAPS_URL;
+
       const result: LocationContent = {
         ...DEFAULT_LOCATION,
         ...incoming,
+        latitude: isLegacyUnverifiedPlaceholder ? OFFICIAL_CAMP_LATITUDE : incomingLat,
+        longitude: isLegacyUnverifiedPlaceholder ? OFFICIAL_CAMP_LONGITUDE : incomingLng,
+        coordinatesVerified: isLegacyUnverifiedPlaceholder
+          ? true
+          : Boolean(incoming.coordinatesVerified),
+        verifiedAddress:
+          typeof incoming.verifiedAddress === 'string' && incoming.verifiedAddress.trim()
+            ? incoming.verifiedAddress.trim()
+            : DEFAULT_LOCATION.verifiedAddress,
+        mapsUrl: safeMapsUrl,
         homeImageUrl:
           incoming.homeImageUrl !== undefined
             ? homeImgCheck.valid
@@ -514,9 +551,17 @@ export function normalizeSectionData<K extends SiteContentSectionKey>(
     }
     case 'contact': {
       const incoming = rawData as Partial<ContactContent>;
+      const normalizedEmail =
+        typeof incoming.officialEmail === 'string' && incoming.officialEmail.trim()
+          ? incoming.officialEmail.trim().toLowerCase() === 'manjarowildlife@gmail.com'
+            ? DEFAULT_CONTACT.officialEmail
+            : upgradeExactLegacyString(incoming.officialEmail.trim(), LEGACY_CONTACT_EMAILS) ||
+              incoming.officialEmail.trim()
+          : DEFAULT_CONTACT.officialEmail;
       const result: ContactContent = {
         ...DEFAULT_CONTACT,
         ...incoming,
+        officialEmail: normalizedEmail,
         responseNote:
           upgradeExactLegacyString(incoming.responseNote, LEGACY_CONTACT_NOTES) ||
           DEFAULT_CONTACT.responseNote,
@@ -717,6 +762,18 @@ export function sanitizeSectionPayloadForWrite(
     }
   } else if (sectionKey === 'location') {
     validateSectionField('homeImageUrl', 'image');
+    if ('mapsUrl' in sanitizedData) {
+      const rawMapsUrl = String(sanitizedData.mapsUrl ?? '').trim();
+      if (!rawMapsUrl) {
+        sanitizedData.mapsUrl = OFFICIAL_CAMP_MAPS_URL;
+      } else {
+        const cleanedMaps = sanitizeHttpsLink(rawMapsUrl);
+        if (!cleanedMaps) {
+          throw new Error('Official Google Maps link must be a valid HTTPS URL.');
+        }
+        sanitizedData.mapsUrl = cleanedMaps;
+      }
+    }
     if ('conservancyImageUrls' in sanitizedData) {
       sanitizedData.conservancyImageUrls = validateImageUrlArray(
         sanitizedData.conservancyImageUrls,

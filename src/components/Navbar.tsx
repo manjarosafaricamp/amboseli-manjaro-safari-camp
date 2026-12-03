@@ -1,7 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { ArrowRight, Menu, X } from 'lucide-react';
+import { ArrowRight, Check, ChevronDown, Globe, Loader2, Menu, X } from 'lucide-react';
 import { useCampData } from '../contexts/CampDataContext';
+import { useTranslation } from '../contexts/TranslationContext';
 import { NavLinkItem } from '../types/cms';
 
 const CORE_MENU_LINKS: readonly NavLinkItem[] = [
@@ -9,7 +10,7 @@ const CORE_MENU_LINKS: readonly NavLinkItem[] = [
   { label: 'About Us', to: '/about' },
   { label: 'Accommodation', to: '/accommodation' },
   { label: 'Camping', to: '/camping' },
-  { label: 'Safari Experiences', to: '/experiences' },
+  { label: 'Safari & Wildlife Experiences', to: '/experiences' },
   { label: 'Gallery', to: '/gallery' },
   { label: 'Dining', to: '/dining' },
   { label: 'Rates & Packages', to: '/rates' },
@@ -19,6 +20,7 @@ const CORE_MENU_LINKS: readonly NavLinkItem[] = [
 ];
 
 const SECONDARY_MENU_LINKS: readonly NavLinkItem[] = [
+  { label: 'Wildlife Sightings', to: '/experiences#wildlife-around-camp' },
   { label: 'Reserve & Pay Online', to: '/reserve' },
   { label: 'Check Reservation', to: '/booking/track' },
   { label: 'Our Community', to: '/community' },
@@ -28,9 +30,19 @@ const SECONDARY_MENU_LINKS: readonly NavLinkItem[] = [
 
 export const Navbar: React.FC = () => {
   const { pathname } = useLocation();
-  const { navigation } = useCampData();
+  const { navigation, contact } = useCampData();
+  const {
+    language,
+    languageMeta,
+    supportedLanguages,
+    status: translationStatus,
+    setLanguage,
+  } = useTranslation();
+
   const [scrolled, setScrolled] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [langMenuOpen, setLangMenuOpen] = useState(false);
+  const langPickerRef = useRef<HTMLDivElement>(null);
 
   const isHome = pathname === '/';
 
@@ -43,18 +55,31 @@ export const Navbar: React.FC = () => {
 
   useEffect(() => {
     setMenuOpen(false);
+    setLangMenuOpen(false);
   }, [pathname]);
 
   useEffect(() => {
-    if (!menuOpen) return;
+    if (!menuOpen && !langMenuOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setMenuOpen(false);
+        setLangMenuOpen(false);
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [menuOpen]);
+  }, [menuOpen, langMenuOpen]);
+
+  useEffect(() => {
+    if (!langMenuOpen) return;
+    const onPointerDown = (e: MouseEvent) => {
+      if (langPickerRef.current && !langPickerRef.current.contains(e.target as Node)) {
+        setLangMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', onPointerDown);
+    return () => document.removeEventListener('mousedown', onPointerDown);
+  }, [langMenuOpen]);
 
   const overHero = isHome && !scrolled && !menuOpen;
 
@@ -77,13 +102,16 @@ export const Navbar: React.FC = () => {
           : 'bg-[#F6F3EC]/95 backdrop-blur-md text-[#1D201D] border-b border-[#1D201D]/10'
       }`}
     >
-      <div className="max-w-[1440px] mx-auto px-4 md:px-10 h-16 flex items-center justify-between gap-4">
+      <div className="max-w-[1440px] mx-auto px-4 md:px-10 h-16 flex items-center justify-between gap-3">
         {/* Zone 1: Brand Wordmark */}
         <Link
           to="/"
           className="flex items-baseline gap-3 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#C5A267]"
         >
-          <span className="font-serif text-base sm:text-lg md:text-xl tracking-[0.11em] uppercase">
+          <span
+            translate="no"
+            className="notranslate font-serif text-base sm:text-lg md:text-xl tracking-[0.11em] uppercase"
+          >
             {navigation.brandWordmark || 'AMBOSELI MANJARO'}
           </span>
           <span
@@ -95,11 +123,11 @@ export const Navbar: React.FC = () => {
           </span>
         </Link>
 
-        {/* Zone 2: Quick Primary Action + Universal Three-Bar Menu Button */}
-        <div className="flex items-center gap-2.5 sm:gap-3.5 shrink-0">
+        {/* Zone 2: Quick Links, Globe Language Selector & Universal Menu Button */}
+        <div className="flex items-center gap-2 sm:gap-3 shrink-0">
           <Link
             to="/rates"
-            className={`hidden md:inline-flex items-center px-3.5 py-2 text-[11px] font-medium tracking-[0.16em] uppercase whitespace-nowrap transition-colors duration-200 ${
+            className={`hidden lg:inline-flex items-center px-3 py-2 text-[11px] font-medium tracking-[0.16em] uppercase whitespace-nowrap transition-colors duration-200 ${
               overHero
                 ? 'text-[#F6F3EC]/90 hover:text-[#C5A267]'
                 : 'text-[#1D201D]/80 hover:text-[#1B3328]'
@@ -107,6 +135,93 @@ export const Navbar: React.FC = () => {
           >
             Rates
           </Link>
+
+          {/* Compact Globe Language Selector */}
+          <div ref={langPickerRef} className="relative">
+            <button
+              type="button"
+              onClick={() => setLangMenuOpen((prev) => !prev)}
+              aria-label={`Select website language (current: ${languageMeta.label})`}
+              aria-haspopup="listbox"
+              aria-expanded={langMenuOpen}
+              className={`min-h-[40px] px-2.5 sm:px-3 inline-flex items-center gap-1.5 border text-[11px] font-medium tracking-[0.14em] uppercase transition-colors cursor-pointer whitespace-nowrap ${
+                overHero
+                  ? 'border-[#F6F3EC]/35 text-[#F6F3EC] hover:border-[#C5A267] hover:text-[#C5A267] bg-[#11211A]/35'
+                  : 'border-[#1D201D]/18 text-[#1B3328] hover:border-[#1B3328] bg-white/75'
+              }`}
+            >
+              {translationStatus === 'translating' ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin text-[#C5A267]" aria-hidden="true" />
+              ) : (
+                <Globe className="w-3.5 h-3.5 text-[#C5A267]" aria-hidden="true" />
+              )}
+              <span translate="no" className="notranslate">
+                {languageMeta.shortCode}
+              </span>
+              <ChevronDown
+                className={`w-3 h-3 opacity-75 transition-transform duration-150 ${
+                  langMenuOpen ? 'rotate-180' : ''
+                }`}
+                aria-hidden="true"
+              />
+            </button>
+
+            {langMenuOpen && (
+              <div
+                role="listbox"
+                aria-label="Website language"
+                className="absolute right-0 mt-2 w-56 bg-[#FAF8F3] text-[#1D201D] border border-[#1D201D]/15 shadow-2xl py-1.5 z-50 max-h-[75vh] overflow-y-auto"
+              >
+                <div className="px-3.5 py-2 border-b border-[#1D201D]/10 flex items-center justify-between">
+                  <span className="text-[10px] tracking-[0.18em] uppercase text-[#6C523B] font-semibold">
+                    Language
+                  </span>
+                  {language !== 'en' && (
+                    <button
+                      type="button"
+                      translate="no"
+                      onClick={() => {
+                        setLanguage('en');
+                        setLangMenuOpen(false);
+                      }}
+                      className="notranslate text-[10px] tracking-[0.12em] uppercase text-[#1B3328] underline underline-offset-2 cursor-pointer"
+                    >
+                      English
+                    </button>
+                  )}
+                </div>
+
+                {supportedLanguages.map((lang) => {
+                  const selected = lang.code === language;
+                  return (
+                    <button
+                      key={lang.code}
+                      type="button"
+                      role="option"
+                      aria-selected={selected}
+                      onClick={() => {
+                        setLanguage(lang.code);
+                        setLangMenuOpen(false);
+                      }}
+                      className={`w-full px-3.5 py-2 text-left flex items-center justify-between gap-2 text-xs transition-colors cursor-pointer ${
+                        selected
+                          ? 'bg-[#1B3328] text-[#F6F3EC] font-semibold'
+                          : 'hover:bg-[#EFEAE0] text-[#1D201D]'
+                      }`}
+                    >
+                      <span translate="no" className="notranslate flex items-center gap-2 min-w-0">
+                        <span className="font-mono text-[10px] opacity-75 w-6 shrink-0">
+                          {lang.shortCode}
+                        </span>
+                        <span className="truncate">{lang.nativeLabel}</span>
+                      </span>
+                      {selected && <Check className="w-3.5 h-3.5 text-[#C5A267] shrink-0" />}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
 
           <Link
             to={navigation.ctaTo || '/contact'}
@@ -152,7 +267,7 @@ export const Navbar: React.FC = () => {
         }`}
       />
 
-      {/* Lightweight Slide-Down / Slide-Over Accessible Navigation Drawer (stays in DOM for crawlability) */}
+      {/* Lightweight Slide-Over Accessible Navigation Drawer */}
       <div
         id="manjaro-navigation-drawer"
         aria-hidden={!menuOpen}
@@ -169,7 +284,7 @@ export const Navbar: React.FC = () => {
                 <p className="text-[11px] tracking-[0.2em] uppercase text-[#6C523B]">
                   Explore Camp
                 </p>
-                <p className="font-serif text-xl text-[#1B3328]">
+                <p translate="no" className="notranslate font-serif text-xl text-[#1B3328]">
                   {navigation.brandWordmark || 'AMBOSELI MANJARO'}
                 </p>
               </div>
@@ -233,6 +348,52 @@ export const Navbar: React.FC = () => {
                 })}
               </nav>
             </div>
+
+            {/* Quick Language Selector inside Drawer */}
+            <div className="pt-2 space-y-2.5">
+              <div className="flex items-center justify-between">
+                <p className="text-[11px] tracking-[0.2em] uppercase text-[#6C523B] inline-flex items-center gap-1.5">
+                  <Globe className="w-3.5 h-3.5 text-[#C5A267]" aria-hidden="true" />
+                  <span>Translate Website</span>
+                </p>
+                {language !== 'en' && (
+                  <button
+                    type="button"
+                    translate="no"
+                    tabIndex={menuOpen ? 0 : -1}
+                    onClick={() => setLanguage('en')}
+                    className="notranslate text-[10px] tracking-[0.14em] uppercase text-[#1B3328] underline cursor-pointer"
+                  >
+                    Back to English
+                  </button>
+                )}
+              </div>
+              <div className="grid grid-cols-2 gap-1.5">
+                {supportedLanguages.map((lang) => {
+                  const selected = lang.code === language;
+                  return (
+                    <button
+                      key={lang.code}
+                      type="button"
+                      tabIndex={menuOpen ? 0 : -1}
+                      onClick={() => setLanguage(lang.code)}
+                      className={`px-2.5 py-1.5 text-left text-xs border transition-colors cursor-pointer flex items-center justify-between gap-1 ${
+                        selected
+                          ? 'bg-[#1B3328] text-[#F6F3EC] border-[#1B3328] font-semibold'
+                          : 'bg-white text-[#1D201D]/85 border-[#1D201D]/12 hover:border-[#1B3328]'
+                      }`}
+                    >
+                      <span translate="no" className="notranslate truncate">
+                        {lang.nativeLabel}
+                      </span>
+                      <span translate="no" className="notranslate font-mono text-[10px] opacity-65">
+                        {lang.shortCode}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
           </div>
 
           <div className="pt-6 border-t border-[#1D201D]/12 space-y-3">
@@ -253,6 +414,19 @@ export const Navbar: React.FC = () => {
             >
               {navigation.ctaLabel || 'Book / Enquire'}
             </Link>
+            {contact.officialEmail && (
+              <p className="pt-2 text-center text-xs text-[#6C523B]">
+                Direct Enquiries:{' '}
+                <a
+                  href={`mailto:${contact.officialEmail}`}
+                  translate="no"
+                  tabIndex={menuOpen ? 0 : -1}
+                  className="notranslate text-[#1B3328] font-medium underline underline-offset-4 hover:text-[#6C523B]"
+                >
+                  {contact.officialEmail}
+                </a>
+              </p>
+            )}
           </div>
         </div>
       </div>

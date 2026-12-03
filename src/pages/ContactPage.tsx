@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { CheckCircle2, Mail, MessageCircle, Phone } from 'lucide-react';
+import { CheckCircle2, Mail, MapPin, MessageCircle, Navigation, Phone } from 'lucide-react';
 import { useCampData } from '../contexts/CampDataContext';
-import { AmboseliMap } from '../components/AmboseliMap';
+import { AmboseliMap, resolveCampMapsHref } from '../components/AmboseliMap';
 import { buildWhatsAppUrl } from '../lib/whatsapp';
 import { VALIDATION_LIMITS } from '../types/cms';
 
@@ -71,11 +71,31 @@ export const ContactPage: React.FC = () => {
         accommodationPreference: accommodationPreference || 'Management Recommendation',
         specialRequests,
       });
+      try {
+        await fetch('/api/enquiries/notify', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            enquiryReference: refId,
+            guestName,
+            email,
+            telephone,
+            arrivalDate,
+            departureDate,
+            adults: Number(adults) || 1,
+            children: Number(children) || 0,
+            accommodationPreference: accommodationPreference || 'Management Recommendation',
+            specialRequests,
+          }),
+        });
+      } catch {
+        // Enquiry is safely persisted in Firestore; email relay is optional when unconfigured.
+      }
       setSubmittedRef(refId);
     } catch (err) {
       setErrorMsg(
         err instanceof Error
-          ? 'Unable to submit enquiry right now. Please try again or email us directly.'
+          ? `Unable to submit enquiry right now. Please try again or email us directly at ${contact.officialEmail}.`
           : 'Submission failed.'
       );
     } finally {
@@ -84,6 +104,7 @@ export const ContactPage: React.FC = () => {
   };
 
   const whatsappHref = buildWhatsAppUrl(contact.whatsappNumber);
+  const mapsHref = resolveCampMapsHref(location);
 
   return (
     <div className="pt-20 bg-[#F6F3EC] text-[#1D201D]">
@@ -105,6 +126,15 @@ export const ContactPage: React.FC = () => {
             >
               <span>Reserve &amp; Pay Online</span>
             </Link>
+            <a
+              href={mapsHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-2.5 px-7 py-3.5 border border-[#1B3328] text-[#1B3328] text-xs font-semibold tracking-[0.18em] uppercase hover:bg-[#EFEAE0] transition-colors"
+            >
+              <Navigation className="w-4 h-4 text-[#C5A267]" aria-hidden="true" />
+              <span>Get Directions</span>
+            </a>
             {whatsappHref && (
               <a
                 href={whatsappHref}
@@ -136,7 +166,8 @@ export const ContactPage: React.FC = () => {
                     </p>
                     <a
                       href={`mailto:${contact.officialEmail}`}
-                      className="text-[#1B3328] font-medium hover:underline"
+                      translate="no"
+                      className="text-[#1B3328] font-medium hover:underline notranslate"
                     >
                       {contact.officialEmail}
                     </a>
@@ -152,7 +183,8 @@ export const ContactPage: React.FC = () => {
                       </p>
                       <a
                         href={`tel:${contact.officialPhone}`}
-                        className="text-[#1B3328] font-medium hover:underline"
+                        translate="no"
+                        className="text-[#1B3328] font-medium hover:underline notranslate tabular-nums"
                       >
                         {contact.officialPhone}
                       </a>
@@ -171,13 +203,33 @@ export const ContactPage: React.FC = () => {
                         href={whatsappHref}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-2 text-[#1B3328] font-medium hover:underline"
+                        translate="no"
+                        className="inline-flex items-center gap-2 text-[#1B3328] font-medium hover:underline notranslate tabular-nums"
                       >
                         <span>{contact.whatsappNumber}</span>
                       </a>
                     </div>
                   </div>
                 )}
+
+                <div className="flex items-start gap-3 pb-4 border-b border-[#1D201D]/10">
+                  <MapPin className="w-4 h-4 text-[#6C523B] mt-1 shrink-0" />
+                  <div className="space-y-1.5">
+                    <p className="text-xs tracking-[0.14em] uppercase text-[#6C523B]">
+                      Camp Location
+                    </p>
+                    <p className="text-[#1D201D]/80">{location.regionDescription}</p>
+                    <a
+                      href={mapsHref}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 text-xs font-semibold tracking-[0.12em] uppercase text-[#1B3328] underline underline-offset-4 hover:text-[#6C523B]"
+                    >
+                      <Navigation className="w-3.5 h-3.5 text-[#C5A267]" aria-hidden="true" />
+                      <span>Open in Google Maps</span>
+                    </a>
+                  </div>
+                </div>
 
                 <div>
                   <p className="text-xs tracking-[0.14em] uppercase text-[#6C523B] mb-1">
@@ -204,9 +256,15 @@ export const ContactPage: React.FC = () => {
                     Thank You, {guestName}
                   </h2>
                   <p className="text-sm md:text-base text-[#1D201D]/80 leading-[1.7] mb-6">
-                    Your booking enquiry has been recorded and sent to the Amboseli Manjaro team.
-                    Submitting an enquiry requests availability and rates — your stay is confirmed
-                    once our team replies in writing.
+                    Your booking enquiry has been recorded and sent to the Amboseli Manjaro team (
+                    <a
+                      href={`mailto:${contact.officialEmail}`}
+                      className="text-[#1B3328] underline underline-offset-4"
+                    >
+                      {contact.officialEmail}
+                    </a>
+                    ). Submitting an enquiry requests availability and rates — your stay is
+                    confirmed once our team replies in writing.
                   </p>
                   <div className="bg-[#F6F3EC] border border-[#1D201D]/10 p-5 text-xs space-y-1.5 mb-8 font-mono tabular-nums">
                     <p>Enquiry Reference: {submittedRef}</p>

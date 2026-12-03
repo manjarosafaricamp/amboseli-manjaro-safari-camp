@@ -32,7 +32,7 @@ export function resolveCampDocumentContact(
   const email = (
     overrides?.email ||
     process.env.CAMP_PUBLIC_EMAIL ||
-    'manjarowildlife@gmail.com'
+    'info@manjarowildlife.com'
   ).trim();
   const phone = (overrides?.phone || process.env.CAMP_PUBLIC_PHONE || '').trim();
   const whatsapp = (overrides?.whatsapp || process.env.CAMP_PUBLIC_WHATSAPP || '').trim();

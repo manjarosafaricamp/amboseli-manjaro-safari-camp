@@ -6,12 +6,15 @@ import {
   CalendarDays,
   CheckCircle2,
   Clock,
+  ExternalLink,
   FileCheck2,
   Lock,
+  MapPin,
   Search,
   Upload,
 } from 'lucide-react';
 import { useCampData } from '../contexts/CampDataContext';
+import { resolveCampMapsHref } from '../components/AmboseliMap';
 import {
   ReservationApiError,
   createGuestReservationHold,
@@ -86,7 +89,8 @@ function getStatusBadgeClasses(status: string): string {
 }
 
 export const ReservePage: React.FC = () => {
-  const { accommodations, contact } = useCampData();
+  const { accommodations, contact, location } = useCampData();
+  const campMapsHref = resolveCampMapsHref(location);
   const [searchParams] = useSearchParams();
   const initialSuiteParam = searchParams.get('suite') || '';
   const initialRefParam = searchParams.get('ref') || '';
@@ -445,8 +449,14 @@ export const ReservePage: React.FC = () => {
               </p>
               {(publicSettings?.checkInTime || publicSettings?.checkOutTime) && (
                 <p className="text-xs text-[#6C523B] pt-1 font-mono tabular-nums">
-                  Standard Check-in: {publicSettings?.checkInTime || '12:00 PM'} · Check-out:{' '}
-                  {publicSettings?.checkOutTime || '10:00 AM'}
+                  Standard Check-in:{' '}
+                  <span translate="no" className="notranslate">
+                    {publicSettings?.checkInTime || '12:00 PM'}
+                  </span>{' '}
+                  · Check-out:{' '}
+                  <span translate="no" className="notranslate">
+                    {publicSettings?.checkOutTime || '10:00 AM'}
+                  </span>
                 </p>
               )}
             </div>
@@ -483,6 +493,16 @@ export const ReservePage: React.FC = () => {
               <Lock className="w-3.5 h-3.5" />
               <span>Check Reservation / Download PDF</span>
             </Link>
+            <a
+              href={campMapsHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="px-5 py-3 text-xs tracking-[0.16em] uppercase border border-[#C5A267] bg-[#FAF8F3] text-[#1B3328] hover:bg-[#1B3328] hover:text-[#F6F3EC] transition-colors inline-flex items-center gap-2"
+            >
+              <MapPin className="w-3.5 h-3.5 text-[#6C523B]" aria-hidden="true" />
+              <span>Get Directions</span>
+              <ExternalLink className="w-3 h-3 opacity-75" aria-hidden="true" />
+            </a>
           </div>
         </div>
       </section>
@@ -502,12 +522,15 @@ export const ReservePage: React.FC = () => {
                       {activeReservation.accommodationName}
                     </h2>
                     <p className="font-mono text-xs md:text-sm text-[#1D201D]/75 mt-2 tabular-nums">
-                      Reservation Ref: <strong>{activeReservation.reservationReference}</strong>
+                      Reservation Ref:{' '}
+                      <strong translate="no" className="notranslate">
+                        {activeReservation.reservationReference}
+                      </strong>
                       {activeReservation.confirmationReference && (
                         <>
                           {' '}
                           · Confirmation Code:{' '}
-                          <strong className="text-[#1B3328]">
+                          <strong translate="no" className="notranslate text-[#1B3328]">
                             {activeReservation.confirmationReference}
                           </strong>
                         </>
@@ -529,7 +552,7 @@ export const ReservePage: React.FC = () => {
                 <div className="grid grid-cols-1 md:grid-cols-4 gap-6 py-6 border-b border-[#1D201D]/10 text-sm">
                   <div>
                     <p className="text-xs uppercase tracking-wider text-[#6C523B] mb-1">Stay Dates</p>
-                    <p className="font-mono tabular-nums text-[#1B3328] font-medium">
+                    <p translate="no" className="notranslate font-mono tabular-nums text-[#1B3328] font-medium">
                       {activeReservation.checkIn} → {activeReservation.checkOut}
                     </p>
                     <p className="text-xs text-[#1D201D]/65 tabular-nums mt-0.5">
@@ -540,15 +563,15 @@ export const ReservePage: React.FC = () => {
 
                   <div>
                     <p className="text-xs uppercase tracking-wider text-[#6C523B] mb-1">Guest</p>
-                    <p className="font-medium text-[#1B3328]">{activeReservation.guestName}</p>
-                    <p className="text-xs text-[#1D201D]/65">{activeReservation.guestEmail}</p>
+                    <p translate="no" className="notranslate font-medium text-[#1B3328]">{activeReservation.guestName}</p>
+                    <p translate="no" className="notranslate text-xs text-[#1D201D]/65">{activeReservation.guestEmail}</p>
                   </div>
 
                   <div>
                     <p className="text-xs uppercase tracking-wider text-[#6C523B] mb-1">
                       100% Full Payment Required
                     </p>
-                    <p className="font-mono text-xl font-semibold text-[#1B3328] tabular-nums">
+                    <p translate="no" className="notranslate font-mono text-xl font-semibold text-[#1B3328] tabular-nums">
                       {formatMoney(activeReservation.currency, activeReservation.totalAmount)}
                     </p>
                     <p className="text-xs text-[#1D201D]/65">No partial deposit accepted</p>
@@ -564,16 +587,19 @@ export const ReservePage: React.FC = () => {
                     </p>
                     {activeReservation.reservationStatus === 'Awaiting Payment' ? (
                       <>
-                        <p className="font-mono text-lg font-semibold text-[#6C523B] tabular-nums flex items-center gap-1.5">
+                        <p translate="no" className="notranslate font-mono text-lg font-semibold text-[#6C523B] tabular-nums flex items-center gap-1.5">
                           <Clock className="w-4 h-4 shrink-0" />
                           <span>{formatCountdown(activeReservation.holdExpiresAt, nowMs)}</span>
                         </p>
                         <p className="text-[11px] text-[#1D201D]/60 font-mono tabular-nums">
-                          Hold expires {new Date(activeReservation.holdExpiresAt).toLocaleString()}
+                          Hold expires{' '}
+                          <span translate="no" className="notranslate">
+                            {new Date(activeReservation.holdExpiresAt).toLocaleString()}
+                          </span>
                         </p>
                       </>
                     ) : activeReservation.assignedUnitLabel ? (
-                      <p className="font-mono text-base font-semibold text-[#1B3328]">
+                      <p translate="no" className="notranslate font-mono text-base font-semibold text-[#1B3328]">
                         {activeReservation.assignedUnitLabel}
                       </p>
                     ) : (
@@ -648,16 +674,25 @@ export const ReservePage: React.FC = () => {
                       Full Payment Verified · Official Stay Confirmed
                     </p>
                     <h3 className="font-serif text-2xl md:text-3xl">
-                      Booking Verification Code: {activeReservation.confirmationReference}
+                      Booking Verification Code:{' '}
+                      <span translate="no" className="notranslate font-mono">
+                        {activeReservation.confirmationReference}
+                      </span>
                     </h3>
                     <p className="text-sm text-[#E8E1D3]/85 leading-relaxed">
-                      Assigned unit: <strong>{activeReservation.assignedUnitLabel || 'Assigned at camp'}</strong>.
-                      Verified by camp staff on{' '}
-                      {activeReservation.verifiedAt
-                        ? new Date(activeReservation.verifiedAt).toLocaleString()
-                        : 'record'}.
+                      Assigned unit:{' '}
+                      <strong translate="no" className="notranslate">
+                        {activeReservation.assignedUnitLabel || 'Assigned at camp'}
+                      </strong>
+                      . Verified by camp staff on{' '}
+                      <span translate="no" className="notranslate">
+                        {activeReservation.verifiedAt
+                          ? new Date(activeReservation.verifiedAt).toLocaleString()
+                          : 'record'}
+                      </span>
+                      .
                     </p>
-                    <div className="pt-1">
+                    <div className="pt-1 flex flex-wrap gap-3">
                       <Link
                         to={`/booking/track?ref=${encodeURIComponent(
                           activeReservation.confirmationReference ||
@@ -668,6 +703,16 @@ export const ReservePage: React.FC = () => {
                         <span>Verify Booking &amp; Download Official PDFs</span>
                         <ArrowRight className="w-4 h-4" />
                       </Link>
+                      <a
+                        href={campMapsHref}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-2 px-5 py-2.5 border border-[#C5A267]/60 text-[#F6F3EC] text-xs font-semibold tracking-[0.16em] uppercase hover:bg-[#C5A267] hover:text-[#11211A] transition-colors"
+                      >
+                        <MapPin className="w-4 h-4" aria-hidden="true" />
+                        <span>Get Directions (Google Maps)</span>
+                        <ExternalLink className="w-3.5 h-3.5 opacity-80" aria-hidden="true" />
+                      </a>
                     </div>
                   </div>
                 )}
@@ -1255,12 +1300,12 @@ export const ReservePage: React.FC = () => {
                         <dt className="text-[#1D201D]/80">
                           {quote.accommodationName} ({quote.nights}{' '}
                           {quote.nights === 1 ? 'night' : 'nights'} ×{' '}
-                          <span className="font-mono tabular-nums">
+                          <span translate="no" className="notranslate font-mono tabular-nums">
                             {formatMoney(quote.currency, quote.nightlyRate)}
                           </span>
                           )
                         </dt>
-                        <dd className="font-mono tabular-nums text-[#1B3328] font-medium">
+                        <dd translate="no" className="notranslate font-mono tabular-nums text-[#1B3328] font-medium">
                           {formatMoney(quote.currency, quote.accommodationSubtotal)}
                         </dd>
                       </div>
@@ -1273,7 +1318,7 @@ export const ReservePage: React.FC = () => {
                               ({CHARGE_TYPE_LABELS[line.chargeType]})
                             </span>
                           </dt>
-                          <dd className="font-mono tabular-nums text-[#1D201D]">
+                          <dd translate="no" className="notranslate font-mono tabular-nums text-[#1D201D]">
                             {formatMoney(quote.currency, line.computedAmount)}
                           </dd>
                         </div>
@@ -1283,7 +1328,7 @@ export const ReservePage: React.FC = () => {
                         <dt className="font-serif text-xl text-[#1B3328]">
                           Total Payable in Full
                         </dt>
-                        <dd className="font-mono text-2xl font-semibold text-[#1B3328] tabular-nums">
+                        <dd translate="no" className="notranslate font-mono text-2xl font-semibold text-[#1B3328] tabular-nums">
                           {formatMoney(quote.currency, quote.totalAmount)}
                         </dd>
                       </div>

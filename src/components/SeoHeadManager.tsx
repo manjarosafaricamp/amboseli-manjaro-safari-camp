@@ -295,6 +295,7 @@ export const SeoHeadManager: React.FC = () => {
       image: absoluteOgImage || undefined,
       email: contact.officialEmail || undefined,
       telephone: contact.officialPhone || contact.whatsappNumber || undefined,
+      hasMap: location.mapsUrl || 'https://maps.app.goo.gl/xxoKzDMUZTGYNUCm8?g_st=aw',
       address: {
         '@type': 'PostalAddress',
         streetAddress: location.coordinatesVerified && location.verifiedAddress ? location.verifiedAddress : undefined,

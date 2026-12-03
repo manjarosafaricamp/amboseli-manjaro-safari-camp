@@ -162,6 +162,7 @@ export interface LocationContent {
   latitude: number | null;
   longitude: number | null;
   coordinatesVerified: boolean;
+  mapsUrl?: string;
   directionsText: string;
   nearbyAttractions: string[];
   travelInfo: string;
@@ -539,6 +540,7 @@ export interface GuestReview {
   externalReviewId: string;
   dedupeKey: string;
   reviewerName: string;
+  reviewerPhotoUrl?: string;
   rating: number;
   originalReviewText: string;
   reviewText: string;

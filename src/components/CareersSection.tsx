@@ -29,6 +29,7 @@ export const CareersSection: React.FC<CareersSectionProps> = ({
   mode = 'compact',
 }) => {
   const {
+    contact,
     jobVacancies,
     jobVacanciesLoaded,
     jobVacanciesError,
@@ -125,6 +126,19 @@ export const CareersSection: React.FC<CareersSectionProps> = ({
             )}
             <p className="text-base md:text-lg text-[#1D201D]/80 leading-[1.65]">
               Explore opportunities to work with our team in Amboseli.
+              {contact.officialEmail && (
+                <>
+                  {' '}
+                  Recruitment enquiries:{' '}
+                  <a
+                    href={`mailto:${contact.officialEmail}`}
+                    className="text-[#1B3328] underline underline-offset-4 hover:text-[#6C523B]"
+                  >
+                    {contact.officialEmail}
+                  </a>
+                  .
+                </>
+              )}
             </p>
           </div>
 
@@ -193,7 +207,21 @@ export const CareersSection: React.FC<CareersSectionProps> = ({
               NO CURRENT VACANCIES
             </h3>
             <p className="text-sm md:text-base text-[#1D201D]/75 leading-relaxed">
-              Please check again for future opportunities.
+              Please check again for future opportunities
+              {contact.officialEmail ? (
+                <>
+                  , or email{' '}
+                  <a
+                    href={`mailto:${contact.officialEmail}`}
+                    className="text-[#1B3328] font-medium underline underline-offset-4 hover:text-[#6C523B]"
+                  >
+                    {contact.officialEmail}
+                  </a>
+                </>
+              ) : (
+                ''
+              )}
+              .
             </p>
           </div>
         ) : (
@@ -379,6 +407,17 @@ export const CareersSection: React.FC<CareersSectionProps> = ({
                 </h4>
                 <p className="text-base text-[#1D201D]/80 max-w-md mx-auto">
                   Thank you for your interest in joining Amboseli Manjaro.
+                  {contact.officialEmail && (
+                    <span className="block text-xs text-[#6C523B] mt-3">
+                      Recruitment enquiries:{' '}
+                      <a
+                        href={`mailto:${contact.officialEmail}`}
+                        className="text-[#1B3328] underline underline-offset-4"
+                      >
+                        {contact.officialEmail}
+                      </a>
+                    </span>
+                  )}
                 </p>
                 <div className="pt-4">
                   <button
@@ -515,7 +554,23 @@ export const CareersSection: React.FC<CareersSectionProps> = ({
 
                 <div className="flex flex-wrap items-center justify-between gap-4 pt-2">
                   <p className="text-[11px] text-[#1D201D]/60">
-                    Your details are reviewed confidentially by camp management only.
+                    Your details are reviewed confidentially by camp management only
+                    {contact.officialEmail ? (
+                      <>
+                        {' '}
+                        (
+                        <a
+                          href={`mailto:${contact.officialEmail}`}
+                          className="underline text-[#1B3328]"
+                        >
+                          {contact.officialEmail}
+                        </a>
+                        )
+                      </>
+                    ) : (
+                      ''
+                    )}
+                    .
                   </p>
                   <button
                     type="submit"

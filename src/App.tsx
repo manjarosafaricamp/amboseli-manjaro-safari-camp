@@ -3,6 +3,7 @@ import { BrowserRouter, Link, Route, Routes, useLocation, useNavigate, useSearch
 import { Check, Eye, X } from 'lucide-react';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { CampDataProvider, useCampData } from './contexts/CampDataContext';
+import { TranslationProvider, useTranslation } from './contexts/TranslationContext';
 import { Navbar } from './components/Navbar';
 import { Footer } from './components/Footer';
 import { SeoHeadManager } from './components/SeoHeadManager';
@@ -146,6 +147,16 @@ const DraftPreviewBar: React.FC = () => {
 
 const PublicLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { seo, contact, isActiveStaff, setPreviewMode } = useCampData();
+  const {
+    language,
+    languageMeta,
+    status: translationStatus,
+    unavailableMessage,
+    dismissedNotice,
+    isRtlActive,
+    resetToEnglish,
+    dismissUnavailableNotice,
+  } = useTranslation();
   const [searchParams] = useSearchParams();
 
   useEffect(() => {
@@ -161,12 +172,14 @@ const PublicLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => 
           <p className="text-xs tracking-[0.24em] uppercase text-[#C5A267]">
             Game Lodge &amp; Camping Site
           </p>
-          <h1 className="font-serif text-4xl md:text-5xl">AMBOSELI MANJARO</h1>
+          <h1 translate="no" className="notranslate font-serif text-4xl md:text-5xl">
+            AMBOSELI MANJARO
+          </h1>
           <p className="text-sm text-[#E8E1D3]/80 leading-relaxed">
             {seo.maintenanceMessage}
           </p>
           <p className="text-xs text-[#C5A267]">
-            <a href={`mailto:${contact.officialEmail}`} className="underline">
+            <a href={`mailto:${contact.officialEmail}`} translate="no" className="notranslate underline">
               {contact.officialEmail}
             </a>
           </p>
@@ -176,8 +189,48 @@ const PublicLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => 
   }
 
   return (
-    <div className="min-h-screen flex flex-col">
+    <div
+      data-public-translatable="true"
+      dir={isRtlActive ? 'rtl' : 'ltr'}
+      className="min-h-screen flex flex-col"
+    >
       <Navbar />
+      {translationStatus === 'unavailable' &&
+        language !== 'en' &&
+        unavailableMessage &&
+        !dismissedNotice && (
+          <div
+            role="status"
+            translate="no"
+            className="notranslate fixed bottom-4 left-4 right-4 sm:left-6 sm:right-auto sm:max-w-md z-40 bg-[#FAF8F3] border border-[#C5A267] shadow-xl px-4 py-3 text-xs text-[#1D201D] flex flex-col gap-2"
+          >
+            <div className="flex items-start justify-between gap-3">
+              <p className="leading-relaxed">
+                <strong className="text-[#1B3328] uppercase tracking-wider text-[11px] block mb-0.5">
+                  Translation Notice ({languageMeta.label})
+                </strong>
+                {unavailableMessage}
+              </p>
+              <button
+                type="button"
+                onClick={dismissUnavailableNotice}
+                aria-label="Dismiss translation notice"
+                className="p-1 text-[#1D201D]/60 hover:text-[#1B3328] cursor-pointer shrink-0"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={resetToEnglish}
+                className="px-3 py-1 bg-[#1B3328] text-[#F6F3EC] text-[10px] font-semibold uppercase tracking-wider cursor-pointer"
+              >
+                Continue in English
+              </button>
+            </div>
+          </div>
+        )}
       <main className="flex-1">{children}</main>
       <Footer />
       <WhatsAppFloatingButton />
@@ -199,26 +252,27 @@ export default function App() {
     <ErrorBoundary>
       <CampDataProvider>
         <BrowserRouter>
-          <ScrollToTop />
-          <SeoHeadManager />
-          {mapsQuotaExceeded && (
-            <div className="bg-amber-50 border-b border-amber-200 text-amber-900 px-4 py-2.5 text-xs md:text-sm text-center sticky top-0 z-50 shadow-sm">
-              <span>
-                Google Maps Platform quota reached. If you are the app owner, visit{' '}
-                <a
-                  href="https://developers.google.com/maps/ai/ai-studio?utm_campaign=gmp_mcp_codeassist_v1_aistudio#quota_exceeded_errors"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="underline font-semibold text-amber-950 hover:text-amber-800"
-                >
-                  maps developer site
-                </a>{' '}
-                for instructions to update your account.
-              </span>
-            </div>
-          )}
+          <TranslationProvider>
+            <ScrollToTop />
+            <SeoHeadManager />
+            {mapsQuotaExceeded && (
+              <div className="bg-amber-50 border-b border-amber-200 text-amber-900 px-4 py-2.5 text-xs md:text-sm text-center sticky top-0 z-50 shadow-sm">
+                <span>
+                  Google Maps Platform quota reached. If you are the app owner, visit{' '}
+                  <a
+                    href="https://developers.google.com/maps/ai/ai-studio?utm_campaign=gmp_mcp_codeassist_v1_aistudio#quota_exceeded_errors"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="underline font-semibold text-amber-950 hover:text-amber-800"
+                  >
+                    maps developer site
+                  </a>{' '}
+                  for instructions to update your account.
+                </span>
+              </div>
+            )}
 
-          <Routes>
+            <Routes>
             <Route path="/admin" element={<AdminPortal />} />
             <Route
               path="/"
@@ -373,6 +427,7 @@ export default function App() {
               }
             />
           </Routes>
+          </TranslationProvider>
         </BrowserRouter>
       </CampDataProvider>
     </ErrorBoundary>

@@ -110,14 +110,16 @@ export const AccommodationPage: React.FC = () => {
                         {typeof suite.nightlyRate === 'number' && suite.nightlyRate > 0 ? (
                           <>
                             <span aria-hidden="true">·</span>
-                            <span className="font-medium text-[#1B3328]">
+                            <span translate="no" className="notranslate font-medium text-[#1B3328]">
                               {suite.currency || 'USD'} {suite.nightlyRate.toLocaleString()} / night
                             </span>
                           </>
                         ) : suite.priceDisplay ? (
                           <>
                             <span aria-hidden="true">·</span>
-                            <span className="font-medium text-[#1B3328]">{suite.priceDisplay}</span>
+                            <span translate="no" className="notranslate font-medium text-[#1B3328]">
+                              {suite.priceDisplay}
+                            </span>
                           </>
                         ) : null}
                       </div>

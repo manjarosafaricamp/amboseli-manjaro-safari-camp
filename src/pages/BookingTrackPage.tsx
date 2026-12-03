@@ -5,14 +5,17 @@ import {
   ArrowRight,
   CheckCircle2,
   Download,
+  ExternalLink,
   Lock,
   Mail,
+  MapPin,
   MessageSquare,
   RefreshCw,
   ShieldAlert,
   ShieldCheck,
 } from 'lucide-react';
 import { useCampData } from '../contexts/CampDataContext';
+import { resolveCampMapsHref } from '../components/AmboseliMap';
 import {
   PublicTrackingCapabilities,
   ReservationApiError,
@@ -73,7 +76,8 @@ function getTrackingBannerClasses(r: PublicTrackedReservation): {
 }
 
 export const BookingTrackPage: React.FC = () => {
-  const { contact } = useCampData();
+  const { contact, location } = useCampData();
+  const campMapsHref = resolveCampMapsHref(location);
   const [searchParams] = useSearchParams();
   const initialRef = (searchParams.get('ref') || '').trim().toUpperCase();
 
@@ -272,6 +276,16 @@ export const BookingTrackPage: React.FC = () => {
               <span>Make a Reservation</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </Link>
+            <a
+              href={campMapsHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="px-5 py-3 border border-[#C5A267] bg-[#FAF8F3] text-[#1B3328] text-xs tracking-[0.16em] uppercase hover:bg-[#1B3328] hover:text-[#F6F3EC] transition-colors inline-flex items-center gap-2"
+            >
+              <MapPin className="w-3.5 h-3.5 text-[#6C523B]" aria-hidden="true" />
+              <span>Get Directions</span>
+              <ExternalLink className="w-3 h-3 opacity-75" aria-hidden="true" />
+            </a>
           </div>
         </div>
       </section>
@@ -291,13 +305,19 @@ export const BookingTrackPage: React.FC = () => {
                     Direct verification assistance:{' '}
                     <a
                       href={`mailto:${contact.officialEmail}`}
-                      className="underline font-semibold"
+                      translate="no"
+                      className="notranslate underline font-semibold"
                     >
                       {contact.officialEmail}
                     </a>{' '}
-                    {(contact.officialPhone || contact.whatsappNumber)
-                      ? ` · Tel / WhatsApp: ${contact.officialPhone || contact.whatsappNumber}`
-                      : ''}
+                    {(contact.officialPhone || contact.whatsappNumber) ? (
+                      <span translate="no" className="notranslate">
+                        {' '}
+                        · Tel / WhatsApp: {contact.officialPhone || contact.whatsappNumber}
+                      </span>
+                    ) : (
+                      ''
+                    )}
                   </p>
                 )}
               </div>
@@ -333,7 +353,7 @@ export const BookingTrackPage: React.FC = () => {
                       <p className="text-[11px] uppercase tracking-wider opacity-75">
                         Booking Verification Code
                       </p>
-                      <p className="font-mono text-xl md:text-2xl font-semibold tracking-wider">
+                      <p translate="no" className="notranslate font-mono text-xl md:text-2xl font-semibold tracking-wider">
                         {trackedReservation.confirmationReference}
                       </p>
                     </div>
@@ -348,17 +368,29 @@ export const BookingTrackPage: React.FC = () => {
                 )}
 
                 {trackedReservation.isValidForArrival && (
-                  <div className="pt-2 flex items-start gap-2.5 text-sm opacity-90">
-                    <ShieldCheck className="w-4 h-4 shrink-0 mt-0.5 text-[#C5A267]" />
-                    <p>
-                      Full payment has been verified and accepted by Amboseli Manjaro management.
-                      Present code{' '}
-                      <strong className="font-mono">
-                        {trackedReservation.confirmationReference ||
-                          trackedReservation.reservationReference}
-                      </strong>{' '}
-                      upon arrival at camp reception.
-                    </p>
+                  <div className="pt-2 flex flex-wrap items-center justify-between gap-3 text-sm opacity-95">
+                    <div className="flex items-start gap-2.5">
+                      <ShieldCheck className="w-4 h-4 shrink-0 mt-0.5 text-[#C5A267]" />
+                      <p>
+                        Full payment has been verified and accepted by Amboseli Manjaro management.
+                        Present code{' '}
+                        <strong translate="no" className="notranslate font-mono">
+                          {trackedReservation.confirmationReference ||
+                            trackedReservation.reservationReference}
+                        </strong>{' '}
+                        upon arrival at camp reception.
+                      </p>
+                    </div>
+                    <a
+                      href={campMapsHref}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-2 px-4 py-2 bg-[#C5A267] text-[#11211A] text-xs font-semibold tracking-[0.14em] uppercase hover:bg-[#D7B882] transition-colors shrink-0"
+                    >
+                      <MapPin className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>Get Directions</span>
+                      <ExternalLink className="w-3 h-3" aria-hidden="true" />
+                    </a>
                   </div>
                 )}
               </div>
@@ -370,11 +402,14 @@ export const BookingTrackPage: React.FC = () => {
                     <p className="text-xs uppercase tracking-wider text-[#6C523B] mb-1">
                       Registered Guest (Masked)
                     </p>
-                    <p className="font-serif text-xl text-[#1B3328]">
+                    <p translate="no" className="notranslate font-serif text-xl text-[#1B3328]">
                       {trackedReservation.maskedGuestName}
                     </p>
                     <p className="text-xs font-mono text-[#1D201D]/65 mt-0.5">
-                      Ref: {trackedReservation.reservationReference}
+                      Ref:{' '}
+                      <span translate="no" className="notranslate">
+                        {trackedReservation.reservationReference}
+                      </span>
                     </p>
                   </div>
 
@@ -386,9 +421,16 @@ export const BookingTrackPage: React.FC = () => {
                       {trackedReservation.accommodationName}
                     </p>
                     <p className="text-xs text-[#6C523B] mt-0.5">
-                      {trackedReservation.assignedUnitLabel
-                        ? `Assigned Unit: ${trackedReservation.assignedUnitLabel}`
-                        : 'Assigned upon confirmation'}
+                      {trackedReservation.assignedUnitLabel ? (
+                        <>
+                          Assigned Unit:{' '}
+                          <span translate="no" className="notranslate font-mono">
+                            {trackedReservation.assignedUnitLabel}
+                          </span>
+                        </>
+                      ) : (
+                        'Assigned upon confirmation'
+                      )}
                     </p>
                   </div>
 
@@ -396,7 +438,7 @@ export const BookingTrackPage: React.FC = () => {
                     <p className="text-xs uppercase tracking-wider text-[#6C523B] mb-1">
                       Stay Dates &amp; Occupancy
                     </p>
-                    <p className="font-mono tabular-nums text-[#1B3328] font-medium">
+                    <p translate="no" className="notranslate font-mono tabular-nums text-[#1B3328] font-medium">
                       {trackedReservation.checkIn} → {trackedReservation.checkOut}
                     </p>
                     <p className="text-xs text-[#1D201D]/70 mt-0.5">
@@ -406,8 +448,14 @@ export const BookingTrackPage: React.FC = () => {
                     </p>
                     {(trackedReservation.checkInTime || trackedReservation.checkOutTime) && (
                       <p className="text-[11px] font-mono text-[#6C523B] mt-0.5 tabular-nums">
-                        Check-in: {trackedReservation.checkInTime || '12:00 PM'} · Check-out:{' '}
-                        {trackedReservation.checkOutTime || '10:00 AM'}
+                        Check-in:{' '}
+                        <span translate="no" className="notranslate">
+                          {trackedReservation.checkInTime || '12:00 PM'}
+                        </span>{' '}
+                        · Check-out:{' '}
+                        <span translate="no" className="notranslate">
+                          {trackedReservation.checkOutTime || '10:00 AM'}
+                        </span>
                       </p>
                     )}
                   </div>
@@ -416,7 +464,7 @@ export const BookingTrackPage: React.FC = () => {
                     <p className="text-xs uppercase tracking-wider text-[#6C523B] mb-1">
                       Total Payable &amp; Payment Status
                     </p>
-                    <p className="font-mono text-lg font-semibold text-[#1B3328] tabular-nums">
+                    <p translate="no" className="notranslate font-mono text-lg font-semibold text-[#1B3328] tabular-nums">
                       {trackedReservation.currency}{' '}
                       {trackedReservation.totalAmount.toLocaleString(undefined, {
                         minimumFractionDigits: 2,
@@ -433,9 +481,13 @@ export const BookingTrackPage: React.FC = () => {
                       Verification Timestamp
                     </p>
                     <p className="text-xs font-mono text-[#1D201D]/80 tabular-nums">
-                      {trackedReservation.verifiedAt
-                        ? new Date(trackedReservation.verifiedAt).toLocaleString()
-                        : 'Pending management verification'}
+                      {trackedReservation.verifiedAt ? (
+                        <span translate="no" className="notranslate">
+                          {new Date(trackedReservation.verifiedAt).toLocaleString()}
+                        </span>
+                      ) : (
+                        'Pending management verification'
+                      )}
                     </p>
                   </div>
                 </div>
@@ -567,10 +619,27 @@ export const BookingTrackPage: React.FC = () => {
                         Automated Email and SMS OTP delivery is currently not configured on this
                         server. Contact camp management directly for reservation verification
                         assistance
-                        {contact.officialEmail ? ` at ${contact.officialEmail}` : ''}
-                        {contact.officialPhone || contact.whatsappNumber
-                          ? ` (${contact.officialPhone || contact.whatsappNumber})`
-                          : ''}
+                        {contact.officialEmail ? (
+                          <>
+                            {' '}
+                            at{' '}
+                            <a
+                              href={`mailto:${contact.officialEmail}`}
+                              translate="no"
+                              className="notranslate underline font-semibold"
+                            >
+                              {contact.officialEmail}
+                            </a>
+                          </>
+                        ) : (
+                          ''
+                        )}
+                        {(contact.officialPhone || contact.whatsappNumber) && (
+                          <span translate="no" className="notranslate">
+                            {' '}
+                            ({contact.officialPhone || contact.whatsappNumber})
+                          </span>
+                        )}
                         .
                       </p>
                     </div>

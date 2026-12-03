@@ -26,6 +26,7 @@ import {
   type CampDocumentContactInfo,
 } from './pdfService.ts';
 import {
+  dispatchBookingEnquiryNotification,
   dispatchConfirmedBookingNotifications,
   dispatchTrackingOtpNotification,
   normalizePhoneForSms,
@@ -815,6 +816,12 @@ function sanitizePdfContactInput(raw: unknown): BookingPdfContactConfig {
           .slice(0, 160)
       : defaults.website;
 
+  const rawEmail = typeof c.email === 'string' && c.email.trim() ? c.email.trim().slice(0, 160) : '';
+  const resolvedEmail =
+    rawEmail && rawEmail.toLowerCase() !== 'manjarowildlife@gmail.com'
+      ? rawEmail
+      : defaults.email;
+
   return {
     businessName:
       typeof c.businessName === 'string' && c.businessName.trim()
@@ -824,10 +831,7 @@ function sanitizePdfContactInput(raw: unknown): BookingPdfContactConfig {
       typeof c.secondaryBrand === 'string' && c.secondaryBrand.trim()
         ? c.secondaryBrand.trim().slice(0, 160)
         : defaults.secondaryBrand,
-    email:
-      typeof c.email === 'string' && c.email.trim()
-        ? c.email.trim().slice(0, 160)
-        : defaults.email,
+    email: resolvedEmail,
     phone: typeof c.phone === 'string' ? c.phone.trim().slice(0, 80) : defaults.phone,
     whatsapp: typeof c.whatsapp === 'string' ? c.whatsapp.trim().slice(0, 80) : defaults.whatsapp,
     website: cleanWebsite,
@@ -4357,5 +4361,75 @@ export function verifyBookingCodeForStaff(
       : statusInfo.invalidReason || statusInfo.displayStatus,
     reservation: record,
   };
+}
+
+export async function notifyCampOfBookingEnquiry(
+  rawInput: Record<string, unknown>,
+  deps?: ReservationServiceDeps
+): Promise<ChannelDeliveryResult> {
+  const guestName =
+    typeof rawInput.guestName === 'string' ? rawInput.guestName.trim().slice(0, 120) : '';
+  const emailCheck = validateEmailAddress(
+    typeof rawInput.email === 'string' ? rawInput.email : ''
+  );
+  const telephone =
+    typeof rawInput.telephone === 'string' ? rawInput.telephone.trim().slice(0, 40) : '';
+  const arrivalDate =
+    typeof rawInput.arrivalDate === 'string' ? rawInput.arrivalDate.trim().slice(0, 20) : '';
+  const departureDate =
+    typeof rawInput.departureDate === 'string' ? rawInput.departureDate.trim().slice(0, 20) : '';
+  const adultsRaw = Number(rawInput.adults);
+  const childrenRaw = Number(rawInput.children);
+  const adults = Number.isFinite(adultsRaw) ? Math.max(1, Math.min(30, Math.floor(adultsRaw))) : 1;
+  const children = Number.isFinite(childrenRaw)
+    ? Math.max(0, Math.min(30, Math.floor(childrenRaw)))
+    : 0;
+
+  if (guestName.length < 2 || !emailCheck.valid || telephone.length < 5) {
+    throw new AuthorizationError(
+      400,
+      'INVALID_ENQUIRY',
+      'Guest name, valid email address, and telephone number are required.'
+    );
+  }
+  if (!DATE_REGEX.test(arrivalDate) || !DATE_REGEX.test(departureDate) || departureDate <= arrivalDate) {
+    throw new AuthorizationError(
+      400,
+      'INVALID_DATES',
+      'Valid arrival and departure dates are required.'
+    );
+  }
+
+  const { contactOverrides } = resolveEffectiveDocumentSettings(deps);
+  return dispatchBookingEnquiryNotification(
+    {
+      enquiryReference:
+        typeof rawInput.enquiryReference === 'string'
+          ? rawInput.enquiryReference.trim().slice(0, 80)
+          : undefined,
+      guestName,
+      email: emailCheck.normalized,
+      telephone,
+      arrivalDate,
+      departureDate,
+      adults,
+      children,
+      accommodationPreference:
+        typeof rawInput.accommodationPreference === 'string'
+          ? rawInput.accommodationPreference.trim().slice(0, 160)
+          : undefined,
+      specialRequests:
+        typeof rawInput.specialRequests === 'string'
+          ? rawInput.specialRequests.trim().slice(0, 2000)
+          : undefined,
+    },
+    {
+      sendEmail: deps?.sendEmail,
+      sendSms: deps?.sendSms,
+      fetchImpl: deps?.fetchImpl,
+      now: deps?.now,
+    },
+    contactOverrides
+  );
 }
 
