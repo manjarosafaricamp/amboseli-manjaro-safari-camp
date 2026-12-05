@@ -55,7 +55,7 @@ export function resolveCampDocumentContact(
     website,
     locationLine:
       overrides?.locationLine ||
-      "Inside Amboseli National Park, 3 km from the park's main gate, Kenya",
+      "Inside Amboseli National Park, approximately 7 minutes' drive from Amboseli National Park Gate, Kenya",
   };
 }
 

@@ -26,6 +26,7 @@ import {
 } from '../lib/reservationClient';
 import { CAMP_ASSETS } from '../lib/defaults';
 import { SafeImage } from '../components/SafeImage';
+import { FloatingReveal, FloatingWords } from '../components/FloatingText';
 import {
   ChargeCalculationType,
   PaymentMethodConfig,
@@ -425,22 +426,32 @@ export const ReservePage: React.FC = () => {
       activeReservation.paymentStatus === 'Payment Rejected');
 
   return (
-    <div className="pt-20 bg-[#F6F3EC] text-[#1D201D] min-h-screen">
+    <div className="pt-16 md:pt-[72px] bg-[#F6F3EC] text-[#1D201D] min-h-screen">
       {/* Header */}
       <section className="py-14 md:py-20 border-b border-[#1D201D]/10">
         <div className="max-w-[1440px] mx-auto px-6 md:px-12 flex flex-col lg:flex-row lg:items-end justify-between gap-8">
           <div>
-            <p className="text-xs font-medium tracking-[0.24em] uppercase text-[#6C523B] mb-3">
-              AMBOSELI MANJARO · DIRECT RESERVATIONS
-            </p>
-            <h1 className="font-serif font-normal text-4xl md:text-6xl text-[#1B3328] leading-[1.06] tracking-[0.02em] mb-4">
-              Reserve &amp; Confirm Full Payment
-            </h1>
-            <p className="text-sm md:text-base text-[#1D201D]/80 max-w-2xl leading-[1.7]">
-              Select your accommodation and dates to view the exact itemized total, place a temporary
-              hold, and submit full payment confirmation for management verification.
-            </p>
-            <div className="mt-5 max-w-2xl bg-[#FAF8F3] border border-[#C5A267] p-4 space-y-1.5">
+            <FloatingReveal immediate delay={0}>
+              <p className="text-xs font-medium tracking-[0.24em] uppercase text-[#6C523B] mb-3">
+                AMBOSELI MANJARO · DIRECT RESERVATIONS
+              </p>
+            </FloatingReveal>
+            <FloatingWords
+              as="h1"
+              immediate
+              delay={0.07}
+              text="Reserve & Confirm Full Payment"
+              className="font-serif font-normal text-4xl md:text-6xl text-[#1B3328] leading-[1.06] tracking-[0.02em] mb-4"
+            />
+            <div className="w-12 h-px bg-[#C5A267]/65 mb-4" aria-hidden="true" />
+            <FloatingReveal immediate delay={0.16}>
+              <p className="text-sm md:text-base text-[#1D201D]/80 max-w-2xl leading-[1.7]">
+                Select your accommodation and dates to view the exact itemized total, place a temporary
+                hold, and submit full payment confirmation for management verification.
+              </p>
+            </FloatingReveal>
+            <FloatingReveal immediate delay={0.22}>
+              <div className="mt-5 max-w-2xl rounded-xl bg-[#FAF8F3] border border-[#C5A267] p-4 space-y-1.5">
               <h2 className="text-xs font-semibold tracking-[0.18em] uppercase text-[#1B3328]">
                 {FULL_PAYMENT_POLICY_HEADING}
               </h2>
@@ -459,14 +470,15 @@ export const ReservePage: React.FC = () => {
                   </span>
                 </p>
               )}
-            </div>
+              </div>
+            </FloatingReveal>
           </div>
 
           <div className="flex flex-wrap gap-2 shrink-0">
             <button
               type="button"
               onClick={() => setMode('new')}
-              className={`px-5 py-3 text-xs tracking-[0.16em] uppercase border transition-colors cursor-pointer ${
+              className={`px-5 py-3 rounded-lg text-xs tracking-[0.16em] uppercase border transition-colors cursor-pointer ${
                 mode === 'new'
                   ? 'bg-[#1B3328] text-[#F6F3EC] border-[#1B3328]'
                   : 'bg-white text-[#1B3328] border-[#1D201D]/20 hover:border-[#1B3328]'
@@ -477,7 +489,7 @@ export const ReservePage: React.FC = () => {
             <button
               type="button"
               onClick={() => setMode('lookup')}
-              className={`px-5 py-3 text-xs tracking-[0.16em] uppercase border transition-colors cursor-pointer inline-flex items-center gap-2 ${
+              className={`px-5 py-3 rounded-lg text-xs tracking-[0.16em] uppercase border transition-colors cursor-pointer inline-flex items-center gap-2 ${
                 mode === 'lookup'
                   ? 'bg-[#1B3328] text-[#F6F3EC] border-[#1B3328]'
                   : 'bg-white text-[#1B3328] border-[#1D201D]/20 hover:border-[#1B3328]'
@@ -488,7 +500,7 @@ export const ReservePage: React.FC = () => {
             </button>
             <Link
               to="/booking/track"
-              className="px-5 py-3 text-xs tracking-[0.16em] uppercase border border-[#1B3328]/35 bg-white text-[#1B3328] hover:border-[#1B3328] transition-colors inline-flex items-center gap-2"
+              className="px-5 py-3 rounded-lg text-xs tracking-[0.16em] uppercase border border-[#1B3328]/35 bg-white text-[#1B3328] hover:border-[#1B3328] transition-colors inline-flex items-center gap-2"
             >
               <Lock className="w-3.5 h-3.5" />
               <span>Check Reservation / Download PDF</span>
@@ -497,7 +509,7 @@ export const ReservePage: React.FC = () => {
               href={campMapsHref}
               target="_blank"
               rel="noopener noreferrer"
-              className="px-5 py-3 text-xs tracking-[0.16em] uppercase border border-[#C5A267] bg-[#FAF8F3] text-[#1B3328] hover:bg-[#1B3328] hover:text-[#F6F3EC] transition-colors inline-flex items-center gap-2"
+              className="px-5 py-3 rounded-lg text-xs tracking-[0.16em] uppercase border border-[#C5A267] bg-[#FAF8F3] text-[#1B3328] hover:bg-[#1B3328] hover:text-[#F6F3EC] transition-colors inline-flex items-center gap-2"
             >
               <MapPin className="w-3.5 h-3.5 text-[#6C523B]" aria-hidden="true" />
               <span>Get Directions</span>

@@ -94,48 +94,73 @@ export const Navbar: React.FC = () => {
 
   const primaryDrawerLinks = [...CORE_MENU_LINKS, ...extraCmsLinks];
 
+  const desktopBarLinks: readonly NavLinkItem[] = [
+    { label: 'Accommodation', to: '/accommodation' },
+    { label: 'Camping', to: '/camping' },
+    { label: 'Experiences', to: '/experiences' },
+    { label: 'Dining', to: '/dining' },
+    { label: 'Rates', to: '/rates' },
+  ];
+
   return (
     <header
-      className={`fixed top-0 inset-x-0 z-40 transition-colors duration-300 motion-reduce:transition-none ${
+      className={`fixed top-0 inset-x-0 z-40 transition-all duration-300 motion-reduce:transition-none ${
         overHero
-          ? 'bg-gradient-to-b from-[#11211A]/85 via-[#11211A]/40 to-transparent text-[#F6F3EC]'
-          : 'bg-[#F6F3EC]/95 backdrop-blur-md text-[#1D201D] border-b border-[#1D201D]/10'
+          ? 'bg-gradient-to-b from-[#0E1C16]/80 via-[#0E1C16]/35 to-transparent text-[#F6F3EC]'
+          : 'bg-[#F6F3EC]/96 backdrop-blur-md text-[#1D201D] border-b border-[#1D201D]/10 shadow-[0_6px_24px_-18px_rgba(17,33,26,0.22)]'
       }`}
     >
-      <div className="max-w-[1440px] mx-auto px-4 md:px-10 h-16 flex items-center justify-between gap-3">
-        {/* Zone 1: Brand Wordmark */}
+      <div className="max-w-[1440px] mx-auto px-4 md:px-10 lg:px-12 h-16 md:h-[72px] flex items-center justify-between gap-4 lg:gap-8">
+        {/* Zone 1: Clean Single-Line Editorial Brand Wordmark */}
         <Link
           to="/"
-          className="flex items-baseline gap-3 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#C5A267]"
+          className="inline-flex items-center whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#C5A267]"
         >
           <span
             translate="no"
-            className="notranslate font-serif text-base sm:text-lg md:text-xl tracking-[0.11em] uppercase"
+            className="notranslate font-serif font-medium text-lg sm:text-xl md:text-[1.35rem] tracking-[0.14em] uppercase"
           >
             {navigation.brandWordmark || 'AMBOSELI MANJARO'}
           </span>
-          <span
-            className={`hidden md:inline text-[10px] tracking-[0.2em] uppercase ${
-              overHero ? 'text-[#C5A267]' : 'text-[#6C523B]'
-            }`}
-          >
-            Game Lodge &amp; Camping Site
-          </span>
         </Link>
 
-        {/* Zone 2: Quick Links, Globe Language Selector & Universal Menu Button */}
-        <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-          <Link
-            to="/rates"
-            className={`hidden lg:inline-flex items-center px-3 py-2 text-[11px] font-medium tracking-[0.16em] uppercase whitespace-nowrap transition-colors duration-200 ${
-              overHero
-                ? 'text-[#F6F3EC]/90 hover:text-[#C5A267]'
-                : 'text-[#1D201D]/80 hover:text-[#1B3328]'
-            }`}
-          >
-            Rates
-          </Link>
+        {/* Zone 2: Calm Single-Line Primary Navigation (Desktop) */}
+        <nav
+          aria-label="Header quick navigation"
+          className="hidden lg:flex items-center gap-7"
+        >
+          {desktopBarLinks.map((item) => {
+            const active = pathname === item.to;
+            return (
+              <Link
+                key={item.to}
+                to={item.to}
+                className={`relative py-1.5 text-[11px] font-medium tracking-[0.18em] uppercase whitespace-nowrap shrink-0 transition-colors duration-200 ${
+                  overHero
+                    ? active
+                      ? 'text-[#C5A267]'
+                      : 'text-[#F6F3EC]/90 hover:text-[#C5A267]'
+                    : active
+                    ? 'text-[#1B3328] font-semibold'
+                    : 'text-[#1D201D]/78 hover:text-[#1B3328]'
+                }`}
+              >
+                <span>{item.label}</span>
+                {active && (
+                  <span
+                    aria-hidden="true"
+                    className={`absolute left-0 right-0 bottom-0 h-px ${
+                      overHero ? 'bg-[#C5A267]' : 'bg-[#1B3328]'
+                    }`}
+                  />
+                )}
+              </Link>
+            );
+          })}
+        </nav>
 
+        {/* Zone 3: Language Switcher, Primary Booking CTA & Full Menu Drawer Trigger */}
+        <div className="flex items-center gap-2 sm:gap-3 shrink-0">
           {/* Compact Globe Language Selector */}
           <div ref={langPickerRef} className="relative">
             <button
@@ -144,10 +169,10 @@ export const Navbar: React.FC = () => {
               aria-label={`Select website language (current: ${languageMeta.label})`}
               aria-haspopup="listbox"
               aria-expanded={langMenuOpen}
-              className={`min-h-[40px] px-2.5 sm:px-3 inline-flex items-center gap-1.5 border text-[11px] font-medium tracking-[0.14em] uppercase transition-colors cursor-pointer whitespace-nowrap ${
+              className={`min-h-[40px] px-2.5 sm:px-3 rounded-lg inline-flex items-center gap-1.5 border text-[11px] font-medium tracking-[0.14em] uppercase transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                 overHero
-                  ? 'border-[#F6F3EC]/35 text-[#F6F3EC] hover:border-[#C5A267] hover:text-[#C5A267] bg-[#11211A]/35'
-                  : 'border-[#1D201D]/18 text-[#1B3328] hover:border-[#1B3328] bg-white/75'
+                  ? 'border-[#F6F3EC]/30 text-[#F6F3EC] hover:border-[#C5A267] hover:text-[#C5A267] bg-[#11211A]/35'
+                  : 'border-[#1D201D]/15 text-[#1B3328] hover:border-[#1B3328] bg-white/80'
               }`}
             >
               {translationStatus === 'translating' ? (
@@ -170,7 +195,7 @@ export const Navbar: React.FC = () => {
               <div
                 role="listbox"
                 aria-label="Website language"
-                className="absolute right-0 mt-2 w-56 bg-[#FAF8F3] text-[#1D201D] border border-[#1D201D]/15 shadow-2xl py-1.5 z-50 max-h-[75vh] overflow-y-auto"
+                className="absolute right-0 mt-2 w-56 rounded-xl bg-[#FAF8F3] text-[#1D201D] border border-[#1D201D]/15 shadow-2xl py-1.5 z-50 max-h-[75vh] overflow-y-auto"
               >
                 <div className="px-3.5 py-2 border-b border-[#1D201D]/10 flex items-center justify-between">
                   <span className="text-[10px] tracking-[0.18em] uppercase text-[#6C523B] font-semibold">
@@ -225,7 +250,7 @@ export const Navbar: React.FC = () => {
 
           <Link
             to={navigation.ctaTo || '/contact'}
-            className={`hidden sm:inline-flex items-center justify-center px-4 md:px-5 py-2 text-[11px] font-semibold tracking-[0.16em] uppercase whitespace-nowrap shrink-0 transition-colors duration-200 ${
+            className={`hidden sm:inline-flex items-center justify-center px-4 md:px-5 py-2.5 rounded-lg text-[11px] font-semibold tracking-[0.16em] uppercase whitespace-nowrap shrink-0 transition-colors duration-200 ${
               overHero
                 ? 'bg-[#C5A267] text-[#11211A] hover:bg-[#D4B47D]'
                 : 'bg-[#1B3328] text-[#F6F3EC] hover:bg-[#11211A]'
@@ -240,16 +265,16 @@ export const Navbar: React.FC = () => {
             aria-label={menuOpen ? 'Close navigation menu' : 'Open navigation menu'}
             aria-expanded={menuOpen}
             aria-controls="manjaro-navigation-drawer"
-            className={`min-w-[44px] min-h-[44px] px-3 inline-flex items-center justify-center gap-2 border transition-colors duration-200 motion-reduce:transition-none cursor-pointer ${
+            className={`min-w-[44px] min-h-[40px] px-3 rounded-lg inline-flex items-center justify-center gap-2 border transition-colors duration-200 motion-reduce:transition-none cursor-pointer whitespace-nowrap shrink-0 ${
               overHero
-                ? 'border-[#F6F3EC]/40 text-[#F6F3EC] hover:border-[#C5A267] hover:text-[#C5A267] bg-[#11211A]/40'
-                : 'border-[#1D201D]/20 text-[#1B3328] hover:border-[#1B3328] bg-white/60'
+                ? 'border-[#F6F3EC]/35 text-[#F6F3EC] hover:border-[#C5A267] hover:text-[#C5A267] bg-[#11211A]/35'
+                : 'border-[#1D201D]/18 text-[#1B3328] hover:border-[#1B3328] bg-white/75'
             }`}
           >
             {menuOpen ? (
-              <X className="w-5 h-5" aria-hidden="true" />
+              <X className="w-4 h-4" aria-hidden="true" />
             ) : (
-              <Menu className="w-5 h-5" aria-hidden="true" />
+              <Menu className="w-4 h-4" aria-hidden="true" />
             )}
             <span className="hidden sm:inline text-[11px] font-medium tracking-[0.18em] uppercase">
               {menuOpen ? 'Close' : 'Menu'}
@@ -401,7 +426,7 @@ export const Navbar: React.FC = () => {
               to="/reserve"
               tabIndex={menuOpen ? 0 : -1}
               onClick={() => setMenuOpen(false)}
-              className="w-full py-3.5 px-5 bg-[#1B3328] text-[#F6F3EC] text-xs font-semibold tracking-[0.18em] uppercase hover:bg-[#11211A] transition-colors flex items-center justify-center gap-2"
+              className="w-full py-3.5 px-5 rounded-lg bg-[#1B3328] text-[#F6F3EC] text-xs font-semibold tracking-[0.18em] uppercase hover:bg-[#11211A] transition-colors flex items-center justify-center gap-2"
             >
               <span>Reserve &amp; Pay Online</span>
               <ArrowRight className="w-4 h-4" aria-hidden="true" />
@@ -410,7 +435,7 @@ export const Navbar: React.FC = () => {
               to={navigation.ctaTo || '/contact'}
               tabIndex={menuOpen ? 0 : -1}
               onClick={() => setMenuOpen(false)}
-              className="w-full py-3 px-5 border border-[#1B3328]/35 text-[#1B3328] text-xs font-medium tracking-[0.18em] uppercase hover:border-[#1B3328] transition-colors flex items-center justify-center"
+              className="w-full py-3 px-5 rounded-lg border border-[#1B3328]/35 text-[#1B3328] text-xs font-medium tracking-[0.18em] uppercase hover:border-[#1B3328] transition-colors flex items-center justify-center"
             >
               {navigation.ctaLabel || 'Book / Enquire'}
             </Link>

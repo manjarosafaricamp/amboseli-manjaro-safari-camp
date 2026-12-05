@@ -42,7 +42,7 @@ export const DEFAULT_HERO: HeroContent = {
   eyebrowLabel: 'GAME LODGE & CAMPING SITE',
   headline: 'AMBOSELI MANJARO',
   subheadline: 'Inside Amboseli. Kilimanjaro in view.',
-  tagline: 'INSIDE AMBOSELI NATIONAL PARK · 3 KM FROM THE PARK MAIN GATE',
+  tagline: "INSIDE AMBOSELI NATIONAL PARK · APPROXIMATELY 7 MINUTES' DRIVE FROM AMBOSELI NATIONAL PARK GATE",
   videoUrl: '',
   fallbackImageUrl: CAMP_ASSETS.luxuryTent,
   secondaryImageUrl: CAMP_ASSETS.heroElephants,
@@ -62,7 +62,7 @@ export const DEFAULT_HERO: HeroContent = {
 export const DEFAULT_WHO_WE_ARE: WhoWeAreContent = {
   kicker: 'AMBOSELI MANJARO',
   heading: 'WHO WE ARE',
-  body: "Amboseli Manjaro is a game lodge and camping site inside Amboseli National Park, just 3 km from the park's main gate.",
+  body: "Amboseli Manjaro is a game lodge and camping site inside Amboseli National Park, approximately 7 minutes' drive from Amboseli National Park Gate.",
   supportingLine: 'A place within the park, with Kilimanjaro in view.',
   imageUrl: '',
   imageAltText: 'Amboseli Manjaro game lodge and camping site inside Amboseli National Park',
@@ -163,7 +163,7 @@ export const DEFAULT_SPECIAL_WILDLIFE: WildlifeItem[] = [
 ];
 
 export const DEFAULT_WELCOME: WelcomeContent = {
-  kicker: 'INSIDE AMBOSELI NATIONAL PARK · 3 KM FROM THE PARK MAIN GATE',
+  kicker: "INSIDE AMBOSELI NATIONAL PARK · APPROXIMATELY 7 MINUTES' DRIVE FROM AMBOSELI NATIONAL PARK GATE",
   title: 'MOUNT KILIMANJARO, FROM THE CAMP',
   body: 'Mount Kilimanjaro is in full view from within the camp.',
   highlightQuote: 'Watch the sun set over Amboseli, with Mount Kilimanjaro in sight.',
@@ -178,7 +178,7 @@ export const DEFAULT_ABOUT: AboutContent = {
   eyebrowLabel: 'AMBOSELI MANJARO – GAME LODGE & CAMPING SITE',
   storyTitle: 'AMBOSELI MANJARO',
   storyBody:
-    'Game Lodge & Camping Site inside Amboseli National Park, 3 km from the park main gate. Home of Manjaro Wildlife Eco Camp hospitality, with Mount Kilimanjaro in full view.',
+    "Game Lodge & Camping Site inside Amboseli National Park, approximately 7 minutes' drive from Amboseli National Park Gate. Home of Manjaro Wildlife Eco Camp hospitality, with Mount Kilimanjaro in full view.",
   storyConfigured: false,
   pillarOneLabel: '01 · Mount Kilimanjaro',
   philosophyTitle: 'MOUNT KILIMANJARO, FROM THE CAMP',
@@ -188,11 +188,11 @@ export const DEFAULT_ABOUT: AboutContent = {
   wildlifeSectionBody: 'Watch the sun set over Amboseli, with Mount Kilimanjaro in sight.',
   pillarThreeLabel: '03 · Location',
   regionTitle: 'OUR LOCATION',
-  regionBody: 'Inside Amboseli National Park · 3 km from the park main gate.',
+  regionBody: "Inside Amboseli National Park · Approximately 7 minutes' drive from Amboseli National Park Gate.",
   whyVisitEyebrow: 'MANJARO WILDLIFE ECO CAMP',
   whyVisitTitle: 'Manjaro Wildlife Eco Camp in Amboseli',
   whyVisitPoints: [
-    'Inside Amboseli National Park · 3 km from the park main gate',
+    "Inside Amboseli National Park · Approximately 7 minutes' drive from Amboseli National Park Gate",
     'Mount Kilimanjaro is in full view from within the camp',
     'Evenings at the Viewing Deck: watch the sun set over Amboseli, with Mount Kilimanjaro in sight',
     'Around 70% chance of spotting slender mongoose (black-tailed mongoose), genet, serval, African wildcat, and African barn owl around camp',
@@ -231,7 +231,7 @@ export const DEFAULT_OUR_CAMP: OurCampContent = {
   eyebrowLabel: 'OUR CAMP · AMBOSELI MANJARO',
   headline: 'Game Lodge, Camping Site & Wildlife',
   intro:
-    'Inside Amboseli. Kilimanjaro in view. Inside Amboseli National Park · 3 km from the park main gate.',
+    "Inside Amboseli. Kilimanjaro in view. Inside Amboseli National Park · Approximately 7 minutes' drive from Amboseli National Park Gate.",
   highlightsEyebrow: 'AMBOSELI MANJARO',
   highlightsHeadline: 'Inside Amboseli. Kilimanjaro in View.',
   facilities: [
@@ -251,7 +251,8 @@ export const DEFAULT_OUR_CAMP: OurCampContent = {
       id: 'location',
       iconKey: 'mapPin',
       title: 'OUR LOCATION',
-      description: 'Inside Amboseli National Park · 3 km from the park main gate.',
+      description:
+        "Inside Amboseli National Park · Approximately 7 minutes' drive from Amboseli National Park Gate.",
     },
     {
       id: 'lodge-camping',
@@ -274,16 +275,17 @@ export const OFFICIAL_CAMP_LONGITUDE = 37.3807833;
 export const DEFAULT_LOCATION: LocationContent = {
   eyebrowLabel: 'OUR LOCATION · AMBOSELI MANJARO',
   regionName: 'Inside Amboseli National Park, Kenya',
-  regionDescription: 'Inside Amboseli National Park · 3 km from the park main gate.',
+  regionDescription:
+    "Inside Amboseli National Park · Approximately 7 minutes' drive from Amboseli National Park Gate.",
   verifiedAddress: 'AMBOSELI MANJARO — Game Lodge & Camping Site, Amboseli, Kenya',
   latitude: OFFICIAL_CAMP_LATITUDE,
   longitude: OFFICIAL_CAMP_LONGITUDE,
   coordinatesVerified: true,
   mapsUrl: OFFICIAL_CAMP_MAPS_URL,
   directionsText:
-    'Amboseli Manjaro is inside Amboseli National Park, 3 km from the park main gate. Use the official Google Maps link for exact turn-by-turn navigation to the camp entrance.',
+    "Amboseli Manjaro is inside Amboseli National Park, approximately 7 minutes' drive from Amboseli National Park Gate. Use the official Google Maps link for exact turn-by-turn navigation to the camp entrance.",
   nearbyAttractions: [
-    'Inside Amboseli National Park · 3 km from the park main gate',
+    "Inside Amboseli National Park · Approximately 7 minutes' drive from Amboseli National Park Gate",
     'Mount Kilimanjaro is in full view from within the camp',
     'Evenings at the Viewing Deck',
     'Rare wildlife sightings around camp',
@@ -366,7 +368,7 @@ export const DEFAULT_PAGE_COPY: PageCopyContent = {
   homeAccommodationHeading: 'Game Lodge & Camping Site',
   homeAccommodationEmptyTitle: 'Stay Inside Amboseli National Park',
   homeAccommodationEmptyBody:
-    'Lodge rooms and camping grounds inside Amboseli National Park, just 3 km from the park gate, with direct views of Mount Kilimanjaro from within the camp.',
+    "Lodge rooms and camping grounds inside Amboseli National Park, approximately 7 minutes' drive from Amboseli National Park Gate, with direct views of Mount Kilimanjaro from within the camp.",
   homeGalleryEyebrow: 'AMBOSELI MANJARO · GALLERY',
   homeGalleryHeading: 'Photographs From Camp & Amboseli',
   homeLocationEyebrow: 'OUR LOCATION',
@@ -374,15 +376,15 @@ export const DEFAULT_PAGE_COPY: PageCopyContent = {
   homeCtaEyebrow: 'AMBOSELI MANJARO – GAME LODGE & CAMPING SITE',
   homeCtaHeading: 'Plan Your Stay at Amboseli Manjaro',
   homeCtaBody:
-    'Inside Amboseli National Park, 3 km from the park main gate. Send your preferred travel dates to enquire directly.',
+    "Inside Amboseli National Park, approximately 7 minutes' drive from Amboseli National Park Gate. Send your preferred travel dates to enquire directly.",
   homeCtaButtonLabel: 'Book Your Stay',
   accommodationEyebrow: 'AMBOSELI MANJARO – GAME LODGE & CAMPING SITE',
   accommodationHeadline: 'Lodge Rooms & Camping Site',
   accommodationIntro:
-    'Inside Amboseli National Park, 3 km from the park main gate, with Mount Kilimanjaro in full view from within the camp.',
+    "Inside Amboseli National Park, approximately 7 minutes' drive from Amboseli National Park Gate, with Mount Kilimanjaro in full view from within the camp.",
   accommodationEmptyTitle: 'Game Lodge & Camping Site',
   accommodationEmptyBody:
-    'Stay inside Amboseli National Park, 3 km from the park main gate. Mount Kilimanjaro is in full view from within the camp, with evenings at the Viewing Deck. Contact us for current availability and rates.',
+    "Stay inside Amboseli National Park, approximately 7 minutes' drive from Amboseli National Park Gate. Mount Kilimanjaro is in full view from within the camp, with evenings at the Viewing Deck. Contact us for current availability and rates.",
   galleryEyebrow: 'AMBOSELI MANJARO – GAME LODGE & CAMPING SITE',
   galleryHeadline: 'Camp & Wildlife Gallery',
   galleryIntro:
@@ -392,7 +394,7 @@ export const DEFAULT_PAGE_COPY: PageCopyContent = {
 export const DEFAULT_SEO: SeoContent = {
   siteTitle: 'AMBOSELI MANJARO — GAME LODGE & CAMPING SITE',
   metaDescription:
-    'AMBOSELI MANJARO — Game Lodge & Camping Site inside Amboseli National Park, 3 km from the main gate, offering Amboseli accommodation, camping, wildlife, birdwatching & Mount Kilimanjaro views.',
+    "AMBOSELI MANJARO — Game Lodge & Camping Site inside Amboseli National Park, approximately 7 minutes' drive from Amboseli National Park Gate, offering Amboseli accommodation, camping, wildlife, birdwatching & Mount Kilimanjaro views.",
   ogTitle: 'AMBOSELI MANJARO — GAME LODGE & CAMPING SITE',
   ogDescription:
     'Amboseli safari lodge and camping site inside Amboseli National Park with wildlife experiences, birdwatching, and Mount Kilimanjaro views.',
@@ -411,12 +413,12 @@ export const DEFAULT_SEO: SeoContent = {
     '/accommodation': {
       title: 'Amboseli Accommodation & Camping | AMBOSELI MANJARO — GAME LODGE & CAMPING SITE',
       description:
-        'Explore luxury tents, game lodge suites, and camping in Amboseli National Park at AMBOSELI MANJARO, 3 km from the park main gate.',
+        "Explore luxury tents, game lodge suites, and camping in Amboseli National Park at AMBOSELI MANJARO, approximately 7 minutes' drive from Amboseli National Park Gate.",
     },
     '/camping': {
       title: 'Camping in Amboseli National Park | AMBOSELI MANJARO — GAME LODGE & CAMPING SITE',
       description:
-        'Pitch camp inside Amboseli National Park at AMBOSELI MANJARO, 3 km from the park main gate, with viewing deck evenings and Mount Kilimanjaro views.',
+        "Pitch camp inside Amboseli National Park at AMBOSELI MANJARO, approximately 7 minutes' drive from Amboseli National Park Gate, with viewing deck evenings and Mount Kilimanjaro views.",
     },
     '/rates': {
       title: 'Rates & Safari Packages | AMBOSELI MANJARO — GAME LODGE & CAMPING SITE',
@@ -456,7 +458,7 @@ export const DEFAULT_SEO: SeoContent = {
     '/location': {
       title: 'Location & Directions | AMBOSELI MANJARO — GAME LODGE & CAMPING SITE',
       description:
-        'Find AMBOSELI MANJARO inside Amboseli National Park, 3 km from the park main gate, with road and airstrip access details in southern Kenya.',
+        "Find AMBOSELI MANJARO inside Amboseli National Park, approximately 7 minutes' drive from Amboseli National Park Gate, with road and airstrip access details in southern Kenya.",
     },
     '/contact': {
       title: 'Contact & Enquiries | AMBOSELI MANJARO — GAME LODGE & CAMPING SITE',

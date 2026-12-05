@@ -26,6 +26,7 @@ import {
   verifyPublicTrackingOtp,
 } from '../lib/reservationClient';
 import { PublicTrackedReservation } from '../types/cms';
+import { FloatingReveal, FloatingWords } from '../components/FloatingText';
 
 const FULL_PAYMENT_POLICY_HEADING = 'FULL PAYMENT REQUIRED TO CONFIRM YOUR RESERVATION';
 const FULL_PAYMENT_POLICY_TEXT =
@@ -252,26 +253,35 @@ export const BookingTrackPage: React.FC = () => {
     : null;
 
   return (
-    <div className="pt-20 bg-[#F6F3EC] text-[#1D201D] min-h-screen">
+    <div className="pt-16 md:pt-[72px] bg-[#F6F3EC] text-[#1D201D] min-h-screen">
       {/* Header */}
       <section className="py-14 md:py-20 border-b border-[#1D201D]/10">
         <div className="max-w-[1440px] mx-auto px-6 md:px-12 flex flex-col lg:flex-row lg:items-end justify-between gap-8">
           <div className="max-w-2xl">
-            <p className="text-xs font-medium tracking-[0.24em] uppercase text-[#6C523B] mb-3">
-              AMBOSELI MANJARO · RESERVATION VERIFICATION
-            </p>
-            <h1 className="font-serif font-normal text-4xl md:text-6xl text-[#1B3328] leading-[1.06] tracking-[0.02em] mb-4">
-              CHECK YOUR RESERVATION
-            </h1>
-            <p className="text-sm md:text-base text-[#1D201D]/80 leading-[1.7]">
-              Enter your booking reference to verify your reservation and view its current status.
-            </p>
+            <FloatingReveal immediate delay={0}>
+              <p className="text-xs font-medium tracking-[0.24em] uppercase text-[#6C523B] mb-3">
+                AMBOSELI MANJARO · RESERVATION VERIFICATION
+              </p>
+            </FloatingReveal>
+            <FloatingWords
+              as="h1"
+              immediate
+              delay={0.07}
+              text="CHECK YOUR RESERVATION"
+              className="font-serif font-normal text-4xl md:text-6xl text-[#1B3328] leading-[1.06] tracking-[0.02em] mb-4"
+            />
+            <div className="w-12 h-px bg-[#C5A267]/65 mb-4" aria-hidden="true" />
+            <FloatingReveal immediate delay={0.16}>
+              <p className="text-sm md:text-base text-[#1D201D]/80 leading-[1.7]">
+                Enter your booking reference to verify your reservation and view its current status.
+              </p>
+            </FloatingReveal>
           </div>
 
           <div className="flex flex-wrap gap-3 shrink-0">
             <Link
               to="/reserve"
-              className="px-5 py-3 bg-[#1B3328] text-[#F6F3EC] text-xs tracking-[0.16em] uppercase hover:bg-[#11211A] transition-colors inline-flex items-center gap-2"
+              className="px-5 py-3 rounded-lg bg-[#1B3328] text-[#F6F3EC] text-xs tracking-[0.16em] uppercase hover:bg-[#11211A] transition-colors inline-flex items-center gap-2"
             >
               <span>Make a Reservation</span>
               <ArrowRight className="w-3.5 h-3.5" />
@@ -280,7 +290,7 @@ export const BookingTrackPage: React.FC = () => {
               href={campMapsHref}
               target="_blank"
               rel="noopener noreferrer"
-              className="px-5 py-3 border border-[#C5A267] bg-[#FAF8F3] text-[#1B3328] text-xs tracking-[0.16em] uppercase hover:bg-[#1B3328] hover:text-[#F6F3EC] transition-colors inline-flex items-center gap-2"
+              className="px-5 py-3 rounded-lg border border-[#C5A267] bg-[#FAF8F3] text-[#1B3328] text-xs tracking-[0.16em] uppercase hover:bg-[#1B3328] hover:text-[#F6F3EC] transition-colors inline-flex items-center gap-2"
             >
               <MapPin className="w-3.5 h-3.5 text-[#6C523B]" aria-hidden="true" />
               <span>Get Directions</span>

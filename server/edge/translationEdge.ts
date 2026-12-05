@@ -151,11 +151,11 @@ export function getEdgeTranslationStatus(env: EdgeTranslationEnv = {}): EdgeTran
   };
 }
 
-const MAX_STRINGS = 60;
+const MAX_STRINGS = 100;
 const MAX_STRING_LEN = 1200;
-const MAX_TOTAL_CHARS = 16000;
+const MAX_TOTAL_CHARS = 30000;
 const CACHE_TTL_MS = 12 * 60 * 60 * 1000;
-const MAX_CACHE_ENTRIES = 2000;
+const MAX_CACHE_ENTRIES = 4000;
 
 const edgeTranslationCache = new Map<string, { value: string; expiresAt: number }>();
 
@@ -226,9 +226,10 @@ export async function handleEdgeTranslate(
 
   const now = Date.now();
   const output = new Array<string>(normalizedTexts.length);
-  const missIndexes: number[] = [];
-  const missMasked: string[] = [];
-  const missTokens: string[][] = [];
+  const missIndexesByUnique = new Map<string, number[]>();
+  const uniqueMissSources: string[] = [];
+  const uniqueMissMasked: string[] = [];
+  const uniqueMissTokens: string[][] = [];
   let cacheHits = 0;
 
   for (let i = 0; i < normalizedTexts.length; i += 1) {
@@ -252,12 +253,19 @@ export async function handleEdgeTranslate(
       cacheHits += 1;
       continue;
     }
-    missIndexes.push(i);
-    missMasked.push(masked);
-    missTokens.push(tokens);
+
+    const bucket = missIndexesByUnique.get(raw);
+    if (bucket) {
+      bucket.push(i);
+    } else {
+      missIndexesByUnique.set(raw, [i]);
+      uniqueMissSources.push(raw);
+      uniqueMissMasked.push(masked);
+      uniqueMissTokens.push(tokens);
+    }
   }
 
-  if (missIndexes.length > 0) {
+  if (uniqueMissMasked.length > 0) {
     const geminiKey = cleanSecret(env.GEMINI_API_KEY);
     if (!geminiKey) {
       throw new EdgeHttpError(
@@ -267,24 +275,32 @@ export async function handleEdgeTranslate(
       );
     }
 
+    const indexedInput = uniqueMissMasked.map((text, id) => ({ id, text }));
     const prompt = [
-      `Translate each string in the JSON array below from English into ${targetMeta.label} (${targetMeta.code}) for a luxury Amboseli safari lodge & camping website.`,
+      `Translate each item's "text" field in the JSON array below from English into ${targetMeta.label} (${targetMeta.code}) for a luxury Amboseli safari lodge & camping website.`,
       'Rules:',
-      '1. Return ONLY a JSON array of strings with the EXACT same length and order as the input array.',
+      '1. Return ONLY a JSON array of objects with {"id": number, "text": string} covering every input id.',
       '2. Preserve every placeholder token matching __MT_0__, __MT_1__, etc. verbatim with no edits.',
       '3. Keep punctuation, capitalization tone, and hospitality warmth natural in the target language.',
-      `Input JSON:\n${JSON.stringify(missMasked)}`,
+      `Input JSON:\n${JSON.stringify(indexedInput)}`,
     ].join('\n\n');
 
     let resp: Response | null = null;
     const edgeModels = ['gemini-4-hydrogen', 'gemini-3.1-flash-lite'] as const;
-    edgeModelLoop: for (const modelName of edgeModels) {
-      for (let attempt = 0; attempt < 2; attempt += 1) {
+    edgeModelLoop: for (let mIdx = 0; mIdx < edgeModels.length; mIdx += 1) {
+      const modelName = edgeModels[mIdx];
+      const maxAttempts = mIdx === edgeModels.length - 1 ? 2 : 1;
+      for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
         try {
+          const signal =
+            typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
+              ? AbortSignal.timeout(10000)
+              : undefined;
           const candidateResp = await fetchImpl(
             `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent`,
             {
               method: 'POST',
+              signal,
               headers: {
                 'Content-Type': 'application/json; charset=utf-8',
                 'x-goog-api-key': geminiKey,
@@ -297,7 +313,14 @@ export async function handleEdgeTranslate(
                   responseMimeType: 'application/json',
                   responseSchema: {
                     type: 'ARRAY',
-                    items: { type: 'STRING' },
+                    items: {
+                      type: 'OBJECT',
+                      properties: {
+                        id: { type: 'INTEGER' },
+                        text: { type: 'STRING' },
+                      },
+                      required: ['id', 'text'],
+                    },
                   },
                 },
               }),
@@ -311,20 +334,18 @@ export async function handleEdgeTranslate(
           if (candidateResp.status === 401 || candidateResp.status === 403 || candidateResp.status === 400) {
             break edgeModelLoop;
           }
-          if (attempt === 0 && (candidateResp.status === 429 || candidateResp.status >= 500)) {
-            await new Promise((resolve) => setTimeout(resolve, 250));
+          if (attempt + 1 < maxAttempts) {
+            await new Promise((resolve) =>
+              setTimeout(resolve, candidateResp.status === 429 ? 1200 : 400)
+            );
             continue;
           }
-          if (candidateResp.status === 404 || candidateResp.status === 429 || candidateResp.status >= 500) {
-            break;
-          }
-          break edgeModelLoop;
         } catch (err) {
-          if (attempt === 0) {
-            await new Promise((resolve) => setTimeout(resolve, 250));
+          if (attempt + 1 < maxAttempts) {
+            await new Promise((resolve) => setTimeout(resolve, 400));
             continue;
           }
-          if (modelName === edgeModels[edgeModels.length - 1]) {
+          if (mIdx === edgeModels.length - 1) {
             throw new EdgeHttpError(
               502,
               'TRANSLATION_UPSTREAM_ERROR',
@@ -333,15 +354,21 @@ export async function handleEdgeTranslate(
                 : 'Translation request failed.'
             );
           }
-          break;
         }
       }
     }
 
     if (!resp || !resp.ok) {
       const statusCode = resp?.status ?? 502;
+      if (statusCode === 429) {
+        throw new EdgeHttpError(
+          429,
+          'TRANSLATION_RATE_LIMITED',
+          'Gemini translation quota momentarily busy (429).'
+        );
+      }
       throw new EdgeHttpError(
-        statusCode === 401 || statusCode === 403 ? 503 : 502,
+        statusCode === 401 || statusCode === 403 || statusCode === 503 ? 503 : 502,
         'TRANSLATION_UPSTREAM_ERROR',
         `Gemini translation service rejected the request (${statusCode}).`
       );
@@ -357,26 +384,51 @@ export async function handleEdgeTranslate(
     } catch {
       parsed = null;
     }
-    if (!Array.isArray(parsed) || parsed.length !== missMasked.length) {
+    if (!Array.isArray(parsed)) {
+      throw new EdgeHttpError(
+        502,
+        'TRANSLATION_UPSTREAM_ERROR',
+        'Translation model returned unexpected format.'
+      );
+    }
+
+    const mapped = new Map<number, string>();
+    for (let i = 0; i < parsed.length; i += 1) {
+      const entry = parsed[i];
+      if (typeof entry === 'string' && i < uniqueMissMasked.length) {
+        mapped.set(i, entry);
+        continue;
+      }
+      if (entry && typeof entry === 'object') {
+        const id = (entry as { id?: unknown }).id;
+        const text = (entry as { text?: unknown }).text;
+        if (typeof id === 'number' && Number.isInteger(id) && typeof text === 'string') {
+          mapped.set(id, text);
+        }
+      }
+    }
+
+    if (mapped.size === 0 || mapped.size < Math.ceil(uniqueMissMasked.length * 0.5)) {
       throw new EdgeHttpError(
         502,
         'TRANSLATION_UPSTREAM_ERROR',
         'Translation model output did not match requested items.'
       );
     }
-    const translatedMasked = parsed.map((val, idx) =>
-      typeof val === 'string' ? val : missMasked[idx]
-    );
 
-    for (let j = 0; j < missIndexes.length; j += 1) {
-      const idx = missIndexes[j];
-      const restored = restoreProtectedTokensEdge(translatedMasked[j] ?? missMasked[j], missTokens[j]);
-      output[idx] = restored;
+    for (let j = 0; j < uniqueMissSources.length; j += 1) {
+      const source = uniqueMissSources[j];
+      const translatedText = mapped.get(j) ?? uniqueMissMasked[j];
+      const restored = restoreProtectedTokensEdge(translatedText, uniqueMissTokens[j]);
+      const indexes = missIndexesByUnique.get(source) || [];
+      for (const idx of indexes) {
+        output[idx] = restored;
+      }
       if (edgeTranslationCache.size >= MAX_CACHE_ENTRIES) {
         const oldestKey = edgeTranslationCache.keys().next().value;
         if (typeof oldestKey === 'string') edgeTranslationCache.delete(oldestKey);
       }
-      edgeTranslationCache.set(`${targetMeta.code}::${normalizedTexts[idx]}`, {
+      edgeTranslationCache.set(`${targetMeta.code}::${source}`, {
         value: restored,
         expiresAt: now + CACHE_TTL_MS,
       });

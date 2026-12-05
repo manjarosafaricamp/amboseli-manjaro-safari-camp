@@ -5,6 +5,7 @@ import { useCampData } from '../contexts/CampDataContext';
 import { AmboseliMap, resolveCampMapsHref } from '../components/AmboseliMap';
 import { buildWhatsAppUrl } from '../lib/whatsapp';
 import { VALIDATION_LIMITS } from '../types/cms';
+import { FloatingReveal, FloatingWords } from '../components/FloatingText';
 
 export const ContactPage: React.FC = () => {
   const { contact, location, accommodations, submitEnquiry } = useCampData();
@@ -107,46 +108,57 @@ export const ContactPage: React.FC = () => {
   const mapsHref = resolveCampMapsHref(location);
 
   return (
-    <div className="pt-20 bg-[#F6F3EC] text-[#1D201D]">
+    <div className="pt-16 md:pt-[72px] bg-[#F6F3EC] text-[#1D201D]">
       <section className="py-16 md:py-24 border-b border-[#1D201D]/10">
         <div className="max-w-[1440px] mx-auto px-6 md:px-12">
-          <p className="text-xs font-medium tracking-[0.24em] uppercase text-[#6C523B] mb-4">
-            {contact.eyebrowLabel || 'AMBOSELI MANJARO · BOOKING & CONTACT'}
-          </p>
-          <h1 className="font-serif font-normal text-4xl md:text-6xl text-[#1B3328] max-w-3xl leading-[1.06] tracking-[0.02em] text-balance mb-5">
-            {contact.pageHeadline || 'Make a Booking Enquiry'}
-          </h1>
-          <p className="text-base md:text-lg text-[#1D201D]/80 max-w-2xl leading-[1.7]">
-            {contact.responseNote}
-          </p>
-          <div className="mt-8 flex flex-wrap gap-3">
-            <Link
-              to="/reserve"
-              className="inline-flex items-center gap-2.5 px-7 py-3.5 bg-[#1B3328] text-[#F6F3EC] text-xs font-semibold tracking-[0.18em] uppercase hover:bg-[#11211A] transition-colors"
-            >
-              <span>Reserve &amp; Pay Online</span>
-            </Link>
-            <a
-              href={mapsHref}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-2.5 px-7 py-3.5 border border-[#1B3328] text-[#1B3328] text-xs font-semibold tracking-[0.18em] uppercase hover:bg-[#EFEAE0] transition-colors"
-            >
-              <Navigation className="w-4 h-4 text-[#C5A267]" aria-hidden="true" />
-              <span>Get Directions</span>
-            </a>
-            {whatsappHref && (
+          <FloatingReveal immediate delay={0}>
+            <p className="text-xs font-medium tracking-[0.24em] uppercase text-[#6C523B] mb-4">
+              {contact.eyebrowLabel || 'AMBOSELI MANJARO · BOOKING & CONTACT'}
+            </p>
+          </FloatingReveal>
+          <FloatingWords
+            as="h1"
+            immediate
+            delay={0.07}
+            text={contact.pageHeadline || 'Make a Booking Enquiry'}
+            className="font-serif font-normal text-4xl md:text-6xl text-[#1B3328] max-w-3xl leading-[1.06] tracking-[0.02em] text-balance mb-5"
+          />
+          <div className="w-12 h-px bg-[#C5A267]/65 mb-5" aria-hidden="true" />
+          <FloatingReveal immediate delay={0.16}>
+            <p className="text-base md:text-lg text-[#1D201D]/80 max-w-2xl leading-[1.7]">
+              {contact.responseNote}
+            </p>
+          </FloatingReveal>
+          <FloatingReveal immediate delay={0.22}>
+            <div className="mt-8 flex flex-wrap gap-3">
+              <Link
+                to="/reserve"
+                className="inline-flex items-center gap-2.5 px-7 py-3.5 rounded-lg bg-[#1B3328] text-[#F6F3EC] text-xs font-semibold tracking-[0.18em] uppercase hover:bg-[#11211A] transition-colors"
+              >
+                <span>Reserve &amp; Pay Online</span>
+              </Link>
               <a
-                href={whatsappHref}
+                href={mapsHref}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-2.5 px-7 py-3.5 border border-[#1B3328] text-[#1B3328] text-xs font-semibold tracking-[0.18em] uppercase hover:bg-[#EFEAE0] transition-colors"
+                className="inline-flex items-center gap-2.5 px-7 py-3.5 rounded-lg border border-[#1B3328]/35 text-[#1B3328] text-xs font-semibold tracking-[0.18em] uppercase hover:border-[#1B3328] hover:bg-[#EFEAE0] transition-colors"
               >
-                <MessageCircle className="w-4 h-4 text-[#6C523B]" aria-hidden="true" />
-                <span>Chat with Camp on WhatsApp</span>
+                <Navigation className="w-4 h-4 text-[#C5A267]" aria-hidden="true" />
+                <span>Get Directions</span>
               </a>
-            )}
-          </div>
+              {whatsappHref && (
+                <a
+                  href={whatsappHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-2.5 px-7 py-3.5 rounded-lg border border-[#1B3328]/35 text-[#1B3328] text-xs font-semibold tracking-[0.18em] uppercase hover:border-[#1B3328] hover:bg-[#EFEAE0] transition-colors"
+                >
+                  <MessageCircle className="w-4 h-4 text-[#6C523B]" aria-hidden="true" />
+                  <span>Chat with Camp on WhatsApp</span>
+                </a>
+              )}
+            </div>
+          </FloatingReveal>
         </div>
       </section>
 
@@ -154,8 +166,13 @@ export const ContactPage: React.FC = () => {
         <div className="max-w-[1440px] mx-auto px-6 md:px-12 grid grid-cols-1 lg:grid-cols-12 gap-14">
           {/* Left: Official Contact Channels & Map */}
           <div className="lg:col-span-5 space-y-10">
-            <div className="bg-white border border-[#1D201D]/10 p-8 space-y-6">
-              <h2 className="font-serif text-2xl text-[#1B3328]">Direct Camp Channels</h2>
+            <FloatingReveal delay={0} className="rounded-2xl bg-white border border-[#1D201D]/10 p-8 space-y-6 shadow-[0_12px_32px_-20px_rgba(17,33,26,0.16)]">
+              <FloatingWords
+                as="h2"
+                delay={0.05}
+                text="Direct Camp Channels"
+                className="font-serif text-2xl text-[#1B3328]"
+              />
 
               <div className="space-y-5 text-sm">
                 <div className="flex items-start gap-3 pb-4 border-b border-[#1D201D]/10">
@@ -238,14 +255,14 @@ export const ContactPage: React.FC = () => {
                   <p className="text-[#1D201D]/80">{contact.reservationHours}</p>
                 </div>
               </div>
-            </div>
+            </FloatingReveal>
 
             <AmboseliMap location={location} heightClass="h-[340px]" />
           </div>
 
           {/* Right: Booking Enquiry Form */}
           <div className="lg:col-span-7">
-            <div className="bg-white border border-[#1D201D]/10 p-8 md:p-12">
+            <div className="rounded-2xl bg-white border border-[#1D201D]/10 p-8 md:p-12 shadow-[0_12px_32px_-20px_rgba(17,33,26,0.16)]">
               {submittedRef ? (
                 <div className="py-8">
                   <CheckCircle2 className="w-10 h-10 text-[#1B3328] mb-5 stroke-[1.5]" />
@@ -266,7 +283,7 @@ export const ContactPage: React.FC = () => {
                     ). Submitting an enquiry requests availability and rates — your stay is
                     confirmed once our team replies in writing.
                   </p>
-                  <div className="bg-[#F6F3EC] border border-[#1D201D]/10 p-5 text-xs space-y-1.5 mb-8 font-mono tabular-nums">
+                  <div className="rounded-xl bg-[#F6F3EC] border border-[#1D201D]/10 p-5 text-xs space-y-1.5 mb-8 font-mono tabular-nums">
                     <p>Enquiry Reference: {submittedRef}</p>
                     <p>
                       Dates: {arrivalDate} to {departureDate}
@@ -281,7 +298,7 @@ export const ContactPage: React.FC = () => {
                       setSubmittedRef(null);
                       setSpecialRequests('');
                     }}
-                    className="px-6 py-3 border border-[#1B3328] text-xs tracking-[0.16em] uppercase text-[#1B3328] hover:bg-[#1B3328] hover:text-[#F6F3EC] transition-colors cursor-pointer"
+                    className="px-6 py-3 rounded-lg border border-[#1B3328] text-xs tracking-[0.16em] uppercase text-[#1B3328] hover:bg-[#1B3328] hover:text-[#F6F3EC] transition-colors cursor-pointer"
                   >
                     Submit Another Enquiry
                   </button>
@@ -289,19 +306,24 @@ export const ContactPage: React.FC = () => {
               ) : (
                 <form onSubmit={handleSubmit} className="space-y-6">
                   <div className="pb-4 border-b border-[#1D201D]/10">
-                    <h2 className="font-serif text-3xl text-[#1B3328] mb-1">
-                      {contact.formTitle || 'Stay Enquiry Form'}
-                    </h2>
-                    <p className="text-xs text-[#6C523B]">
-                      {contact.formSubtitle ||
-                        'Enquiries are reviewed personally by camp management prior to reservation confirmation.'}
-                    </p>
+                    <FloatingWords
+                      as="h2"
+                      delay={0.05}
+                      text={contact.formTitle || 'Stay Enquiry Form'}
+                      className="font-serif text-3xl text-[#1B3328] mb-1"
+                    />
+                    <FloatingReveal delay={0.14}>
+                      <p className="text-xs text-[#6C523B]">
+                        {contact.formSubtitle ||
+                          'Enquiries are reviewed personally by camp management prior to reservation confirmation.'}
+                      </p>
+                    </FloatingReveal>
                   </div>
 
                   {errorMsg && (
                     <div
                       role="alert"
-                      className="p-4 bg-red-50 border border-red-200 text-red-900 text-sm"
+                      className="p-4 rounded-xl bg-red-50 border border-red-200 text-red-900 text-sm"
                     >
                       {errorMsg}
                     </div>
@@ -323,7 +345,7 @@ export const ContactPage: React.FC = () => {
                         value={guestName}
                         onChange={(e) => setGuestName(e.target.value)}
                         placeholder="Full name"
-                        className="w-full px-4 py-3 bg-[#F6F3EC] border border-[#1D201D]/15 text-sm focus:outline-none focus:border-[#1B3328]"
+                        className="w-full px-4 py-3 rounded-lg bg-[#F6F3EC] border border-[#1D201D]/15 text-sm focus:outline-none focus:border-[#1B3328]"
                       />
                     </div>
 
@@ -342,7 +364,7 @@ export const ContactPage: React.FC = () => {
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
                         placeholder="you@example.com"
-                        className="w-full px-4 py-3 bg-[#F6F3EC] border border-[#1D201D]/15 text-sm focus:outline-none focus:border-[#1B3328]"
+                        className="w-full px-4 py-3 rounded-lg bg-[#F6F3EC] border border-[#1D201D]/15 text-sm focus:outline-none focus:border-[#1B3328]"
                       />
                     </div>
                   </div>
@@ -363,7 +385,7 @@ export const ContactPage: React.FC = () => {
                         value={telephone}
                         onChange={(e) => setTelephone(e.target.value)}
                         placeholder="+254 ..."
-                        className="w-full px-4 py-3 bg-[#F6F3EC] border border-[#1D201D]/15 text-sm focus:outline-none focus:border-[#1B3328]"
+                        className="w-full px-4 py-3 rounded-lg bg-[#F6F3EC] border border-[#1D201D]/15 text-sm focus:outline-none focus:border-[#1B3328]"
                       />
                     </div>
 
@@ -378,7 +400,7 @@ export const ContactPage: React.FC = () => {
                         id="accommodationPreference"
                         value={accommodationPreference}
                         onChange={(e) => setAccommodationPreference(e.target.value)}
-                        className="w-full px-4 py-3 bg-[#F6F3EC] border border-[#1D201D]/15 text-sm focus:outline-none focus:border-[#1B3328]"
+                        className="w-full px-4 py-3 rounded-lg bg-[#F6F3EC] border border-[#1D201D]/15 text-sm focus:outline-none focus:border-[#1B3328]"
                       >
                         <option value="">Flexible / Management Recommendation</option>
                         {publishedSuites.map((suite) => (
@@ -404,7 +426,7 @@ export const ContactPage: React.FC = () => {
                         required
                         value={arrivalDate}
                         onChange={(e) => setArrivalDate(e.target.value)}
-                        className="w-full px-4 py-3 bg-[#F6F3EC] border border-[#1D201D]/15 text-sm focus:outline-none focus:border-[#1B3328]"
+                        className="w-full px-4 py-3 rounded-lg bg-[#F6F3EC] border border-[#1D201D]/15 text-sm focus:outline-none focus:border-[#1B3328]"
                       />
                     </div>
 
@@ -421,7 +443,7 @@ export const ContactPage: React.FC = () => {
                         required
                         value={departureDate}
                         onChange={(e) => setDepartureDate(e.target.value)}
-                        className="w-full px-4 py-3 bg-[#F6F3EC] border border-[#1D201D]/15 text-sm focus:outline-none focus:border-[#1B3328]"
+                        className="w-full px-4 py-3 rounded-lg bg-[#F6F3EC] border border-[#1D201D]/15 text-sm focus:outline-none focus:border-[#1B3328]"
                       />
                     </div>
 
@@ -440,7 +462,7 @@ export const ContactPage: React.FC = () => {
                         required
                         value={adults}
                         onChange={(e) => setAdults(Number(e.target.value))}
-                        className="w-full px-4 py-3 bg-[#F6F3EC] border border-[#1D201D]/15 text-sm tabular-nums focus:outline-none focus:border-[#1B3328]"
+                        className="w-full px-4 py-3 rounded-lg bg-[#F6F3EC] border border-[#1D201D]/15 text-sm tabular-nums focus:outline-none focus:border-[#1B3328]"
                       />
                     </div>
 
@@ -458,7 +480,7 @@ export const ContactPage: React.FC = () => {
                         max={30}
                         value={children}
                         onChange={(e) => setChildren(Number(e.target.value))}
-                        className="w-full px-4 py-3 bg-[#F6F3EC] border border-[#1D201D]/15 text-sm tabular-nums focus:outline-none focus:border-[#1B3328]"
+                        className="w-full px-4 py-3 rounded-lg bg-[#F6F3EC] border border-[#1D201D]/15 text-sm tabular-nums focus:outline-none focus:border-[#1B3328]"
                       />
                     </div>
                   </div>
@@ -477,7 +499,7 @@ export const ContactPage: React.FC = () => {
                       value={specialRequests}
                       onChange={(e) => setSpecialRequests(e.target.value)}
                       placeholder="Dietary notes, private safari interests, transfer requests, or celebration details..."
-                      className="w-full px-4 py-3 bg-[#F6F3EC] border border-[#1D201D]/15 text-sm focus:outline-none focus:border-[#1B3328]"
+                      className="w-full px-4 py-3 rounded-lg bg-[#F6F3EC] border border-[#1D201D]/15 text-sm focus:outline-none focus:border-[#1B3328]"
                     />
                   </div>
 
@@ -489,7 +511,7 @@ export const ContactPage: React.FC = () => {
                     <button
                       type="submit"
                       disabled={submitting}
-                      className="px-8 py-4 bg-[#1B3328] text-[#F6F3EC] text-xs font-semibold tracking-[0.18em] uppercase hover:bg-[#11211A] disabled:opacity-60 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                      className="px-8 py-4 rounded-lg bg-[#1B3328] text-[#F6F3EC] text-xs font-semibold tracking-[0.18em] uppercase hover:bg-[#11211A] disabled:opacity-60 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                     >
                       {submitting ? 'Sending Enquiry...' : 'Submit Booking Enquiry'}
                     </button>

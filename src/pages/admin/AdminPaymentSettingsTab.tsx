@@ -50,7 +50,8 @@ const DEFAULT_PDF_CONTACT: BookingPdfContactConfig = {
   phone: '',
   whatsapp: '',
   website: 'manjarowildlife.com',
-  locationLine: "Inside Amboseli National Park, 3 km from the park's main gate, Kenya",
+  locationLine:
+    "Inside Amboseli National Park, approximately 7 minutes' drive from Amboseli National Park Gate, Kenya",
 };
 
 function deliveryBadgeClasses(status: DeliveryChannelStatus): string {

@@ -58,6 +58,7 @@ import {
   isIllustrativeWildlifeAssetUrl,
 } from '../src/lib/defaults';
 import {
+  normalizeGateDistanceCopy,
   normalizeSectionData,
   sanitizeSectionPayloadForWrite,
 } from '../src/lib/cmsNormalization';
@@ -279,7 +280,10 @@ import { AccommodationItem, VALIDATION_LIMITS } from '../src/types/cms';
 {
   assert.equal(DEFAULT_HERO.headline, 'AMBOSELI MANJARO');
   assert.equal(DEFAULT_HERO.subheadline, 'Inside Amboseli. Kilimanjaro in view.');
-  assert.equal(DEFAULT_HERO.tagline, 'INSIDE AMBOSELI NATIONAL PARK · 3 KM FROM THE PARK MAIN GATE');
+  assert.equal(
+    DEFAULT_HERO.tagline,
+    "INSIDE AMBOSELI NATIONAL PARK · APPROXIMATELY 7 MINUTES' DRIVE FROM AMBOSELI NATIONAL PARK GATE"
+  );
   assert.equal(DEFAULT_HERO.desktopFocalX, 50);
   assert.equal(DEFAULT_HERO.desktopFocalY, 50);
   assert.equal(DEFAULT_HERO.mobileFocalX, 50);
@@ -384,7 +388,25 @@ import { AccommodationItem, VALIDATION_LIMITS } from '../src/types/cms';
   assert.equal(DEFAULT_WHO_WE_ARE.heading, 'WHO WE ARE');
   assert.equal(
     DEFAULT_WHO_WE_ARE.body,
-    "Amboseli Manjaro is a game lodge and camping site inside Amboseli National Park, just 3 km from the park's main gate."
+    "Amboseli Manjaro is a game lodge and camping site inside Amboseli National Park, approximately 7 minutes' drive from Amboseli National Park Gate."
+  );
+  assert.equal(
+    normalizeGateDistanceCopy(
+      "Amboseli Manjaro is inside Amboseli National Park, just 3 kilometres from the park's main gate."
+    ),
+    "Amboseli Manjaro is inside Amboseli National Park, approximately 7 minutes' drive from Amboseli National Park Gate."
+  );
+  const upgradedLocation = normalizeSectionData('location', {
+    regionDescription: 'Inside Amboseli National Park · 3 km from the park main gate.',
+    directionsText: 'Located 3 km from the Amboseli National Park main gate.',
+  });
+  assert.ok(
+    !upgradedLocation.regionDescription.includes('3 km') &&
+      upgradedLocation.regionDescription.includes("7 minutes' drive from Amboseli National Park Gate")
+  );
+  assert.ok(
+    !upgradedLocation.directionsText.includes('3 km') &&
+      upgradedLocation.directionsText.includes("7 minutes' drive from Amboseli National Park Gate")
   );
   assert.equal(
     DEFAULT_WHO_WE_ARE.supportingLine,

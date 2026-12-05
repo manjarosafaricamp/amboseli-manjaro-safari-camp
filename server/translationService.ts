@@ -172,14 +172,14 @@ export function getTranslationIntegrationStatus(
   };
 }
 
-const MAX_STRINGS_PER_REQUEST = 60;
+const MAX_STRINGS_PER_REQUEST = 100;
 const MAX_CHARS_PER_STRING = 1200;
-const MAX_TOTAL_CHARS_PER_REQUEST = 16000;
+const MAX_TOTAL_CHARS_PER_REQUEST = 30000;
 const CACHE_TTL_MS = 12 * 60 * 60 * 1000;
-const MAX_CACHE_ENTRIES = 4000;
+const MAX_CACHE_ENTRIES = 8000;
 const RATE_LIMIT_WINDOW_MS = 60 * 1000;
-const RATE_LIMIT_MAX_REQUESTS = 60;
-const MAX_GEMINI_ATTEMPTS = 2;
+const RATE_LIMIT_MAX_REQUESTS = 90;
+const GEMINI_REQUEST_TIMEOUT_MS = 10000;
 
 interface CacheEntry {
   value: string;
@@ -200,6 +200,7 @@ export interface TranslationServiceDeps {
 
 const globalTranslationCache = new Map<string, CacheEntry>();
 const globalRateMap = new Map<string, number[]>();
+const globalInflightMap = new Map<string, Promise<string[]>>();
 
 function checkRateLimit(clientIp: string, rateMap: Map<string, number[]>, now: number): void {
   const ipKey = (clientIp || 'unknown').trim() || 'unknown';
@@ -224,14 +225,6 @@ function getUpstreamErrorStatus(err: unknown): number | null {
   return null;
 }
 
-function isRetryableGeminiError(err: unknown): boolean {
-  if (err instanceof AuthorizationError) return false;
-  const status = getUpstreamErrorStatus(err);
-  if (status === 429 || (status !== null && status >= 500)) return true;
-  if (status !== null && status >= 400 && status < 500) return false;
-  return true;
-}
-
 function waitMs(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
@@ -252,34 +245,28 @@ function extractSafeUpstreamReason(err: unknown): string {
 
 const GEMINI_TRANSLATION_MODELS = ['gemini-4-hydrogen', 'gemini-3.1-flash-lite'] as const;
 
-async function callGeminiTranslate(
-  maskedTexts: string[],
-  targetLanguage: SupportedLanguageMeta,
-  apiKey: string
-): Promise<string[]> {
-  const ai = new GoogleGenAI({
-    apiKey,
-    httpOptions: {
-      headers: {
-        'User-Agent': 'aistudio-build',
-      },
-    },
-  });
-
+async function invokeGeminiIndexedBatch(
+  ai: GoogleGenAI,
+  indexedItems: Array<{ id: number; text: string }>,
+  targetLanguage: SupportedLanguageMeta
+): Promise<Map<number, string>> {
   const prompt = [
-    `Translate each string in the JSON array below from English into ${targetLanguage.label} (${targetLanguage.code}) for a luxury Amboseli safari lodge & camping website.`,
+    `Translate each item's "text" field in the JSON array below from English into ${targetLanguage.label} (${targetLanguage.code}) for a luxury Amboseli safari lodge & camping website.`,
     'Rules:',
-    '1. Return ONLY a JSON array of strings with the EXACT same length and order as the input array.',
+    '1. Return ONLY a JSON array of objects with {"id": number, "text": string} covering every input id.',
     '2. Preserve every placeholder token matching __MT_0__, __MT_1__, etc. verbatim with no edits.',
     '3. Keep punctuation, capitalization tone, and hospitality warmth natural in the target language.',
-    `Input JSON:\n${JSON.stringify(maskedTexts)}`,
+    `Input JSON:\n${JSON.stringify(indexedItems)}`,
   ].join('\n\n');
 
   let lastError: unknown = null;
   let rawText = '';
 
-  modelLoop: for (const modelName of GEMINI_TRANSLATION_MODELS) {
-    for (let attempt = 0; attempt < MAX_GEMINI_ATTEMPTS; attempt += 1) {
+  modelLoop: for (let mIdx = 0; mIdx < GEMINI_TRANSLATION_MODELS.length; mIdx += 1) {
+    const modelName = GEMINI_TRANSLATION_MODELS[mIdx];
+    const maxAttempts = mIdx === GEMINI_TRANSLATION_MODELS.length - 1 ? 2 : 1;
+
+    for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
       try {
         const response = await ai.models.generateContent({
           model: modelName,
@@ -291,7 +278,14 @@ async function callGeminiTranslate(
             responseMimeType: 'application/json',
             responseSchema: {
               type: Type.ARRAY,
-              items: { type: Type.STRING },
+              items: {
+                type: Type.OBJECT,
+                properties: {
+                  id: { type: Type.INTEGER },
+                  text: { type: Type.STRING },
+                },
+                required: ['id', 'text'],
+              },
             },
           },
         });
@@ -308,13 +302,9 @@ async function callGeminiTranslate(
             `Gemini translation service rejected the request (${status}): ${extractSafeUpstreamReason(err) || 'check Gemini API key access'}.`
           );
         }
-        if (attempt + 1 < MAX_GEMINI_ATTEMPTS && isRetryableGeminiError(err)) {
-          await waitMs(250 * (attempt + 1));
+        if (attempt + 1 < maxAttempts) {
+          await waitMs(status === 429 ? 1200 : 400);
           continue;
-        }
-        if (status === 404 || status === 429 || (status !== null && status >= 500) || status === null) {
-          // Try secondary Gemini Flash-Lite model if primary model is unavailable/overloaded
-          break;
         }
       }
     }
@@ -323,8 +313,15 @@ async function callGeminiTranslate(
   if (lastError) {
     const status = getUpstreamErrorStatus(lastError);
     const detail = extractSafeUpstreamReason(lastError);
+    if (status === 429) {
+      throw new AuthorizationError(
+        429,
+        'TRANSLATION_RATE_LIMITED',
+        `Gemini translation quota momentarily busy (429)${detail ? `: ${detail}` : '.'}`
+      );
+    }
     throw new AuthorizationError(
-      502,
+      status === 503 ? 503 : 502,
       'TRANSLATION_UPSTREAM_ERROR',
       status
         ? `Gemini translation request failed (${status})${detail ? `: ${detail}` : '.'}`
@@ -351,15 +348,78 @@ async function callGeminiTranslate(
     );
   }
 
-  if (!Array.isArray(parsed) || parsed.length !== maskedTexts.length) {
+  if (!Array.isArray(parsed)) {
     throw new AuthorizationError(
       502,
       'TRANSLATION_UPSTREAM_ERROR',
-      'Translation model output length did not match requested items.'
+      'Translation model returned unexpected format.'
     );
   }
 
-  return parsed.map((val, idx) => (typeof val === 'string' ? val : maskedTexts[idx]));
+  const mapped = new Map<number, string>();
+  for (let i = 0; i < parsed.length; i += 1) {
+    const entry = parsed[i];
+    if (typeof entry === 'string' && i < indexedItems.length) {
+      mapped.set(indexedItems[i].id, entry);
+      continue;
+    }
+    if (entry && typeof entry === 'object') {
+      const id = (entry as { id?: unknown }).id;
+      const text = (entry as { text?: unknown }).text;
+      if (typeof id === 'number' && Number.isInteger(id) && typeof text === 'string') {
+        mapped.set(id, text);
+      }
+    }
+  }
+
+  if (mapped.size === 0 || mapped.size < Math.ceil(indexedItems.length * 0.5)) {
+    throw new AuthorizationError(
+      502,
+      'TRANSLATION_UPSTREAM_ERROR',
+      'Translation model output did not match requested items.'
+    );
+  }
+
+  return mapped;
+}
+
+async function callGeminiTranslate(
+  maskedTexts: string[],
+  targetLanguage: SupportedLanguageMeta,
+  apiKey: string
+): Promise<string[]> {
+  const ai = new GoogleGenAI({
+    apiKey,
+    httpOptions: {
+      timeout: GEMINI_REQUEST_TIMEOUT_MS,
+      retryOptions: {
+        attempts: 1,
+      },
+      headers: {
+        'User-Agent': 'aistudio-build',
+      },
+    },
+  });
+
+  const indexedInput = maskedTexts.map((text, id) => ({ id, text }));
+  const translatedById = await invokeGeminiIndexedBatch(ai, indexedInput, targetLanguage);
+
+  const missingItems = indexedInput.filter((item) => !translatedById.has(item.id));
+  if (missingItems.length > 0 && missingItems.length <= 25) {
+    try {
+      const retryMap = await invokeGeminiIndexedBatch(ai, missingItems, targetLanguage);
+      for (const [id, text] of retryMap.entries()) {
+        translatedById.set(id, text);
+      }
+    } catch {
+      // Keep the successfully translated majority; fallback cleanly for rare missing edge items
+    }
+  }
+
+  return maskedTexts.map((orig, id) => {
+    const val = translatedById.get(id);
+    return typeof val === 'string' && val.length > 0 ? val : orig;
+  });
 }
 
 export interface TranslateBatchResult {
@@ -452,9 +512,10 @@ export async function handleTranslateRequest(
   checkRateLimit(clientIp, rateMap, now);
 
   const output = new Array<string>(normalizedTexts.length);
-  const missIndexes: number[] = [];
-  const missMasked: string[] = [];
-  const missTokens: string[][] = [];
+  const missIndexesByUnique = new Map<string, number[]>();
+  const uniqueMissMasked: string[] = [];
+  const uniqueMissTokens: string[][] = [];
+  const uniqueMissSources: string[] = [];
   let cacheHits = 0;
 
   for (let i = 0; i < normalizedTexts.length; i += 1) {
@@ -481,12 +542,18 @@ export async function handleTranslateRequest(
       continue;
     }
 
-    missIndexes.push(i);
-    missMasked.push(masked);
-    missTokens.push(tokens);
+    const existingBucket = missIndexesByUnique.get(raw);
+    if (existingBucket) {
+      existingBucket.push(i);
+    } else {
+      missIndexesByUnique.set(raw, [i]);
+      uniqueMissSources.push(raw);
+      uniqueMissMasked.push(masked);
+      uniqueMissTokens.push(tokens);
+    }
   }
 
-  if (missIndexes.length > 0) {
+  if (uniqueMissMasked.length > 0) {
     const geminiKey = readCleanSecret(env.GEMINI_API_KEY);
     if (!geminiKey) {
       throw new AuthorizationError(
@@ -496,14 +563,36 @@ export async function handleTranslateRequest(
       );
     }
 
-    const translatedMasked = deps.geminiTranslateImpl
-      ? await deps.geminiTranslateImpl(missMasked, targetMeta, geminiKey)
-      : await callGeminiTranslate(missMasked, targetMeta, geminiKey);
+    const runTranslation = () =>
+      deps.geminiTranslateImpl
+        ? deps.geminiTranslateImpl(uniqueMissMasked, targetMeta, geminiKey)
+        : callGeminiTranslate(uniqueMissMasked, targetMeta, geminiKey);
 
-    for (let j = 0; j < missIndexes.length; j += 1) {
-      const idx = missIndexes[j];
-      const restored = restoreProtectedTokens(translatedMasked[j] ?? missMasked[j], missTokens[j]);
-      output[idx] = restored;
+    let translatedMasked: string[];
+    if (deps.geminiTranslateImpl || deps.cache) {
+      translatedMasked = await runTranslation();
+    } else {
+      const inflightKey = `${targetMeta.code}::${JSON.stringify(uniqueMissMasked)}`;
+      let inflight = globalInflightMap.get(inflightKey);
+      if (!inflight) {
+        inflight = runTranslation().finally(() => {
+          globalInflightMap.delete(inflightKey);
+        });
+        globalInflightMap.set(inflightKey, inflight);
+      }
+      translatedMasked = await inflight;
+    }
+
+    for (let j = 0; j < uniqueMissSources.length; j += 1) {
+      const source = uniqueMissSources[j];
+      const restored = restoreProtectedTokens(
+        translatedMasked[j] ?? uniqueMissMasked[j],
+        uniqueMissTokens[j]
+      );
+      const indexes = missIndexesByUnique.get(source) || [];
+      for (const idx of indexes) {
+        output[idx] = restored;
+      }
 
       if (cache.size >= MAX_CACHE_ENTRIES) {
         const oldestKey = cache.keys().next().value;
@@ -511,7 +600,7 @@ export async function handleTranslateRequest(
           cache.delete(oldestKey);
         }
       }
-      cache.set(`${targetMeta.code}::${normalizedTexts[idx]}`, {
+      cache.set(`${targetMeta.code}::${source}`, {
         value: restored,
         expiresAt: now + CACHE_TTL_MS,
       });

@@ -176,12 +176,18 @@ export function createApp(
   app.set('trust proxy', 1);
   app.disable('x-powered-by');
   const uploadJsonParser = express.json({ limit: '12mb' });
+  const translateJsonParser = express.json({ limit: '128kb' });
+  const defaultJsonParser = express.json({ limit: '32kb' });
   app.use((req, res, next) => {
     if (req.path.endsWith('/payment-confirmation') && req.method === 'POST') {
       uploadJsonParser(req, res, next);
       return;
     }
-    express.json({ limit: '32kb' })(req, res, next);
+    if (req.path === '/api/translate' && req.method === 'POST') {
+      translateJsonParser(req, res, next);
+      return;
+    }
+    defaultJsonParser(req, res, next);
   });
 
   app.use((req, res, next) => {

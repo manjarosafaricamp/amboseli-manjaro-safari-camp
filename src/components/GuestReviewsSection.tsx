@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { motion, useReducedMotion } from 'motion/react';
 import {
   ArrowRight,
   ExternalLink,
@@ -16,6 +17,10 @@ import {
   REVIEW_SOURCE_LABELS,
   ReviewSourcePlatform,
 } from '../types/cms';
+import { FloatingReveal, FloatingWords, LUXURY_EASE, SCROLL_VIEWPORT } from './FloatingText';
+
+export const GOOGLE_BUSINESS_PROFILE_REVIEWS_URL =
+  'https://maps.app.goo.gl/hSKULHebXmBGL5cx8';
 
 interface GuestReviewsSectionProps {
   mode?: 'compact' | 'full';
@@ -86,6 +91,32 @@ function renderStars(rating: number) {
   );
 }
 
+const GoogleBrandMark: React.FC<{ className?: string }> = ({ className = 'w-4 h-4' }) => (
+  <svg
+    viewBox="0 0 24 24"
+    className={className}
+    aria-hidden="true"
+    focusable="false"
+  >
+    <path
+      fill="#4285F4"
+      d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47a5.54 5.54 0 0 1-2.4 3.63v3.01h3.88c2.27-2.09 3.54-5.17 3.54-8.88Z"
+    />
+    <path
+      fill="#34A853"
+      d="M12 24c3.24 0 5.96-1.07 7.95-2.91l-3.88-3.01c-1.07.72-2.45 1.15-4.07 1.15-3.13 0-5.78-2.11-6.73-4.96H1.26v3.1A12 12 0 0 0 12 24Z"
+    />
+    <path
+      fill="#FBBC05"
+      d="M5.27 14.27A7.2 7.2 0 0 1 4.89 12c0-.79.14-1.56.38-2.27v-3.1H1.26A12 12 0 0 0 0 12c0 1.93.46 3.76 1.26 5.37l4.01-3.1Z"
+    />
+    <path
+      fill="#EA4335"
+      d="M12 4.77c1.76 0 3.34.61 4.58 1.8l3.43-3.43C17.95 1.19 15.24 0 12 0A12 12 0 0 0 1.26 6.63l4.01 3.1c.95-2.85 3.6-4.96 6.73-4.96Z"
+    />
+  </svg>
+);
+
 const ReviewerAvatar: React.FC<{ reviewerName: string; photoUrl?: string }> = ({
   reviewerName,
   photoUrl,
@@ -122,13 +153,18 @@ interface ReviewCardProps {
   review: GuestReview;
   isExpanded: boolean;
   onToggleExpand: (id: string) => void;
+  index?: number;
+  animateOnScroll?: boolean;
 }
 
 const ReviewCard: React.FC<ReviewCardProps> = ({
   review,
   isExpanded,
   onToggleExpand,
+  index = 0,
+  animateOnScroll = true,
 }) => {
+  const prefersReducedMotion = useReducedMotion();
   const { language, status: translationStatus } = useTranslation();
   const [showOriginalText, setShowOriginalText] = useState(false);
 
@@ -140,8 +176,24 @@ const ReviewCard: React.FC<ReviewCardProps> = ({
   const safeOriginalUrl = sanitizeHttpsLink(review.originalUrl);
   const canInspectOriginal = language !== 'en' && translationStatus === 'active';
 
+  const shouldAnimate = animateOnScroll && !prefersReducedMotion;
+
   return (
-    <article className="bg-[#FAF8F3] border border-[#1D201D]/10 rounded-2xl p-4 md:p-5 shadow-[0_6px_20px_-14px_rgba(17,33,26,0.2)] hover:shadow-[0_12px_28px_-14px_rgba(17,33,26,0.26)] transition-all duration-200 flex flex-col justify-between gap-3">
+    <motion.article
+      initial={shouldAnimate ? { opacity: 0, y: 18 } : false}
+      whileInView={shouldAnimate ? { opacity: 1, y: 0 } : undefined}
+      viewport={shouldAnimate ? SCROLL_VIEWPORT : undefined}
+      transition={
+        shouldAnimate
+          ? {
+              duration: 0.6,
+              delay: Math.min((index % 3) * 0.06, 0.2),
+              ease: LUXURY_EASE,
+            }
+          : undefined
+      }
+      className="bg-[#FAF8F3] border border-[#1D201D]/10 rounded-2xl p-4 md:p-5 shadow-[0_6px_20px_-14px_rgba(17,33,26,0.2)] hover:shadow-[0_12px_28px_-14px_rgba(17,33,26,0.26)] transition-all duration-200 flex flex-col justify-between gap-3"
+    >
       <div className="space-y-3">
         <header className="flex items-start justify-between gap-2.5">
           <div className="flex items-center gap-2.5 min-w-0">
@@ -247,7 +299,7 @@ const ReviewCard: React.FC<ReviewCardProps> = ({
           </a>
         </footer>
       )}
-    </article>
+    </motion.article>
   );
 };
 
@@ -375,54 +427,91 @@ export const GuestReviewsSection: React.FC<GuestReviewsSectionProps> = ({
       <div className="max-w-[1440px] mx-auto px-6 md:px-12">
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 mb-5">
           <div className="max-w-2xl">
-            <p className="text-[11px] font-medium tracking-[0.22em] uppercase text-[#6C523B] mb-1">
-              Experiences Shared
-            </p>
+            <FloatingReveal immediate={mode === 'full'} delay={0}>
+              <p className="text-[11px] font-medium tracking-[0.22em] uppercase text-[#6C523B] mb-1">
+                Experiences Shared
+              </p>
+            </FloatingReveal>
             {mode === 'full' ? (
-              <h1 className="font-serif font-normal text-3xl md:text-5xl text-[#1B3328] leading-[1.08] tracking-[0.015em] text-balance mb-1.5">
-                Guest Reviews
-              </h1>
+              <FloatingWords
+                as="h1"
+                immediate
+                delay={0.07}
+                text="Guest Reviews"
+                className="font-serif font-normal text-3xl md:text-5xl text-[#1B3328] leading-[1.08] tracking-[0.015em] text-balance mb-1.5"
+              />
             ) : (
-              <h2 className="font-serif font-normal text-2xl md:text-3xl text-[#1B3328] leading-[1.12] tracking-[0.01em] text-balance mb-1">
-                Guest Reviews
-              </h2>
+              <FloatingWords
+                as="h2"
+                delay={0.07}
+                text="Guest Reviews"
+                className="font-serif font-normal text-2xl md:text-3xl text-[#1B3328] leading-[1.12] tracking-[0.01em] text-balance mb-1"
+              />
             )}
-            <p className="text-sm text-[#1D201D]/75 leading-relaxed">
-              Genuine impressions from guests who have stayed at Amboseli Manjaro.
-            </p>
+            <FloatingReveal immediate={mode === 'full'} delay={0.16}>
+              <p className="text-sm text-[#1D201D]/75 leading-relaxed">
+                Read what our guests say about their experience at Amboseli Manjaro.
+              </p>
+            </FloatingReveal>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-            <button
-              type="button"
-              onClick={() => setShowReviewForm((prev) => !prev)}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#1B3328] text-[#F6F3EC] text-[11px] font-semibold tracking-[0.14em] uppercase hover:bg-[#11211A] transition-colors cursor-pointer whitespace-nowrap shrink-0"
-            >
-              <MessageSquarePlus className="w-3.5 h-3.5 text-[#C5A267]" aria-hidden="true" />
-              <span>Leave a Review</span>
-            </button>
+          <FloatingReveal immediate={mode === 'full'} delay={0.14}>
+            <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+              <a
+                href={GOOGLE_BUSINESS_PROFILE_REVIEWS_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#1B3328] text-[#F6F3EC] text-[11px] font-semibold tracking-[0.14em] uppercase hover:bg-[#11211A] transition-colors whitespace-nowrap shrink-0"
+              >
+                <span className="inline-flex items-center justify-center w-4 h-4 rounded-sm bg-white p-0.5 shrink-0">
+                  <GoogleBrandMark className="w-3 h-3" />
+                </span>
+                <span>Read Our Google Reviews</span>
+                <ExternalLink className="w-3 h-3 text-[#C5A267]" aria-hidden="true" />
+              </a>
 
-            {mode === 'compact' && (
-              <>
-                {publishedReviews.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => setShowAllModal(true)}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-[#1B3328]/25 text-[#1B3328] text-[11px] font-medium tracking-[0.14em] uppercase hover:border-[#1B3328] transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              <button
+                type="button"
+                onClick={() => setShowReviewForm((prev) => !prev)}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg border border-[#1B3328]/25 text-[#1B3328] text-[11px] font-medium tracking-[0.14em] uppercase hover:border-[#1B3328] transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              >
+                <MessageSquarePlus className="w-3.5 h-3.5 text-[#C5A267]" aria-hidden="true" />
+                <span>Leave a Review</span>
+              </button>
+
+              {mode === 'compact' && (
+                <>
+                  {publishedReviews.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setShowAllModal(true)}
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg border border-[#1B3328]/25 text-[#1B3328] text-[11px] font-medium tracking-[0.14em] uppercase hover:border-[#1B3328] transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                    >
+                      <span>View All ({publishedReviews.length})</span>
+                    </button>
+                  )}
+                  <Link
+                    to="/reviews"
+                    className="inline-flex items-center gap-1 text-[11px] tracking-[0.14em] uppercase text-[#6C523B] hover:text-[#1B3328] px-2 py-1.5 whitespace-nowrap shrink-0"
                   >
-                    <span>View All ({publishedReviews.length})</span>
-                  </button>
-                )}
-                <Link
-                  to="/reviews"
-                  className="inline-flex items-center gap-1 text-[11px] tracking-[0.14em] uppercase text-[#6C523B] hover:text-[#1B3328] px-2 py-1.5 whitespace-nowrap shrink-0"
-                >
-                  <span>Reviews Page</span>
-                  <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-                </Link>
-              </>
-            )}
-          </div>
+                    <span>Reviews Page</span>
+                    <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                  </Link>
+                </>
+              )}
+            </div>
+          </FloatingReveal>
+        </div>
+
+        {/* Compact Google Attribution Line */}
+        <div className="flex flex-wrap items-center gap-2 pb-4 mb-6 border-b border-[#1D201D]/10 text-xs text-[#6C523B]">
+          <GoogleBrandMark className="w-3.5 h-3.5 shrink-0" />
+          <span>
+            Business profile &amp; verified reviews hosted on{' '}
+            <span translate="no" className="notranslate font-medium text-[#1D201D]">
+              Google
+            </span>
+          </span>
         </div>
 
         {/* Separate Authentic Source Summaries (Never combines Google & website into one blended score) */}
@@ -455,7 +544,7 @@ export const GuestReviewsSection: React.FC<GuestReviewsSectionProps> = ({
                   key={src}
                   type="button"
                   onClick={() => setSourceFilter(src)}
-                  className={`px-3.5 py-1.5 rounded-full text-[11px] tracking-[0.12em] uppercase border transition-colors cursor-pointer ${
+                  className={`px-3.5 py-1.5 rounded-lg text-[11px] tracking-[0.12em] uppercase border transition-colors cursor-pointer ${
                     active
                       ? 'bg-[#1B3328] text-[#F6F3EC] border-[#1B3328]'
                       : 'bg-[#FAF8F3] text-[#1D201D]/75 border-[#1D201D]/15 hover:border-[#1B3328]/40'
@@ -488,7 +577,7 @@ export const GuestReviewsSection: React.FC<GuestReviewsSectionProps> = ({
                   type="button"
                   onClick={() => setShowReviewForm(false)}
                   aria-label="Close review form"
-                  className="p-2 rounded-full text-[#1D201D]/60 hover:text-[#1B3328] hover:bg-[#1D201D]/5 cursor-pointer"
+                  className="p-2 rounded-lg text-[#1D201D]/60 hover:text-[#1B3328] hover:bg-[#1D201D]/5 cursor-pointer"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -577,7 +666,7 @@ export const GuestReviewsSection: React.FC<GuestReviewsSectionProps> = ({
                     type="button"
                     onClick={() => setRating(starVal)}
                     aria-label={`Rate ${starVal} out of 5 stars`}
-                    className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-full border text-xs transition-colors cursor-pointer ${
+                    className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border text-xs transition-colors cursor-pointer ${
                       starVal <= rating
                         ? 'bg-[#1B3328] text-[#F6F3EC] border-[#1B3328]'
                         : 'bg-white text-[#1D201D]/70 border-[#1D201D]/15 hover:border-[#1B3328]/40'
@@ -621,7 +710,7 @@ export const GuestReviewsSection: React.FC<GuestReviewsSectionProps> = ({
               <button
                 type="submit"
                 disabled={submitting}
-                className="px-6 py-2.5 rounded-full bg-[#1B3328] text-[#F6F3EC] text-[11px] font-semibold tracking-[0.16em] uppercase hover:bg-[#11211A] disabled:opacity-50 transition-colors cursor-pointer"
+                className="px-6 py-2.5 rounded-lg bg-[#1B3328] text-[#F6F3EC] text-[11px] font-semibold tracking-[0.16em] uppercase hover:bg-[#11211A] disabled:opacity-50 transition-colors cursor-pointer"
               >
                 {submitting ? 'Submitting...' : 'Submit Review'}
               </button>
@@ -645,7 +734,7 @@ export const GuestReviewsSection: React.FC<GuestReviewsSectionProps> = ({
               <button
                 type="button"
                 onClick={() => setShowReviewForm(true)}
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#1B3328] text-[#F6F3EC] text-[11px] font-semibold tracking-[0.14em] uppercase hover:bg-[#11211A] transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#1B3328] text-[#F6F3EC] text-[11px] font-semibold tracking-[0.14em] uppercase hover:bg-[#11211A] transition-colors cursor-pointer whitespace-nowrap shrink-0"
               >
                 <MessageSquarePlus className="w-3.5 h-3.5 text-[#C5A267]" aria-hidden="true" />
                 <span>Leave a Review</span>
@@ -654,10 +743,11 @@ export const GuestReviewsSection: React.FC<GuestReviewsSectionProps> = ({
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {displayedReviews.map((review) => (
+            {displayedReviews.map((review, idx) => (
               <ReviewCard
                 key={review.id}
                 review={review}
+                index={idx}
                 isExpanded={Boolean(expandedIds[review.id])}
                 onToggleExpand={toggleReviewExpand}
               />
@@ -688,7 +778,7 @@ export const GuestReviewsSection: React.FC<GuestReviewsSectionProps> = ({
                 type="button"
                 onClick={() => setShowAllModal(false)}
                 aria-label="Close all reviews dialog"
-                className="p-2 rounded-full text-[#1D201D]/65 hover:text-[#1B3328] hover:bg-[#1D201D]/5 cursor-pointer"
+                className="p-2 rounded-lg text-[#1D201D]/65 hover:text-[#1B3328] hover:bg-[#1D201D]/5 cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -703,7 +793,7 @@ export const GuestReviewsSection: React.FC<GuestReviewsSectionProps> = ({
                     key={src}
                     type="button"
                     onClick={() => setSourceFilter(src)}
-                    className={`px-3.5 py-1.5 rounded-full text-[11px] tracking-[0.12em] uppercase border transition-colors cursor-pointer ${
+                    className={`px-3.5 py-1.5 rounded-lg text-[11px] tracking-[0.12em] uppercase border transition-colors cursor-pointer ${
                       active
                         ? 'bg-[#1B3328] text-[#F6F3EC] border-[#1B3328]'
                         : 'bg-white text-[#1D201D]/75 border-[#1D201D]/15'
@@ -720,6 +810,7 @@ export const GuestReviewsSection: React.FC<GuestReviewsSectionProps> = ({
                 <ReviewCard
                   key={review.id}
                   review={review}
+                  animateOnScroll={false}
                   isExpanded={Boolean(expandedIds[review.id])}
                   onToggleExpand={toggleReviewExpand}
                 />

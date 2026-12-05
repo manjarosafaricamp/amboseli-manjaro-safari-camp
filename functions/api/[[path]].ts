@@ -68,11 +68,14 @@ function buildMethodNotAllowed(method: string, allowed: string[]): Response {
   );
 }
 
-async function readJsonBodySafe(request: Request): Promise<Record<string, unknown>> {
+async function readJsonBodySafe(
+  request: Request,
+  maxBytes: number = MAX_JSON_BYTES
+): Promise<Record<string, unknown>> {
   const raw = await request.text();
   if (!raw.trim()) return {};
-  if (new TextEncoder().encode(raw).byteLength > MAX_JSON_BYTES) {
-    throw new EdgeHttpError(413, 'PAYLOAD_TOO_LARGE', 'Request payload exceeds 32 KB limit.');
+  if (new TextEncoder().encode(raw).byteLength > maxBytes) {
+    throw new EdgeHttpError(413, 'PAYLOAD_TOO_LARGE', 'Request payload exceeds size limit.');
   }
   let parsed: unknown;
   try {
@@ -360,7 +363,7 @@ export async function handleCloudflareApiRequest(
         const fetchImpl = testDeps?.authDeps?.fetchImpl ?? fetch;
         return await forwardToBackendOrigin(request, proxyOriginForTranslate, fetchImpl);
       }
-      const body = await readJsonBodySafe(request);
+      const body = await readJsonBodySafe(request, 128 * 1024);
       const fetchImpl = testDeps?.translationFetchImpl ?? testDeps?.authDeps?.fetchImpl ?? fetch;
       const result = await handleEdgeTranslate(body, env, fetchImpl);
       return buildJsonResponse(200, result);

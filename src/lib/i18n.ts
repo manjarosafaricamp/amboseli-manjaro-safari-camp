@@ -107,11 +107,75 @@ export interface TranslateBatchResponse {
   cacheHits: number;
 }
 
-const CLIENT_TRANSLATION_CACHE = new Map<string, string>();
-const MAX_CLIENT_CACHE_ENTRIES = 6000;
+const CLIENT_TRANSLATION_CACHE = new Map<string, { v: string; exp: number }>();
+const MAX_CLIENT_CACHE_ENTRIES = 2000;
+const CLIENT_CACHE_TTL_MS = 12 * 60 * 60 * 1000;
+const CLIENT_CACHE_STORAGE_KEY = 'manjaro_i18n_cache_v2';
+let clientCacheHydrated = false;
+let cacheFlushTimer: ReturnType<typeof setTimeout> | null = null;
+
+function hydrateClientCacheFromStorage(): void {
+  if (clientCacheHydrated) return;
+  clientCacheHydrated = true;
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return;
+    const raw = window.localStorage.getItem(CLIENT_CACHE_STORAGE_KEY);
+    if (!raw) return;
+    const parsed = JSON.parse(raw) as Record<string, { v: string; exp: number }>;
+    if (!parsed || typeof parsed !== 'object') return;
+    const now = Date.now();
+    for (const [k, entry] of Object.entries(parsed)) {
+      if (entry && typeof entry.v === 'string' && typeof entry.exp === 'number' && entry.exp > now) {
+        CLIENT_TRANSLATION_CACHE.set(k, entry);
+      }
+    }
+  } catch {
+    // Ignore storage read errors
+  }
+}
+
+function scheduleClientCachePersist(): void {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return;
+    if (cacheFlushTimer !== null) return;
+    cacheFlushTimer = setTimeout(() => {
+      cacheFlushTimer = null;
+      try {
+        const now = Date.now();
+        const obj: Record<string, { v: string; exp: number }> = {};
+        let count = 0;
+        // Keep newest entries bounded so localStorage stays lean
+        const entries = Array.from(CLIENT_TRANSLATION_CACHE.entries());
+        const startIdx = Math.max(0, entries.length - 1200);
+        for (let i = startIdx; i < entries.length; i += 1) {
+          const [k, entry] = entries[i];
+          if (entry.exp > now) {
+            obj[k] = entry;
+            count += 1;
+          }
+        }
+        if (count > 0) {
+          window.localStorage.setItem(CLIENT_CACHE_STORAGE_KEY, JSON.stringify(obj));
+        }
+      } catch {
+        // Ignore storage quota errors
+      }
+    }, 350);
+  } catch {
+    // Ignore storage errors
+  }
+}
 
 export function getCachedClientTranslation(lang: string, originalText: string): string | undefined {
-  return CLIENT_TRANSLATION_CACHE.get(`${lang}::${originalText}`);
+  hydrateClientCacheFromStorage();
+  const key = `${lang}::${originalText}`;
+  const entry = CLIENT_TRANSLATION_CACHE.get(key);
+  if (!entry) return undefined;
+  if (entry.exp <= Date.now()) {
+    CLIENT_TRANSLATION_CACHE.delete(key);
+    return undefined;
+  }
+  return entry.v;
 }
 
 export function setCachedClientTranslation(
@@ -119,11 +183,16 @@ export function setCachedClientTranslation(
   originalText: string,
   translatedText: string
 ): void {
+  hydrateClientCacheFromStorage();
   if (CLIENT_TRANSLATION_CACHE.size >= MAX_CLIENT_CACHE_ENTRIES) {
     const firstKey = CLIENT_TRANSLATION_CACHE.keys().next().value;
     if (typeof firstKey === 'string') CLIENT_TRANSLATION_CACHE.delete(firstKey);
   }
-  CLIENT_TRANSLATION_CACHE.set(`${lang}::${originalText}`, translatedText);
+  CLIENT_TRANSLATION_CACHE.set(`${lang}::${originalText}`, {
+    v: translatedText,
+    exp: Date.now() + CLIENT_CACHE_TTL_MS,
+  });
+  scheduleClientCachePersist();
 }
 
 export async function fetchTranslationStatus(): Promise<TranslationStatusResponse> {
@@ -139,6 +208,88 @@ export async function fetchTranslationStatus(): Promise<TranslationStatusRespons
     return { configured: false, provider: 'none' };
   }
   return data;
+}
+
+async function fetchTranslateChunkWithRetry(
+  targetLanguage: string,
+  chunk: string[]
+): Promise<TranslateBatchResponse> {
+  const maxAttempts = 3;
+  let lastError: TranslationUnavailableError | null = null;
+
+  for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+    try {
+      const res = await fetch('/api/translate', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+        },
+        body: JSON.stringify({
+          targetLanguage,
+          texts: chunk,
+        }),
+      });
+
+      const payload = (await res.json().catch(() => null)) as
+        | (TranslateBatchResponse & { error?: string; code?: string })
+        | null;
+
+      if (res.ok && payload && Array.isArray(payload.translations)) {
+        return payload;
+      }
+
+      const code =
+        payload?.code ||
+        (res.status === 503
+          ? 'TRANSLATION_UNCONFIGURED'
+          : res.status === 429
+            ? 'TRANSLATION_RATE_LIMITED'
+            : 'TRANSLATION_ERROR');
+      const message =
+        payload?.error ||
+        (res.status === 503
+          ? 'Live website translation service is not configured on this server.'
+          : `Translation failed (${res.status}).`);
+
+      lastError = new TranslationUnavailableError(res.status, code, message);
+
+      // Do not retry unconfigured keys or invalid requests
+      if (code === 'TRANSLATION_UNCONFIGURED' || (res.status >= 400 && res.status < 500 && res.status !== 429)) {
+        throw lastError;
+      }
+
+      if (attempt + 1 < maxAttempts) {
+        const delayMs = res.status === 429 ? 2000 * (attempt + 1) : 1000 * (attempt + 1);
+        await new Promise((resolve) => setTimeout(resolve, delayMs));
+        continue;
+      }
+      throw lastError;
+    } catch (err) {
+      if (err instanceof TranslationUnavailableError) {
+        if (err.code === 'TRANSLATION_UNCONFIGURED' || attempt + 1 >= maxAttempts) {
+          throw err;
+        }
+        lastError = err;
+        continue;
+      }
+      lastError = new TranslationUnavailableError(
+        502,
+        'TRANSLATION_NETWORK_ERROR',
+        err instanceof Error ? err.message : 'Network error reaching translation service.'
+      );
+      if (attempt + 1 < maxAttempts) {
+        await new Promise((resolve) => setTimeout(resolve, 1000 * (attempt + 1)));
+        continue;
+      }
+      throw lastError;
+    }
+  }
+
+  throw (
+    lastError ||
+    new TranslationUnavailableError(502, 'TRANSLATION_ERROR', 'Translation request failed.')
+  );
 }
 
 export async function requestTranslationBatch(
@@ -177,53 +328,32 @@ export async function requestTranslationBatch(
     return results;
   }
 
-  // Chunk into batches respecting server limit (max 50 items and <= 12,000 chars per request)
+  // Chunk into larger batches (max 75 items / <= 18,000 chars) so whole pages translate in 1-2 requests
   let cursor = 0;
+  let chunkIndex = 0;
   while (cursor < missingTexts.length) {
+    if (chunkIndex > 0) {
+      await new Promise((resolve) => setTimeout(resolve, 250));
+    }
     const chunk: string[] = [];
     let chunkChars = 0;
     while (
       cursor < missingTexts.length &&
-      chunk.length < 45 &&
-      chunkChars + missingTexts[cursor].length <= 12000
+      chunk.length < 75 &&
+      chunkChars + missingTexts[cursor].length <= 18000
     ) {
       chunk.push(missingTexts[cursor]);
       chunkChars += missingTexts[cursor].length;
       cursor += 1;
     }
     if (chunk.length === 0 && cursor < missingTexts.length) {
-      // Single exceptionally long string capped to 1200 chars safety
       chunk.push(missingTexts[cursor].slice(0, 1200));
       cursor += 1;
     }
+    chunkIndex += 1;
 
-    const res = await fetch('/api/translate', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Accept: 'application/json',
-      },
-      body: JSON.stringify({
-        targetLanguage,
-        texts: chunk,
-      }),
-    });
-
-    const payload = (await res.json().catch(() => null)) as
-      | (TranslateBatchResponse & { error?: string; code?: string })
-      | null;
-
-    if (!res.ok) {
-      const code = payload?.code || (res.status === 503 ? 'TRANSLATION_UNCONFIGURED' : 'TRANSLATION_ERROR');
-      const message =
-        payload?.error ||
-        (res.status === 503
-          ? 'Live website translation service is not configured on this server.'
-          : `Translation failed (${res.status}).`);
-      throw new TranslationUnavailableError(res.status, code, message);
-    }
-
-    const translatedChunk = Array.isArray(payload?.translations) ? payload.translations : [];
+    const payload = await fetchTranslateChunkWithRetry(targetLanguage, chunk);
+    const translatedChunk = Array.isArray(payload.translations) ? payload.translations : [];
     if (translatedChunk.length !== chunk.length) {
       throw new TranslationUnavailableError(
         502,

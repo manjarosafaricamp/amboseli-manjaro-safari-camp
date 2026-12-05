@@ -73,6 +73,12 @@ async function runTests() {
     assert.equal(normalizedLegacy.latitude, -2.7428214);
     assert.equal(normalizedLegacy.longitude, 37.3807833);
     assert.equal(normalizedLegacy.mapsUrl, OFFICIAL_CAMP_MAPS_URL);
+    assert.ok(
+      DEFAULT_LOCATION.directionsText.includes(
+        "approximately 7 minutes' drive from Amboseli National Park Gate"
+      )
+    );
+    assert.ok(!DEFAULT_LOCATION.directionsText.toLowerCase().includes('3 km'));
   }
 
   // 2. Protected Token Masking & Restoration
@@ -244,7 +250,7 @@ async function runTests() {
 
     // Rate limiting check directly on service
     const rateMap = new Map<string, number[]>();
-    rateMap.set('10.0.0.5', new Array(60).fill(100000));
+    rateMap.set('10.0.0.5', new Array(90).fill(100000));
     await assert.rejects(
       () =>
         handleTranslateRequest(
@@ -292,7 +298,7 @@ async function runTests() {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             targetLanguage: 'de',
-            texts: ['Welcome to AMBOSELI MANJARO'],
+            texts: ['Welcome to AMBOSELI MANJARO', 'Welcome to AMBOSELI MANJARO'],
           }),
         }),
         env: { GEMINI_API_KEY: 'edge-gemini-secret' },
@@ -301,7 +307,6 @@ async function runTests() {
         translationFetchImpl: async (input, init) => {
           edgeAttempts += 1;
           const url = String(input);
-          assert.ok(url.includes('/models/gemini-4-hydrogen:generateContent'));
           assert.ok(!url.includes('edge-gemini-secret'));
           const headers = new Headers(init?.headers);
           assert.equal(headers.get('x-goog-api-key'), 'edge-gemini-secret');
@@ -312,15 +317,17 @@ async function runTests() {
           assert.equal(parsedBody.generationConfig?.thinkingConfig?.thinkingLevel, 'LOW');
 
           if (edgeAttempts === 1) {
+            assert.ok(url.includes('/models/gemini-4-hydrogen:generateContent'));
             return new Response('Transient overload', { status: 503 });
           }
 
+          assert.ok(url.includes('/models/gemini-3.1-flash-lite:generateContent'));
           return new Response(
             JSON.stringify({
               candidates: [
                 {
                   content: {
-                    parts: [{ text: JSON.stringify(['Willkommen bei __MT_0__']) }],
+                    parts: [{ text: JSON.stringify([{ id: 0, text: 'Willkommen bei __MT_0__' }]) }],
                   },
                 },
               ],
@@ -334,7 +341,10 @@ async function runTests() {
     assert.equal(edgeGeminiResp.status, 200);
     const edgeJson = (await edgeGeminiResp.json()) as { provider: string; translations: string[] };
     assert.equal(edgeJson.provider, 'gemini');
-    assert.equal(edgeJson.translations[0], 'Willkommen bei AMBOSELI MANJARO');
+    assert.deepEqual(edgeJson.translations, [
+      'Willkommen bei AMBOSELI MANJARO',
+      'Willkommen bei AMBOSELI MANJARO',
+    ]);
   }
 
   console.log('All Maps location & Gemini translation tests passed.');

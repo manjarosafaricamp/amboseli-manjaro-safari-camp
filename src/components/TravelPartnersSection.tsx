@@ -1,9 +1,11 @@
 import React, { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { motion, useReducedMotion } from 'motion/react';
 import { ArrowRight, ExternalLink } from 'lucide-react';
 import { useCampData } from '../contexts/CampDataContext';
 import { sanitizeHttpsLink } from '../lib/mediaUrls';
 import { TravelPartnerItem } from '../types/cms';
+import { FloatingReveal, FloatingWords, LUXURY_EASE, SCROLL_VIEWPORT } from './FloatingText';
 
 interface TravelPartnersSectionProps {
   mode?: 'compact' | 'full';
@@ -27,7 +29,11 @@ function getCompanyInitials(companyName: string): string {
   return `${words[0][0] || ''}${words[1][0] || ''}`.toUpperCase();
 }
 
-const PartnerCard: React.FC<{ partner: TravelPartnerItem }> = ({ partner }) => {
+const PartnerCard: React.FC<{ partner: TravelPartnerItem; index?: number }> = ({
+  partner,
+  index = 0,
+}) => {
+  const prefersReducedMotion = useReducedMotion();
   const safeHref = sanitizeHttpsLink(partner.websiteUrl);
   const logoSrc = sanitizeHttpsLink(partner.logoUrl);
   const previewSrc = sanitizeHttpsLink(partner.previewImageUrl);
@@ -41,7 +47,17 @@ const PartnerCard: React.FC<{ partner: TravelPartnerItem }> = ({ partner }) => {
   const initials = getCompanyInitials(partner.companyName);
 
   return (
-    <article className="group bg-[#FAF8F3] border border-[#1D201D]/10 rounded-2xl p-4 shadow-[0_6px_20px_-14px_rgba(17,33,26,0.22)] hover:shadow-[0_12px_28px_-14px_rgba(17,33,26,0.28)] hover:border-[#C5A267]/60 transition-all duration-200 flex flex-col justify-between gap-3">
+    <motion.article
+      initial={prefersReducedMotion ? false : { opacity: 0, y: 18 }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={SCROLL_VIEWPORT}
+      transition={{
+        duration: 0.6,
+        delay: Math.min(index * 0.06, 0.24),
+        ease: LUXURY_EASE,
+      }}
+      className="group bg-[#FAF8F3] border border-[#1D201D]/10 rounded-2xl p-4 shadow-[0_6px_20px_-14px_rgba(17,33,26,0.22)] hover:shadow-[0_12px_28px_-14px_rgba(17,33,26,0.28)] hover:border-[#C5A267]/60 transition-all duration-200 flex flex-col justify-between gap-3"
+    >
       <div className="space-y-2.5">
         <div className="flex items-center gap-3">
           <div className="w-11 h-11 rounded-xl bg-white border border-[#1D201D]/10 flex items-center justify-center shrink-0 overflow-hidden p-1.5">
@@ -123,7 +139,7 @@ const PartnerCard: React.FC<{ partner: TravelPartnerItem }> = ({ partner }) => {
           <span className="text-[11px] text-[#6C523B]/70 whitespace-nowrap">Book Safari</span>
         )}
       </div>
-    </article>
+    </motion.article>
   );
 };
 
@@ -154,70 +170,86 @@ export const TravelPartnersSection: React.FC<TravelPartnersSectionProps> = ({
       <div className="max-w-[1440px] mx-auto px-6 md:px-12">
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-6">
           <div className="max-w-2xl">
-            <p className="text-[11px] font-medium tracking-[0.22em] uppercase text-[#6C523B] mb-1">
-              Accredited Tour Collaborations
-            </p>
+            <FloatingReveal immediate={mode === 'full'} delay={0}>
+              <p className="text-[11px] font-medium tracking-[0.22em] uppercase text-[#6C523B] mb-1">
+                Accredited Tour Collaborations
+              </p>
+            </FloatingReveal>
             {mode === 'full' ? (
-              <h1 className="font-serif font-normal text-3xl md:text-5xl text-[#1B3328] leading-[1.08] tracking-[0.015em] text-balance mb-1.5">
-                Our Trusted Travel Partners
-              </h1>
+              <FloatingWords
+                as="h1"
+                immediate
+                delay={0.07}
+                text="Our Trusted Travel Partners"
+                className="font-serif font-normal text-3xl md:text-5xl text-[#1B3328] leading-[1.08] tracking-[0.015em] text-balance mb-1.5"
+              />
             ) : (
-              <h2 className="font-serif font-normal text-2xl md:text-3xl text-[#1B3328] leading-[1.12] tracking-[0.01em] text-balance mb-1">
-                Our Trusted Travel Partners
-              </h2>
+              <FloatingWords
+                as="h2"
+                delay={0.07}
+                text="Our Trusted Travel Partners"
+                className="font-serif font-normal text-2xl md:text-3xl text-[#1B3328] leading-[1.12] tracking-[0.01em] text-balance mb-1"
+              />
             )}
-            <p className="text-sm text-[#1D201D]/75 leading-relaxed">
-              Explore vetted tour operators and safari planners through whom you can arrange your
-              safari and visit Amboseli Manjaro.
-            </p>
+            {mode === 'full' && <div className="w-12 h-px bg-[#C5A267]/65 mb-3" aria-hidden="true" />}
+            <FloatingReveal immediate={mode === 'full'} delay={0.16}>
+              <p className="text-sm text-[#1D201D]/75 leading-relaxed">
+                Explore vetted tour operators and safari planners through whom you can arrange your
+                safari and visit Amboseli Manjaro.
+              </p>
+            </FloatingReveal>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-            {mode === 'compact' && (
+          <FloatingReveal immediate={mode === 'full'} delay={0.14}>
+            <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+              {mode === 'compact' && (
+                <Link
+                  to="/partners"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg border border-[#1B3328]/25 text-[#1B3328] text-[11px] font-medium tracking-[0.14em] uppercase hover:border-[#1B3328] transition-colors whitespace-nowrap shrink-0"
+                >
+                  <span>
+                    {publishedPartners.length > 4
+                      ? `All Partners (${publishedPartners.length})`
+                      : 'All Partners'}
+                  </span>
+                  <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                </Link>
+              )}
               <Link
-                to="/partners"
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-[#1B3328]/25 text-[#1B3328] text-[11px] font-medium tracking-[0.14em] uppercase hover:border-[#1B3328] transition-colors whitespace-nowrap shrink-0"
+                to="/contact"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#1B3328] text-[#F6F3EC] text-[11px] font-semibold tracking-[0.14em] uppercase hover:bg-[#11211A] transition-colors whitespace-nowrap shrink-0"
               >
-                <span>
-                  {publishedPartners.length > 4
-                    ? `All Partners (${publishedPartners.length})`
-                    : 'All Partners'}
-                </span>
-                <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Partner With Us</span>
               </Link>
-            )}
-            <Link
-              to="/contact"
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#1B3328] text-[#F6F3EC] text-[11px] font-semibold tracking-[0.14em] uppercase hover:bg-[#11211A] transition-colors whitespace-nowrap shrink-0"
-            >
-              <span>Partner With Us</span>
-            </Link>
-          </div>
+            </div>
+          </FloatingReveal>
         </div>
 
         {displayed.length === 0 ? (
-          <div className="bg-[#FAF8F3] border border-[#1D201D]/10 rounded-2xl p-6 md:p-7 flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-[0_6px_20px_-14px_rgba(17,33,26,0.18)]">
-            <div className="max-w-2xl space-y-1">
-              <p className="font-serif text-xl md:text-2xl text-[#1B3328]">
-                Partnering With Accredited Safari Operators
-              </p>
-              <p className="text-sm text-[#1D201D]/75 leading-relaxed">
-                AMBOSELI MANJARO collaborates with Kenyan and international travel agents and tour
-                operators. Approved partner profiles appear here with direct booking links.
-              </p>
+          <FloatingReveal delay={0.1}>
+            <div className="bg-[#FAF8F3] border border-[#1D201D]/10 rounded-2xl p-6 md:p-7 flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-[0_6px_20px_-14px_rgba(17,33,26,0.18)]">
+              <div className="max-w-2xl space-y-1">
+                <p className="font-serif text-xl md:text-2xl text-[#1B3328]">
+                  Partnering With Accredited Safari Operators
+                </p>
+                <p className="text-sm text-[#1D201D]/75 leading-relaxed">
+                  AMBOSELI MANJARO collaborates with Kenyan and international travel agents and tour
+                  operators. Approved partner profiles appear here with direct booking links.
+                </p>
+              </div>
+              <Link
+                to="/contact"
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg border border-[#1B3328] text-[#1B3328] text-[11px] font-semibold tracking-[0.14em] uppercase hover:bg-[#1B3328] hover:text-[#F6F3EC] transition-colors whitespace-nowrap shrink-0"
+              >
+                <span>Trade Enquiries</span>
+                <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+              </Link>
             </div>
-            <Link
-              to="/contact"
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full border border-[#1B3328] text-[#1B3328] text-[11px] font-semibold tracking-[0.14em] uppercase hover:bg-[#1B3328] hover:text-[#F6F3EC] transition-colors whitespace-nowrap shrink-0"
-            >
-              <span>Trade Enquiries</span>
-              <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-            </Link>
-          </div>
+          </FloatingReveal>
         ) : (
           <div className={`grid ${gridColumnsClass} gap-4`}>
-            {displayed.map((partner) => (
-              <PartnerCard key={partner.id} partner={partner} />
+            {displayed.map((partner, idx) => (
+              <PartnerCard key={partner.id} partner={partner} index={idx} />
             ))}
           </div>
         )}

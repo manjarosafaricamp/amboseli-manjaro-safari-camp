@@ -70,7 +70,7 @@ const MapCanvas: React.FC<{
           href={directionsHref}
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#1B3328] text-[#F6F3EC] text-xs font-semibold tracking-[0.16em] uppercase hover:bg-[#11211A] transition-colors"
+          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#1B3328] text-[#F6F3EC] text-xs font-semibold tracking-[0.16em] uppercase hover:bg-[#11211A] transition-colors"
         >
           <Navigation className="w-3.5 h-3.5 text-[#C5A267]" aria-hidden="true" />
           <span>Get Directions</span>
@@ -134,12 +134,12 @@ export const AmboseliMap: React.FC<AmboseliMapProps> = ({
   location,
   heightClass = 'h-[400px] md:h-[460px]',
 }) => {
-  const apiKey = import.meta.env.VITE_GOOGLE_MAPS_API_KEY as string | undefined;
+  const apiKey = import.meta.env?.VITE_GOOGLE_MAPS_API_KEY as string | undefined;
   const center = resolveCampCoordinates(location);
   const directionsHref = resolveCampMapsHref(location);
 
   return (
-    <div className="w-full border border-[#1D201D]/15 bg-[#FAF8F3] overflow-hidden shadow-[0_14px_38px_-18px_rgba(17,33,26,0.22)]">
+    <div className="w-full rounded-2xl border border-[#1D201D]/15 bg-[#FAF8F3] overflow-hidden shadow-[0_14px_38px_-18px_rgba(17,33,26,0.22)]">
       {!apiKey ? (
         <div
           className={`w-full ${heightClass} bg-[#E8E1D3]/70 flex flex-col items-center justify-center p-8 text-center`}
@@ -160,7 +160,7 @@ export const AmboseliMap: React.FC<AmboseliMapProps> = ({
             href={directionsHref}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-2 px-6 py-3 bg-[#1B3328] text-[#F6F3EC] text-xs font-semibold tracking-[0.16em] uppercase hover:bg-[#11211A] transition-colors"
+            className="inline-flex items-center gap-2 px-6 py-3 rounded-lg bg-[#1B3328] text-[#F6F3EC] text-xs font-semibold tracking-[0.16em] uppercase hover:bg-[#11211A] transition-colors"
           >
             <Navigation className="w-3.5 h-3.5 text-[#C5A267]" aria-hidden="true" />
             <span>Open in Google Maps</span>
@@ -192,7 +192,7 @@ export const AmboseliMap: React.FC<AmboseliMapProps> = ({
           href={directionsHref}
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#1B3328] text-[#F6F3EC] text-xs font-semibold tracking-[0.16em] uppercase hover:bg-[#11211A] transition-colors whitespace-nowrap shrink-0"
+          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#1B3328] text-[#F6F3EC] text-xs font-semibold tracking-[0.16em] uppercase hover:bg-[#11211A] transition-colors whitespace-nowrap shrink-0"
         >
           <Navigation className="w-3.5 h-3.5 text-[#C5A267]" aria-hidden="true" />
           <span>Get Directions</span>

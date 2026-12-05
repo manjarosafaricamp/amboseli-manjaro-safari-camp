@@ -34,7 +34,7 @@ interface TranslationContextValue {
   dismissUnavailableNotice: () => void;
 }
 
-const TranslationContext = createContext<TranslationContextValue | undefined>(undefined);
+export const TranslationContext = createContext<TranslationContextValue | undefined>(undefined);
 
 const SKIP_ELEMENT_SELECTOR = [
   'script',
@@ -74,6 +74,10 @@ export const TranslationProvider: React.FC<{ children: React.ReactNode }> = ({ c
   const trackedNodesRef = useRef<Set<Text>>(new Set());
   const activeRunIdRef = useRef(0);
   const isApplyingDomMutationsRef = useRef(false);
+  const inFlightPassRef = useRef(false);
+  const queuedRescanRef = useRef(false);
+  const statusRef = useRef<TranslationStatusState>('idle');
+  statusRef.current = status;
 
   const languageMeta = useMemo(() => getSiteLanguageMeta(language), [language]);
 
@@ -103,8 +107,10 @@ export const TranslationProvider: React.FC<{ children: React.ReactNode }> = ({ c
       persistSiteLanguage(next);
       setDismissedNotice(false);
       setUnavailableMessage(null);
+      queuedRescanRef.current = false;
       if (next === 'en') {
         activeRunIdRef.current += 1;
+        inFlightPassRef.current = false;
         restoreTrackedNodesToEnglish();
         setStatus('idle');
       }
@@ -127,6 +133,11 @@ export const TranslationProvider: React.FC<{ children: React.ReactNode }> = ({ c
       if (isAdminRoute || targetLang === 'en') {
         restoreTrackedNodesToEnglish();
         setStatus('idle');
+        return;
+      }
+
+      if (inFlightPassRef.current) {
+        queuedRescanRef.current = true;
         return;
       }
 
@@ -160,6 +171,9 @@ export const TranslationProvider: React.FC<{ children: React.ReactNode }> = ({ c
             original = currentValue;
             originalByNodeRef.current.set(textNode, original);
             lastWrittenByNodeRef.current.delete(textNode);
+          } else if (lastWritten !== undefined && currentValue === lastWritten && statusRef.current === 'active') {
+            // Node already displays the active translated text
+            continue;
           }
 
           trackedNodesRef.current.add(textNode);
@@ -187,7 +201,10 @@ export const TranslationProvider: React.FC<{ children: React.ReactNode }> = ({ c
         return;
       }
 
-      setStatus('translating');
+      inFlightPassRef.current = true;
+      if (statusRef.current !== 'active') {
+        setStatus('translating');
+      }
 
       try {
         const translatedCores = await requestTranslationBatch(coreTextsToTranslate, targetLang);
@@ -223,6 +240,16 @@ export const TranslationProvider: React.FC<{ children: React.ReactNode }> = ({ c
             : `Unable to load ${meta.label} translation right now. Displaying verified English copy.`;
         setUnavailableMessage(detail);
         setStatus('unavailable');
+      } finally {
+        inFlightPassRef.current = false;
+        if (queuedRescanRef.current && activeRunIdRef.current === runId) {
+          queuedRescanRef.current = false;
+          window.setTimeout(() => {
+            if (activeRunIdRef.current === runId) {
+              void applyPageTranslation(targetLang, runId);
+            }
+          }, 120);
+        }
       }
     },
     [isAdminRoute, restoreTrackedNodesToEnglish]
@@ -230,6 +257,8 @@ export const TranslationProvider: React.FC<{ children: React.ReactNode }> = ({ c
 
   useEffect(() => {
     const runId = ++activeRunIdRef.current;
+    queuedRescanRef.current = false;
+    inFlightPassRef.current = false;
 
     if (isAdminRoute || language === 'en') {
       restoreTrackedNodesToEnglish();
@@ -239,22 +268,36 @@ export const TranslationProvider: React.FC<{ children: React.ReactNode }> = ({ c
 
     const initialTimer = window.setTimeout(() => {
       void applyPageTranslation(language, runId);
-    }, 80);
+    }, 100);
 
     if (typeof MutationObserver === 'undefined') {
       return () => window.clearTimeout(initialTimer);
     }
 
     let debounceTimer: number | null = null;
-    const observer = new MutationObserver(() => {
+    const observer = new MutationObserver((mutations) => {
       if (isApplyingDomMutationsRef.current) return;
       if (activeRunIdRef.current !== runId) return;
+      const hasTranslatableChange = mutations.some((m) => {
+        const el =
+          m.target.nodeType === Node.ELEMENT_NODE
+            ? (m.target as Element)
+            : m.target.parentElement;
+        return Boolean(el && !el.closest(SKIP_ELEMENT_SELECTOR));
+      });
+      if (!hasTranslatableChange) return;
+
+      if (inFlightPassRef.current) {
+        queuedRescanRef.current = true;
+        return;
+      }
+
       if (debounceTimer !== null) window.clearTimeout(debounceTimer);
       debounceTimer = window.setTimeout(() => {
         if (activeRunIdRef.current === runId) {
           void applyPageTranslation(language, runId);
         }
-      }, 200);
+      }, 280);
     });
 
     const roots = Array.from(
@@ -310,4 +353,8 @@ export function useTranslation(): TranslationContextValue {
     throw new Error('useTranslation must be used within a TranslationProvider');
   }
   return ctx;
+}
+
+export function useOptionalTranslation(): TranslationContextValue | null {
+  return useContext(TranslationContext) ?? null;
 }

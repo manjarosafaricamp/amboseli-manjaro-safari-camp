@@ -35,25 +35,26 @@ const ScrollToTop: React.FC = () => {
 };
 
 const NotFoundPage: React.FC = () => (
-  <div className="pt-20 bg-[#F6F3EC] text-[#1D201D] min-h-[70vh] flex items-center justify-center px-6 py-20">
+  <div className="pt-16 md:pt-[72px] bg-[#F6F3EC] text-[#1D201D] min-h-[70vh] flex items-center justify-center px-6 py-20">
     <div className="max-w-lg text-center space-y-5">
       <p className="text-xs tracking-[0.22em] uppercase text-[#6C523B]">
         AMBOSELI MANJARO · Game Lodge &amp; Camping Site
       </p>
       <h1 className="font-serif text-4xl md:text-5xl text-[#1B3328]">Page Not Found</h1>
+      <div className="w-12 h-px bg-[#C5A267]/65 mx-auto" aria-hidden="true" />
       <p className="text-sm md:text-base text-[#1D201D]/75 leading-relaxed">
         The page you requested could not be found. Return home, view accommodation, or contact our team directly.
       </p>
       <div className="flex flex-wrap items-center justify-center gap-4 pt-2">
         <Link
           to="/"
-          className="px-6 py-3 bg-[#1B3328] text-[#F6F3EC] text-xs tracking-[0.16em] uppercase hover:bg-[#11211A] transition-colors"
+          className="px-6 py-3 rounded-lg bg-[#1B3328] text-[#F6F3EC] text-xs tracking-[0.16em] uppercase hover:bg-[#11211A] transition-colors"
         >
           Return Home
         </Link>
         <Link
           to="/contact"
-          className="px-6 py-3 border border-[#1B3328]/35 text-[#1B3328] text-xs tracking-[0.16em] uppercase hover:border-[#1B3328] transition-colors"
+          className="px-6 py-3 rounded-lg border border-[#1B3328]/35 text-[#1B3328] text-xs tracking-[0.16em] uppercase hover:border-[#1B3328] transition-colors"
         >
           Contact Us
         </Link>

@@ -114,22 +114,22 @@ export const Footer: React.FC = () => {
                   </a>
                 </p>
               )}
-              <div className="pt-4 flex flex-wrap gap-3">
+              <div className="pt-4 flex flex-wrap gap-2.5">
                 <Link
                   to="/reserve"
-                  className="inline-flex items-center px-5 py-2.5 bg-[#1B3328] border border-[#C5A267]/60 text-xs tracking-[0.16em] uppercase text-[#F6F3EC] hover:bg-[#C5A267] hover:text-[#11211A] transition-colors"
+                  className="inline-flex items-center px-5 py-2.5 rounded-lg bg-[#1B3328] border border-[#C5A267]/55 text-xs font-medium tracking-[0.16em] uppercase text-[#F6F3EC] hover:bg-[#C5A267] hover:text-[#11211A] transition-colors whitespace-nowrap"
                 >
                   Reserve &amp; Pay
                 </Link>
                 <Link
                   to="/booking/track"
-                  className="inline-flex items-center px-5 py-2.5 border border-[#E8E1D3]/35 text-xs tracking-[0.16em] uppercase text-[#F6F3EC] hover:border-[#C5A267] hover:text-[#C5A267] transition-colors"
+                  className="inline-flex items-center px-5 py-2.5 rounded-lg border border-[#E8E1D3]/30 text-xs tracking-[0.16em] uppercase text-[#F6F3EC] hover:border-[#C5A267] hover:text-[#C5A267] transition-colors whitespace-nowrap"
                 >
                   Check Reservation
                 </Link>
                 <Link
                   to="/contact"
-                  className="inline-flex items-center px-5 py-2.5 border border-[#C5A267]/60 text-xs tracking-[0.16em] uppercase text-[#F6F3EC] hover:bg-[#C5A267] hover:text-[#11211A] transition-colors"
+                  className="inline-flex items-center px-5 py-2.5 rounded-lg border border-[#C5A267]/55 text-xs tracking-[0.16em] uppercase text-[#F6F3EC] hover:bg-[#C5A267] hover:text-[#11211A] transition-colors whitespace-nowrap"
                 >
                   Booking Enquiry
                 </Link>
@@ -137,7 +137,7 @@ export const Footer: React.FC = () => {
                   href={mapsHref}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 px-5 py-2.5 border border-[#E8E1D3]/35 text-xs tracking-[0.16em] uppercase text-[#F6F3EC] hover:border-[#C5A267] hover:text-[#C5A267] transition-colors"
+                  className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-lg border border-[#E8E1D3]/30 text-xs tracking-[0.16em] uppercase text-[#F6F3EC] hover:border-[#C5A267] hover:text-[#C5A267] transition-colors whitespace-nowrap"
                 >
                   <Navigation className="w-3.5 h-3.5 text-[#C5A267]" aria-hidden="true" />
                   <span>Get Directions</span>
@@ -147,7 +147,7 @@ export const Footer: React.FC = () => {
                     href={whatsappHref}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#C5A267] text-[#11211A] text-xs font-medium tracking-[0.16em] uppercase hover:bg-[#D7B882] transition-colors"
+                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#C5A267] text-[#11211A] text-xs font-semibold tracking-[0.16em] uppercase hover:bg-[#D7B882] transition-colors whitespace-nowrap"
                   >
                     <MessageCircle className="w-3.5 h-3.5" aria-hidden="true" />
                     <span>WhatsApp</span>

@@ -48,7 +48,9 @@ export const AdminCareersTab: React.FC = () => {
   const [editingVacancyId, setEditingVacancyId] = useState<string | null>(null);
   const [title, setTitle] = useState('');
   const [department, setDepartment] = useState('');
-  const [location, setLocation] = useState('Amboseli National Park (3 km from Main Gate)');
+  const [location, setLocation] = useState(
+    "Amboseli National Park (Approximately 7 minutes' drive from Amboseli National Park Gate)"
+  );
   const [employmentType, setEmploymentType] = useState('Full-time');
   const [shortIntro, setShortIntro] = useState('');
   const [description, setDescription] = useState('');
@@ -121,7 +123,9 @@ export const AdminCareersTab: React.FC = () => {
     setEditingVacancyId(null);
     setTitle('');
     setDepartment('');
-    setLocation('Amboseli National Park (3 km from Main Gate)');
+    setLocation(
+      "Amboseli National Park (Approximately 7 minutes' drive from Amboseli National Park Gate)"
+    );
     setEmploymentType('Full-time');
     setShortIntro('');
     setDescription('');

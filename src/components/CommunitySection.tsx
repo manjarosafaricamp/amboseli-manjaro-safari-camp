@@ -1,9 +1,13 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, Calendar, ExternalLink } from 'lucide-react';
+import { motion, useReducedMotion } from 'motion/react';
+import { ArrowRight, ExternalLink } from 'lucide-react';
 import { useCampData } from '../contexts/CampDataContext';
+import { CAMP_ASSETS } from '../lib/defaults';
 import { sanitizeMediaUrl } from '../lib/firebase';
-import { SafeImage } from './SafeImage';
+import { EditorialPhotoCard } from './EditorialPhotoCard';
+import { PhotoDetailItem, PhotoDetailModal } from './PhotoDetailModal';
+import { FloatingReveal, FloatingWords, LUXURY_EASE, SCROLL_VIEWPORT } from './FloatingText';
 
 interface CommunitySectionProps {
   mode?: 'compact' | 'full';
@@ -20,6 +24,9 @@ export const CommunitySection: React.FC<CommunitySectionProps> = ({
     isActiveStaff,
   } = useCampData();
 
+  const prefersReducedMotion = useReducedMotion();
+  const [activePostIndex, setActivePostIndex] = useState<number | null>(null);
+
   const visiblePosts = useMemo(() => {
     const filtered = communityPosts.filter((post) => {
       if (post.published && post.status === 'published') return true;
@@ -29,6 +36,37 @@ export const CommunitySection: React.FC<CommunitySectionProps> = ({
     return mode === 'compact' ? filtered.slice(0, 3) : filtered;
   }, [communityPosts, previewMode, isActiveStaff, mode]);
 
+  const modalItems: PhotoDetailItem[] = useMemo(
+    () =>
+      visiblePosts.map((post) => {
+        const photoUrl = sanitizeMediaUrl(post.imageUrl) || CAMP_ASSETS.acaciaKilimanjaro;
+        const metaParts = [post.publishedDate, post.status === 'draft' ? 'Draft Preview' : ''].filter(
+          Boolean
+        );
+        return {
+          id: post.id,
+          title: post.title,
+          category: 'Our Community',
+          meta: metaParts.join(' · '),
+          imageUrl: photoUrl,
+          imageAlt: post.imageAltText || post.title,
+          caption: post.caption,
+          description: post.description,
+          primaryAction: post.externalLinkUrl
+            ? {
+                label: post.externalLinkLabel || 'Read Full Story',
+                href: post.externalLinkUrl,
+                external: true,
+              }
+            : {
+                label: 'Contact Our Team',
+                to: '/contact',
+              },
+        };
+      }),
+    [visiblePosts]
+  );
+
   return (
     <section
       id="our-community"
@@ -37,31 +75,45 @@ export const CommunitySection: React.FC<CommunitySectionProps> = ({
       <div className="max-w-[1440px] mx-auto px-6 md:px-12">
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-14">
           <div className="max-w-2xl">
-            <p className="text-xs font-medium tracking-[0.24em] uppercase text-[#6C523B] mb-3">
-              AMBOSELI MANJARO · PEOPLE &amp; STEWARDSHIP
-            </p>
+            <FloatingReveal immediate={mode === 'full'} delay={0}>
+              <p className="text-xs font-medium tracking-[0.24em] uppercase text-[#6C523B] mb-3">
+                AMBOSELI MANJARO · PEOPLE &amp; STEWARDSHIP
+              </p>
+            </FloatingReveal>
             {mode === 'full' ? (
-              <h1 className="font-serif font-normal text-4xl md:text-6xl text-[#1B3328] leading-[1.06] tracking-[0.02em] text-balance mb-4">
-                OUR COMMUNITY
-              </h1>
+              <FloatingWords
+                as="h1"
+                immediate
+                delay={0.07}
+                text="OUR COMMUNITY"
+                className="font-serif font-normal text-4xl md:text-6xl text-[#1B3328] leading-[1.06] tracking-[0.02em] text-balance mb-4"
+              />
             ) : (
-              <h2 className="font-serif font-normal text-3xl md:text-5xl text-[#1B3328] leading-[1.08] tracking-[0.02em] text-balance mb-4">
-                OUR COMMUNITY
-              </h2>
+              <FloatingWords
+                as="h2"
+                delay={0.07}
+                text="OUR COMMUNITY"
+                className="font-serif font-normal text-3xl md:text-5xl text-[#1B3328] leading-[1.08] tracking-[0.02em] text-balance mb-4"
+              />
             )}
-            <p className="text-base md:text-lg text-[#1D201D]/80 leading-[1.65]">
-              Stories, people and activities connected to Amboseli.
-            </p>
+            {mode === 'full' && <div className="w-12 h-px bg-[#C5A267]/65 mb-4" aria-hidden="true" />}
+            <FloatingReveal immediate={mode === 'full'} delay={0.16}>
+              <p className="text-base md:text-lg text-[#1D201D]/80 leading-[1.65]">
+                Stories, people and activities connected to Amboseli.
+              </p>
+            </FloatingReveal>
           </div>
 
           {mode === 'compact' && visiblePosts.length > 0 && (
-            <Link
-              to="/community"
-              className="inline-flex items-center gap-2.5 text-xs tracking-[0.18em] uppercase text-[#1B3328] font-medium hover:text-[#6C523B] transition-colors whitespace-nowrap shrink-0 group"
-            >
-              <span>View Community Stories</span>
-              <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
-            </Link>
+            <FloatingReveal delay={0.14}>
+              <Link
+                to="/community"
+                className="inline-flex items-center gap-2.5 text-xs tracking-[0.18em] uppercase text-[#1B3328] font-medium hover:text-[#6C523B] transition-colors whitespace-nowrap shrink-0 group"
+              >
+                <span>View Community Stories</span>
+                <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
+              </Link>
+            </FloatingReveal>
           )}
         </div>
 
@@ -69,7 +121,7 @@ export const CommunitySection: React.FC<CommunitySectionProps> = ({
           <div
             role="status"
             aria-live="polite"
-            className="border border-[#1D201D]/12 bg-white p-10 md:p-12 text-center max-w-2xl mx-auto"
+            className="rounded-2xl border border-[#1D201D]/12 bg-white p-10 md:p-12 text-center max-w-2xl mx-auto"
           >
             <p className="font-serif text-2xl text-[#1B3328] mb-2">
               Loading Community Updates
@@ -81,7 +133,7 @@ export const CommunitySection: React.FC<CommunitySectionProps> = ({
         ) : communityPostsError ? (
           <div
             role="alert"
-            className="border border-red-200 bg-white p-10 md:p-12 text-center max-w-2xl mx-auto"
+            className="rounded-2xl border border-red-200 bg-white p-10 md:p-12 text-center max-w-2xl mx-auto"
           >
             <p className="font-serif text-2xl text-[#1B3328] mb-2">
               Unable to Load Community Stories
@@ -91,7 +143,8 @@ export const CommunitySection: React.FC<CommunitySectionProps> = ({
             </p>
           </div>
         ) : visiblePosts.length === 0 ? (
-          <div className="border border-[#1D201D]/12 bg-white p-10 md:p-12 text-center max-w-2xl mx-auto">
+          <div className="rounded-2xl border border-[#1D201D]/12 bg-white p-10 md:p-12 text-center max-w-2xl mx-auto shadow-[0_12px_32px_-20px_rgba(17,33,26,0.18)]">
+            <div className="w-10 h-px bg-[#C5A267]/65 mx-auto mb-4" aria-hidden="true" />
             <p className="font-serif text-2xl text-[#1B3328] mb-2">
               Community Updates Coming Soon
             </p>
@@ -106,78 +159,111 @@ export const CommunitySection: React.FC<CommunitySectionProps> = ({
               visiblePosts.length === 1
                 ? 'max-w-4xl mx-auto'
                 : visiblePosts.length === 2
-                ? 'md:grid-cols-2 gap-10'
-                : 'md:grid-cols-3 gap-9'
+                ? 'md:grid-cols-2 gap-8 md:gap-10'
+                : 'md:grid-cols-3 gap-7 md:gap-8'
             }`}
           >
-            {visiblePosts.map((post) => {
+            {visiblePosts.map((post, idx) => {
               const photoUrl = sanitizeMediaUrl(post.imageUrl);
+              const kickerParts = [
+                post.publishedDate,
+                post.status === 'draft' ? 'Draft Preview' : '',
+              ].filter(Boolean);
+
+              if (photoUrl) {
+                return (
+                  <EditorialPhotoCard
+                    key={post.id}
+                    imageUrl={photoUrl}
+                    imageAlt={post.imageAltText || post.title}
+                    title={post.title}
+                    kicker={kickerParts.join(' · ') || 'Community Story'}
+                    description={post.description}
+                    aspectClass={visiblePosts.length === 1 ? 'aspect-[16/10]' : 'aspect-[4/3] sm:aspect-[16/12]'}
+                    revealDelay={idx * 0.07}
+                    onReadMore={() => setActivePostIndex(idx)}
+                    footerSlot={
+                      post.externalLinkUrl ? (
+                        <div className="px-5 py-3.5 bg-white border-t border-[#1D201D]/10 flex items-center justify-between gap-3">
+                          <span className="text-[11px] font-serif italic text-[#6C523B] truncate">
+                            {post.caption || 'External feature'}
+                          </span>
+                          <a
+                            href={post.externalLinkUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1.5 text-[11px] tracking-[0.15em] uppercase text-[#1B3328] font-semibold hover:text-[#6C523B] transition-colors shrink-0"
+                          >
+                            <span>{post.externalLinkLabel || 'Read Article'}</span>
+                            <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
+                          </a>
+                        </div>
+                      ) : undefined
+                    }
+                  />
+                );
+              }
+
               return (
-                <article
+                <motion.article
                   key={post.id}
-                  className="bg-white border border-[#1D201D]/12 flex flex-col"
+                  initial={prefersReducedMotion ? false : { opacity: 0, y: 20 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={SCROLL_VIEWPORT}
+                  transition={{
+                    duration: 0.65,
+                    delay: Math.min(idx * 0.07, 0.21),
+                    ease: LUXURY_EASE,
+                  }}
+                  className="rounded-2xl bg-white border border-[#1D201D]/12 shadow-[0_14px_38px_-16px_rgba(17,33,26,0.16)] p-6 md:p-8 flex flex-col justify-between"
                 >
-                  {photoUrl && (
-                    <figure>
-                      <div className="aspect-[16/10] overflow-hidden bg-[#E8DFCE]">
-                        <SafeImage
-                          src={photoUrl}
-                          alt={post.imageAltText || post.title}
-                          fallbackTitle={post.title}
-                          className="w-full h-full object-cover"
-                        />
-                      </div>
-                      {post.caption && (
-                        <figcaption className="px-6 pt-3 text-[11px] font-serif italic text-[#6C523B]">
-                          {post.caption}
-                        </figcaption>
-                      )}
-                    </figure>
-                  )}
-
-                  <div className="p-6 md:p-8 flex-1 flex flex-col">
-                    <div className="flex flex-wrap items-center gap-3 text-xs text-[#6C523B] mb-3 font-mono tabular-nums">
-                      {post.publishedDate && (
-                        <span className="inline-flex items-center gap-1.5">
-                          <Calendar className="w-3.5 h-3.5" aria-hidden="true" />
-                          <span>{post.publishedDate}</span>
-                        </span>
-                      )}
-                      {post.status === 'draft' && (
-                        <span className="uppercase tracking-[0.14em] text-[#1B3328] font-semibold">
-                          · Draft Preview
-                        </span>
-                      )}
-                    </div>
-
+                  <div>
+                    {kickerParts.length > 0 && (
+                      <p className="text-xs font-mono text-[#6C523B] mb-2.5 tabular-nums">
+                        {kickerParts.join(' · ')}
+                      </p>
+                    )}
                     <h3 className="font-serif text-2xl md:text-3xl text-[#1B3328] leading-snug mb-3 text-balance">
                       {post.title}
                     </h3>
-
-                    <p className="text-sm text-[#1D201D]/80 leading-[1.72] whitespace-pre-line flex-1 mb-5">
+                    <p className="text-sm text-[#1D201D]/80 leading-[1.72] line-clamp-3 mb-5">
                       {post.description}
                     </p>
-
+                  </div>
+                  <div className="pt-4 border-t border-[#1D201D]/10 flex items-center justify-between gap-4">
+                    <button
+                      type="button"
+                      onClick={() => setActivePostIndex(idx)}
+                      className="inline-flex items-center gap-1.5 text-xs tracking-[0.16em] uppercase text-[#1B3328] font-semibold hover:text-[#6C523B] transition-colors cursor-pointer"
+                    >
+                      <span>Read More</span>
+                      <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                    </button>
                     {post.externalLinkUrl && (
-                      <div className="pt-4 border-t border-[#1D201D]/10">
-                        <a
-                          href={post.externalLinkUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-2 text-xs tracking-[0.16em] uppercase text-[#1B3328] font-semibold hover:text-[#6C523B] transition-colors"
-                        >
-                          <span>{post.externalLinkLabel || 'Read Full Story'}</span>
-                          <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
-                        </a>
-                      </div>
+                      <a
+                        href={post.externalLinkUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 text-xs tracking-[0.14em] uppercase text-[#6C523B] hover:text-[#1B3328] transition-colors"
+                      >
+                        <span>{post.externalLinkLabel || 'External Link'}</span>
+                        <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
+                      </a>
                     )}
                   </div>
-                </article>
+                </motion.article>
               );
             })}
           </div>
         )}
       </div>
+
+      <PhotoDetailModal
+        items={modalItems}
+        activeIndex={activePostIndex}
+        onClose={() => setActivePostIndex(null)}
+        onChangeIndex={setActivePostIndex}
+      />
     </section>
   );
 };

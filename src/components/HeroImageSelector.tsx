@@ -569,7 +569,7 @@ export const HeroImageSelector: React.FC<HeroImageSelectorProps> = ({
                     {heroDraft.subheadline || 'Inside Amboseli. Kilimanjaro in view.'}
                   </p>
                   <p className="text-[9px] text-[#E8DFCE]/80 mb-3">
-                    {heroDraft.tagline || 'INSIDE AMBOSELI NATIONAL PARK · 3 KM FROM THE PARK MAIN GATE'}
+                    {heroDraft.tagline || "INSIDE AMBOSELI NATIONAL PARK · APPROXIMATELY 7 MINUTES' DRIVE FROM AMBOSELI NATIONAL PARK GATE"}
                   </p>
                   <div className="flex flex-wrap gap-1.5">
                     <span className="px-3 py-1 bg-[#C5A267] text-[#11211A] text-[9px] uppercase tracking-[0.14em] font-semibold">
@@ -636,7 +636,7 @@ export const HeroImageSelector: React.FC<HeroImageSelectorProps> = ({
                     {heroDraft.subheadline || 'Inside Amboseli. Kilimanjaro in view.'}
                   </p>
                   <p className="text-[8px] text-[#E8DFCE]/80 mb-3">
-                    {heroDraft.tagline || 'INSIDE AMBOSELI NATIONAL PARK · 3 KM FROM THE PARK MAIN GATE'}
+                    {heroDraft.tagline || "INSIDE AMBOSELI NATIONAL PARK · APPROXIMATELY 7 MINUTES' DRIVE FROM AMBOSELI NATIONAL PARK GATE"}
                   </p>
                   <div className="flex flex-col gap-1.5">
                     <span className="px-2.5 py-1.5 bg-[#C5A267] text-[#11211A] text-[8px] uppercase tracking-[0.14em] font-semibold text-center">

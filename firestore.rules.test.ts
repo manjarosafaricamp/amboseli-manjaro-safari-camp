@@ -1245,7 +1245,7 @@ async function runFirestoreRulesTests() {
         published: true,
         data: {
           heading: 'WHO WE ARE',
-          body: "Amboseli Manjaro is a game lodge and camping site inside Amboseli National Park, just 3 km from the park's main gate.",
+          body: "Amboseli Manjaro is a game lodge and camping site inside Amboseli National Park, approximately 7 minutes' drive from Amboseli National Park Gate.",
           imageUrl: 'https://cdn.example.com/who-we-are.jpg',
         },
         updatedAt: serverTimestamp(),

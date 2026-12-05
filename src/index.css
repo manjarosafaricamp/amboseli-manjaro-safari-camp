@@ -24,6 +24,11 @@
 
   h1, h2, h3, h4, .font-display {
     font-family: var(--font-serif);
+    text-wrap: balance;
+  }
+
+  p {
+    text-wrap: pretty;
   }
 }
 
@@ -32,19 +37,20 @@
     transform: scale(1) translate3d(0, 0, 0);
   }
   50% {
-    transform: scale(1.07) translate3d(-0.8%, -0.5%, 0);
+    transform: scale(1.055) translate3d(-0.6%, -0.4%, 0);
   }
   100% {
     transform: scale(1) translate3d(0, 0, 0);
   }
 }
 
+/* Smooth organic floating animations — compositor-only transform, gentle sine rhythm */
 @keyframes floatGentle {
   0%, 100% {
     transform: translate3d(0, 0, 0);
   }
   50% {
-    transform: translate3d(0, -10px, 0);
+    transform: translate3d(0, -6px, 0);
   }
 }
 
@@ -53,53 +59,63 @@
     transform: translate3d(0, 0, 0);
   }
   50% {
-    transform: translate3d(0, 9px, 0);
+    transform: translate3d(0, 6px, 0);
   }
-}
-
-.animate-ken-burns {
-  animation: kenBurnsSlow 26s cubic-bezier(0.25, 0.1, 0.25, 1) infinite;
-}
-
-.animate-float-gentle {
-  animation: floatGentle 8s ease-in-out infinite;
-}
-
-.animate-float-gentle-alt {
-  animation: floatGentleAlt 9.5s ease-in-out infinite;
 }
 
 @keyframes heroFloatSubtle {
   0%, 100% {
-    transform: translate3d(0, 0, 0) scale(1.012);
+    transform: translate3d(0, 0, 0) scale(1.015);
   }
   50% {
-    transform: translate3d(0, -4px, 0) scale(1.018);
+    transform: translate3d(0, -5px, 0) scale(1.028);
   }
 }
 
-/* Understated floating elevation & soft natural shadow for uploaded homepage hero photographs only */
+.animate-ken-burns {
+  animation: kenBurnsSlow 28s cubic-bezier(0.37, 0, 0.63, 1) infinite;
+}
+
+.animate-float-gentle {
+  will-change: transform;
+  animation: floatGentle 11s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
+}
+
+.animate-float-gentle-alt {
+  will-change: transform;
+  animation: floatGentleAlt 13s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
+}
+
+@media (hover: hover) {
+  .animate-float-gentle:hover,
+  .animate-float-gentle-alt:hover,
+  .group:hover .animate-float-gentle,
+  .group:hover .animate-float-gentle-alt {
+    animation-play-state: paused;
+  }
+}
+
+/* Understated floating elevation & soft natural shadow for uploaded homepage hero photographs */
 .hero-section-floating {
   box-shadow:
-    0 22px 54px -14px rgba(17, 33, 26, 0.34),
-    0 10px 24px -10px rgba(17, 33, 26, 0.2);
+    0 24px 60px -16px rgba(17, 33, 26, 0.34),
+    0 12px 28px -12px rgba(17, 33, 26, 0.2);
 }
 
 .hero-uploaded-photo {
-  transform: translate3d(0, 0, 0) scale(1.012);
-  filter: drop-shadow(0 16px 34px rgba(0, 0, 0, 0.36));
-  transition:
-    transform 0.9s cubic-bezier(0.16, 1, 0.3, 1),
-    filter 0.9s cubic-bezier(0.16, 1, 0.3, 1);
+  transform: translate3d(0, 0, 0) scale(1.015);
+  will-change: transform;
+  transition: transform 1.1s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 @media (min-width: 768px) and (hover: hover) {
   .hero-uploaded-photo {
-    animation: heroFloatSubtle 16s ease-in-out infinite;
+    animation: heroFloatSubtle 18s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
   }
 
   .hero-section-floating:hover .hero-uploaded-photo {
-    transform: translate3d(0, -3px, 0) scale(1.022);
+    animation-play-state: paused;
+    transform: translate3d(0, -4px, 0) scale(1.032);
   }
 }
 
@@ -113,6 +129,7 @@
   .hero-uploaded-photo {
     animation: none !important;
     transition: none !important;
+    will-change: auto !important;
   }
   .hero-uploaded-photo {
     transform: none;

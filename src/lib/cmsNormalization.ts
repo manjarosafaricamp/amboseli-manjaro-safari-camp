@@ -117,6 +117,55 @@ export function clampFocalCoord(value: unknown, fallback = 50): number {
   return Math.max(0, Math.min(100, Math.round(value)));
 }
 
+const GATE_DISTANCE_CLAIM_REGEX =
+  /(?:located\s+)?(?:just\s+)?3\s*(?:km|kilometres?|kilometers?)\s+from\s+(?:the\s+)?(?:(?:Amboseli\s+National\s+Park(?:'s)?|Amboseli\s+Park(?:'s)?|park(?:'s)?)\s+)?(?:(?:main|park)\s+)*(?:gate)\b/gi;
+
+export function normalizeGateDistanceCopy(value: string): string {
+  if (!value || !/3\s*(?:km|kilometres?|kilometers?)/i.test(value)) {
+    return value;
+  }
+
+  return value.replace(GATE_DISTANCE_CLAIM_REGEX, (match, offset: number, full: string) => {
+    const hasLeadingLocated = /^located\s+/i.test(match);
+    const isAllCaps = match === match.toUpperCase() && /[A-Z]/.test(match);
+    const before = full.slice(0, offset).trimEnd();
+    const startsSentence =
+      before.length === 0 ||
+      before.endsWith('.') ||
+      before.endsWith('!') ||
+      before.endsWith('?') ||
+      before.endsWith('·') ||
+      before.endsWith('—') ||
+      before.endsWith(':');
+
+    if (isAllCaps) {
+      return hasLeadingLocated
+        ? "LOCATED APPROXIMATELY 7 MINUTES' DRIVE FROM AMBOSELI NATIONAL PARK GATE"
+        : "APPROXIMATELY 7 MINUTES' DRIVE FROM AMBOSELI NATIONAL PARK GATE";
+    }
+
+    if (hasLeadingLocated) {
+      return startsSentence
+        ? "Approximately 7 minutes' drive from Amboseli National Park Gate"
+        : "located approximately 7 minutes' drive from Amboseli National Park Gate";
+    }
+
+    return startsSentence
+      ? "Approximately 7 minutes' drive from Amboseli National Park Gate"
+      : "approximately 7 minutes' drive from Amboseli National Park Gate";
+  });
+}
+
+function normalizeTextRecordFields<T extends object>(record: T): T {
+  const output: Record<string, unknown> = { ...(record as Record<string, unknown>) };
+  for (const [key, val] of Object.entries(output)) {
+    if (typeof val === 'string') {
+      output[key] = normalizeGateDistanceCopy(val);
+    }
+  }
+  return output as T;
+}
+
 export function upgradeExactLegacyString(
   value: unknown,
   legacyMap: Record<string, string>
@@ -126,7 +175,7 @@ export function upgradeExactLegacyString(
   if (trimmed in legacyMap) {
     return legacyMap[trimmed];
   }
-  return value;
+  return normalizeGateDistanceCopy(value);
 }
 
 const LEGACY_HERO_HEADLINES: Record<string, string> = {
@@ -145,11 +194,13 @@ const LEGACY_HERO_TAGLINES: Record<string, string> = {
   'Experience Nature. Discover the Wild.': DEFAULT_HERO.tagline,
   'Where Luxury Meets the Wild.': DEFAULT_HERO.tagline,
   'A Manjaro Wildlife Eco Camp property.': DEFAULT_HERO.tagline,
+  'INSIDE AMBOSELI NATIONAL PARK · 3 KM FROM THE PARK MAIN GATE': DEFAULT_HERO.tagline,
 };
 
 const LEGACY_WELCOME_KICKERS: Record<string, string> = {
   'Amboseli, Kenya': DEFAULT_WELCOME.kicker,
   'GAME LODGE & CAMPING SITE': DEFAULT_WELCOME.kicker,
+  'INSIDE AMBOSELI NATIONAL PARK · 3 KM FROM THE PARK MAIN GATE': DEFAULT_WELCOME.kicker,
 };
 
 const LEGACY_WELCOME_TITLES: Record<string, string> = {
@@ -180,6 +231,8 @@ const LEGACY_ABOUT_BODIES: Record<string, string> = {
   'Set on quiet savannah plains in Amboseli, Kenya, Amboseli Manjaro Safari Camp offers refined safari hospitality, tranquil tented accommodation, and personal care beneath open African skies.':
     DEFAULT_ABOUT.storyBody,
   'Game Lodge & Camping Site inside Amboseli National Park, just 3 km from the park gate. A Manjaro Wildlife Eco Camp property.':
+    DEFAULT_ABOUT.storyBody,
+  'Game Lodge & Camping Site inside Amboseli National Park, 3 km from the park main gate. Home of Manjaro Wildlife Eco Camp hospitality, with Mount Kilimanjaro in full view.':
     DEFAULT_ABOUT.storyBody,
 };
 
@@ -214,6 +267,7 @@ const LEGACY_REGION_BODIES: Record<string, string> = {
   'In southern Kenya near the foothills of Kilimanjaro, Amboseli is celebrated for open savannah plains, iconic elephant herds, and unforgettable morning light.':
     DEFAULT_ABOUT.regionBody,
   'Inside Amboseli National Park, just 3 km from the park gate.': DEFAULT_ABOUT.regionBody,
+  'Inside Amboseli National Park · 3 km from the park main gate.': DEFAULT_ABOUT.regionBody,
 };
 
 const LEGACY_WHY_VISIT_TITLES: Record<string, string> = {
@@ -242,6 +296,7 @@ const LEGACY_LOCATION_DESCRIPTIONS: Record<string, string> = {
   'Situated within the greater Amboseli ecosystem in southern Kenya, framed by sweeping savannah plains and views toward Mount Kilimanjaro.':
     DEFAULT_LOCATION.regionDescription,
   'Inside Amboseli National Park, just 3 km from the park gate.': DEFAULT_LOCATION.regionDescription,
+  'Inside Amboseli National Park · 3 km from the park main gate.': DEFAULT_LOCATION.regionDescription,
 };
 
 const LEGACY_CONTACT_NOTES: Record<string, string> = {
@@ -267,6 +322,8 @@ const LEGACY_SEO_DESCRIPTIONS: Record<string, string> = {
   'Discover luxury in the heart of Amboseli with authentic camp hospitality, serene accommodation, and unforgettable Kenyan safari experiences.':
     DEFAULT_SEO.ogDescription,
   'AMBOSELI MANJARO, a Manjaro Wildlife Eco Camp property. Inside Amboseli National Park, just 3 km from the park gate, with direct views of Mount Kilimanjaro.':
+    DEFAULT_SEO.metaDescription,
+  'AMBOSELI MANJARO — Game Lodge & Camping Site inside Amboseli National Park, 3 km from the main gate, offering Amboseli accommodation, camping, wildlife, birdwatching & Mount Kilimanjaro views.':
     DEFAULT_SEO.metaDescription,
   'Inside Amboseli. Kilimanjaro in view. A Manjaro Wildlife Eco Camp property inside Amboseli National Park, just 3 km from the park gate.':
     DEFAULT_SEO.ogDescription,
@@ -350,9 +407,14 @@ function sanitizeFacilities(raw: unknown): CampFacilityHighlight[] {
             ? entry.id.trim().slice(0, 60)
             : `facility-${idx + 1}`,
         iconKey,
-        title: typeof entry.title === 'string' ? entry.title.trim().slice(0, 140) : '',
+        title:
+          typeof entry.title === 'string'
+            ? normalizeGateDistanceCopy(entry.title.trim().slice(0, 140))
+            : '',
         description:
-          typeof entry.description === 'string' ? entry.description.trim().slice(0, 500) : '',
+          typeof entry.description === 'string'
+            ? normalizeGateDistanceCopy(entry.description.trim().slice(0, 500))
+            : '',
       };
     })
     .filter((item) => item.title.length > 0);
@@ -422,20 +484,20 @@ export function normalizeSectionData<K extends SiteContentSectionKey>(
     case 'whoWeAre': {
       const incoming = rawData as Partial<WhoWeAreContent>;
       const imgCheck = validateOptionalMediaUrl(incoming.imageUrl || '', 'image');
-      const result: WhoWeAreContent = {
+      const result: WhoWeAreContent = normalizeTextRecordFields({
         ...DEFAULT_WHO_WE_ARE,
         ...incoming,
         imageUrl: imgCheck.valid ? imgCheck.normalizedUrl : '',
-      };
+      });
       return result as SiteContentStateMap[K];
     }
     case 'whyStay': {
       const incoming = rawData as Partial<WhyStayContent>;
-      const result: WhyStayContent = {
+      const result: WhyStayContent = normalizeTextRecordFields({
         ...DEFAULT_WHY_STAY,
         ...incoming,
         attractions: sanitizeAttractions(incoming.attractions),
-      };
+      });
       return result as SiteContentStateMap[K];
     }
     case 'about': {
@@ -471,6 +533,11 @@ export function normalizeSectionData<K extends SiteContentSectionKey>(
         whyVisitTitle:
           upgradeExactLegacyString(incoming.whyVisitTitle, LEGACY_WHY_VISIT_TITLES) ||
           DEFAULT_ABOUT.whyVisitTitle,
+        whyVisitPoints: Array.isArray(incoming.whyVisitPoints)
+          ? incoming.whyVisitPoints.map((pt) =>
+              typeof pt === 'string' ? normalizeGateDistanceCopy(pt) : String(pt ?? '')
+            )
+          : DEFAULT_ABOUT.whyVisitPoints,
       };
       return result as SiteContentStateMap[K];
     }
@@ -490,11 +557,11 @@ export function normalizeSectionData<K extends SiteContentSectionKey>(
     }
     case 'ourCamp': {
       const incoming = rawData as Partial<OurCampContent>;
-      const result: OurCampContent = {
+      const result: OurCampContent = normalizeTextRecordFields({
         ...DEFAULT_OUR_CAMP,
         ...incoming,
         facilities: sanitizeFacilities(incoming.facilities),
-      };
+      });
       return result as SiteContentStateMap[K];
     }
     case 'location': {
@@ -543,6 +610,19 @@ export function normalizeSectionData<K extends SiteContentSectionKey>(
         regionDescription:
           upgradeExactLegacyString(incoming.regionDescription, LEGACY_LOCATION_DESCRIPTIONS) ||
           DEFAULT_LOCATION.regionDescription,
+        directionsText:
+          typeof incoming.directionsText === 'string' && incoming.directionsText.trim()
+            ? normalizeGateDistanceCopy(incoming.directionsText)
+            : DEFAULT_LOCATION.directionsText,
+        nearbyAttractions: Array.isArray(incoming.nearbyAttractions)
+          ? incoming.nearbyAttractions.map((item) =>
+              typeof item === 'string' ? normalizeGateDistanceCopy(item) : String(item ?? '')
+            )
+          : DEFAULT_LOCATION.nearbyAttractions,
+        travelInfo:
+          typeof incoming.travelInfo === 'string' && incoming.travelInfo.trim()
+            ? normalizeGateDistanceCopy(incoming.travelInfo)
+            : DEFAULT_LOCATION.travelInfo,
         conservancyImageUrls: sanitizeImageUrlList(incoming.conservancyImageUrls, 24),
         viewpointsImageUrls: sanitizeImageUrlList(incoming.viewpointsImageUrls, 24),
         facilitiesImageUrls: sanitizeImageUrlList(incoming.facilitiesImageUrls, 24),
@@ -621,10 +701,10 @@ export function normalizeSectionData<K extends SiteContentSectionKey>(
     }
     case 'pageCopy': {
       const incoming = rawData as Partial<PageCopyContent>;
-      return {
+      return normalizeTextRecordFields({
         ...DEFAULT_PAGE_COPY,
         ...incoming,
-      } as SiteContentStateMap[K];
+      }) as SiteContentStateMap[K];
     }
     case 'seo': {
       const incoming = rawData as Partial<SeoContent>;
@@ -642,11 +722,11 @@ export function normalizeSectionData<K extends SiteContentSectionKey>(
         mergedPageSeo[route] = {
           title:
             typeof override?.title === 'string' && override.title.trim()
-              ? override.title
+              ? normalizeGateDistanceCopy(override.title)
               : baseEntry.title,
           description:
             typeof override?.description === 'string' && override.description.trim()
-              ? override.description
+              ? normalizeGateDistanceCopy(override.description)
               : baseEntry.description,
         };
       }
